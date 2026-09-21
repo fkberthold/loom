@@ -52,3 +52,4 @@
 # autofix recipes overwrote on first run. Never tracked; the canonical
 # state lives at the un-suffixed path. (loom-7ro)
 *.pre-loom.bak
+.beads.gate.lock
