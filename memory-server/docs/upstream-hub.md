@@ -30,9 +30,9 @@ changed.
 
 4. `cd /home/fkberthold/repos/loom/memory-server`
 5. `.venv/bin/python -m migrate_upstream.export --count-dolt`
-6. `.venv/bin/python -m migrate_upstream.export --out /home/fkberthold/memory-archive/2026-11-26/exports --old-palace <old palace dir> --old-kg <old kg file> --old-tunnels <old tunnels.json>`
+6. `.venv/bin/python -m migrate_upstream.export --out /home/fkberthold/memory-archive/2026-11-26 --old-palace /home/fkberthold/.mempalace/palace --old-kg /home/fkberthold/.mempalace/knowledge_graph.sqlite3 --old-kg /home/fkberthold/.mempalace/palace/knowledge_graph.sqlite3 --old-tunnels /home/fkberthold/.mempalace/tunnels.json`
 
-Step 6 takes `--old-kg` once per KG file. The old-palace flags are all
+Step 6 passes `--old-kg` once per KG file, and there are two. The old-palace flags are all
 three or none. Export writes a manifest the loader and verifier read.
 
 Build and verify the palace. Both run under the uv tool Python with the
@@ -40,7 +40,7 @@ nix-ld path, from `memory-server/`. Do not pass `--isolated-home`, that
 flag is for rehearsals only.
 
 7. `cd /home/fkberthold/repos/loom/memory-server`
-8. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.load --exports /home/fkberthold/memory-archive/2026-11-26/exports --palace /home/fkberthold/.mempalace/loom/palace`
+8. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.load --exports /home/fkberthold/memory-archive/2026-11-26 --palace /home/fkberthold/.mempalace/loom/palace`
 9. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.verify --palace /home/fkberthold/.mempalace/loom/palace`
 
 Stop here if verify fails. Do not start the hub on a palace that failed.
@@ -100,7 +100,10 @@ proxies.
 5. `ps -o pid,rss,args -C mempalace-mcp`
 
 The `serverinfo.json` files sit under `~/.mempalace/server/<palace key>/`.
-The pid and port in the live palace file must match the unit.
+The file is JSON with the keys `pid`, `host`, `port`, `scheme`, `read_only`,
+`capabilities`, `search_config_fingerprint` and `palace_path`. `pid` must be
+the hub's process, `host` must be `127.0.0.1`, `port` must be `8765`, and
+`palace_path` must be the live palace.
 Each proxy must stay under 60MB RSS (the RSS column is in KB, so under
 60000). A proxy near 230MB or more is in local mode. Restart that session
 and check that the hub is up.
