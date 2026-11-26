@@ -1,80 +1,116 @@
 # Move loom's memory to upstream MemPalace
 
-Status: DRAFT. Trial running 2026-11-26. Sections marked PENDING TRIAL get filled from the trial results.
+Status: DRAFT for Frank's review, 2026-11-26. Built on an overnight trial. Evidence is in `~/mempalace-trial/results/FINDINGS.md`, and trial code is on branch `frank/mempalace-trial` under `memory-server/trial/`.
+
+## Bottom line
+
+Move to an upstream MemPalace 3.12 hub on `sqlite_exact`, loaded from Dolt in upstream's native shape. Search engines turned out to be close. The bigger loss in July was content the Dolt migration left out, so the migration should decide that content on purpose this time.
+
+- **Search:** Dolt edges upstream by 0.03 nDCG@10 (CI +0.012 to +0.045). Both reach the same share of the drawers an agent needed (0.446 vs 0.443 at 10).
+- **Speed:** upstream answers in about 0.2s, and Dolt takes 2 to 4s (22s for a session's first search).
+- **Memory:** the hub is about 350MB plus 26MB per session, and Dolt is about 1.4GB per session that searches.
+- **Robustness:** the upstream hub survived an 8-way write storm, stray servers and a `kill -9` with no lost or phantom writes.
+- **Content:** on queries from May to July, the old palace's own content scored as well as Dolt. Dolt left out 12,579 curated drawers and 766,713 mined conversation chunks.
 
 ## Intent
 
-Replace loom's home-built Dolt memory server with upstream MemPalace v3.12.0, run as one shared hub. Frank's sessions should get back the recall he saw from May to early July 2026, without the corruption, hangs and bloat that drove him off the original.
+Frank never queries memory by hand. He judges it by watching Claude code. After the move to Dolt on 2026-07-09, Claude "got noticeably dumber, remembered fewer things, didn't pull up important relevant information." The goal is one shared store that brings that recall back without the corruption, hangs and bloat that drove him off the original.
 
-Frank never queries memory by hand. He judges it by watching Claude code. After the move to Dolt on 2026-07-09, Claude "got noticeably dumber, remembered fewer things, didn't pull up important relevant information." Loom's surfacing (session start, bead claim, bead close) didn't change across that move, so I think the drop came from the store: search quality, and maybe data lost in migration.
+I think the July drop came mostly from content, not ranking. The evidence for that is in "What the trial found".
 
 ## Goals
 
-- One MemPalace process owns the palace. Every Claude session connects through the thin stdio proxy.
-- Search quality at or above the old upstream palace on queries that loom's workflow actually issued.
-- All 35,431 Dolt drawers and 2,464 KG triples carried over, plus any old-palace drawers Dolt lost.
-- Per-session memory cost near the proxy's ~17MB, down from ~800MB per Dolt MCP process after a search.
+- One MemPalace hub owns the palace. Every Claude session connects through the stdio proxy.
+- Search at least as good as the old palace on the queries loom's workflow issued.
+- Every Dolt drawer and KG triple carried over, plus whatever left-out content Frank chooses to restore.
+- Per-session memory near the proxy's 26MB.
 
 ## Non-goals
 
 - Reviving Loom. That's a later plan, one piece at a time, after the store has run well for a while.
-- MemPalace's own auto-save and wake-up hooks. Loom's original design surfaced memory through its own workflow, not per-turn hooks.
+- MemPalace's auto-save and wake-up hooks.
 - `compress` (AAAK). It's lossy and wrong for decision records.
 
 ## Anti-goals
 
-- A second writer process touching the palace. That's how the old store corrupted.
+- A second writer touching the palace.
 - Losing decision drawers to a dedup or merge pass.
 - Deleting `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so.
 
 ## Constraints
 
-- Install with `uv tool install`. The old pipx install (3.10.0) is gone as of 2026-11-26.
+- Install with `uv tool install mempalace`. The old pipx install (3.10.0) is gone.
 - Only official sources: the GitHub repo, PyPI, mempalaceofficial.com.
-- No edits to `~/.claude/settings.json` until cutover.
+- The live MCP entry is in `~/.claude.json` (user scope, stdio), not `~/.claude/settings.json`. Cutover edits that file.
 - No memory surfacing between cutover and the Loom revival. Frank accepted that on 2026-11-26.
-- The pgvector backend needs `psycopg`, which the PyPI package doesn't pull in. Install it as `uv tool install mempalace --with 'psycopg[binary]'`.
 
 ## Approaches
 
-**A. Upstream MemPalace hub, backend and model picked by trial (chosen).** It keeps upstream's search, which is what worked, and the hub plus single-writer lease fixes the concurrency that broke the old store. The cost is a migration and a trial.
+**A. Upstream MemPalace hub (recommended).** It's 10 times faster per search and about 1GB lighter per session. It's maintained upstream, and its concurrency held up under every test. It gives up about 0.03 nDCG of ordering to Dolt.
 
-**B. Fix the Dolt server's search.** Its baseline is about Recall@10 0.50, and every fix is home-built and maintained by us. Rejected because it rebuilds what upstream already does well.
+**B. Keep Dolt, run its MCP server as one shared process.** About a day of work: HTTP transport, tools in threads, a BM25 cache keyed on the table hash, and locks. It keeps Dolt's ranking edge and fixes a real bug, where each session's keyword index goes stale when another session writes. It stays home-built, and searches still take 2 to 4s because Dolt's vector query is slow. B wins if ordering quality matters more than speed and upkeep.
 
-## Trial method
+Either way, the content decisions below apply.
 
-The trial is a throwaway spike. It answers backend, embedding model and data source.
+## What the trial found
 
-- **Corpora.** The full Dolt export, and the old Chroma palace read from a copy.
-- **Queries.** Real `mempalace_search` calls pulled from Claude Code transcripts, tagged by moment (session start, bead claim) and era (upstream before 2026-07-09, Dolt after). Plus the 36 labeled bug-family queries in `memory-server/eval/bug-family-ground-truth.jsonl`.
-- **Judging.** Pool the top 10 from every system per query, have a judge rate each pooled drawer's relevance blind to which system returned it, and score each system on that pool. The labeled set also gets Recall@10 against its own ground truth.
-- **Configurations.** Dolt as the baseline. Upstream `sqlite_exact` with `minilm` and with `embeddinggemma`. Then Qdrant and pgvector with the winning model.
+186 queries: 150 real `mempalace_search` calls from transcripts, tagged by moment and era, plus 36 labeled bug-family queries. The top results from every system were pooled and graded 0, 1 or 2 by blind judges, 11,791 pairs in all. A re-judge of 729 pairs agreed at weighted kappa 0.83, and the system ranking held.
+
+nDCG@10 on the 150 real queries:
+
+| System | All | May to July queries | Oct to Nov queries |
+|---|---|---|---|
+| Dolt | 0.654 | 0.642 | 0.686 |
+| Upstream, native shape, k20 | 0.626 | 0.612 | 0.660 |
+| Upstream, native plus left-out curated drawers | 0.632 | 0.620 | 0.659 |
+| Old palace curated content, healthy index | 0.481 | 0.601 | 0.192 |
+
+- **Upstream's defaults are its best setting.** Union candidates and other hybrid weights scored lower.
+- **Repeated chunk hits:** upstream returns separate chunks of one drawer as separate results, so a caller needs about twice the limit to see 10 distinct drawers. At limit 10 upstream scores 0.550.
+- **Graph expansion didn't help on this data.** Following tunnels, hallways, KG and traverse from the top hits added 5 to 13 grade-2 drawers across 150 queries, on top of the 288 to 377 that plain search at 15 found. Per slot it was less productive than plain search's ranks 6 to 15. Hallways only form on mined content, and curated drawers get none. Frank's experience of connected recall may have come from the old palace's mined conversations, which this test excluded.
+- **Mined conversations mattered for liza-base.** In the old palace, 262 grade-2 hits across 66 queries came from `sessions` chunks, all liza-base or loom. Only 5 of those contain the original search, so it isn't leakage.
+- **The left-out curated drawers aren't duplicates.** `memory-server/docs/sessions-wing-migration-policy.md` dropped `liza` (6,358) and `liza_current` (5,806) as "stale naming variants", but none of them match Dolt by id or exact text.
+- **Wing filters hurt on older queries.** Dolt scores 0.642 with the agent's own wing filter and 0.705 without it on May to July queries.
+- **Embedding model:** PENDING (embeddinggemma load finishing).
 
 ## Decisions
 
-PENDING TRIAL:
+Settled by the trial:
 
-1. Backend.
-2. Embedding model.
-3. Data source and how gaps from the old palace get filled.
-4. Room cleanup during the load.
-5. Hub lifecycle: the plugin or a systemd user unit.
+1. **Backend: `sqlite_exact`.** It's exact search over about 43k drawers, has no Chroma bugs, and the hub's lease covers it. Qdrant also passed the stress test and is the move if conversations come back at 800k drawers.
+2. **Load shape: native.** Keep chunk rows only, joined to the parent by `parent_drawer_id`. Closets go in their own collection. The loader in `memory-server/trial/load/load_palace.py --shape native` does this, and every one of Dolt's 4,045 chunk sets joins back to its parent exactly.
+3. **Hub lifecycle: a systemd user unit running `mempalace serve`.** Nothing auto-spawns the hub, and the plugin route wasn't tested. The unit matches how the Dolt server runs today.
+4. **Hub config, to avoid four traps the stress test found:**
+   - `backend` set in `config.json`, or a session with no hub creates a Chroma palace.
+   - No `MEMPALACE_BACKEND`, `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` in the proxy's env, or searches run locally at 236MB per proxy.
+   - `MEMPALACE_MCP_IDLE_HOURS=0` on the hub, or it exits after 8 idle hours.
+   - Proxies that fall back to local mode during a hub outage stay at about 230MB until restarted.
+5. **Callers ask for about twice the drawers they want.** That goes in the Loom revival's skills.
+6. **Tags carry over as metadata.** 71 Dolt drawers carry 12 distinct tags, stored as a `,a,b,` string so a later substring match is exact. Upstream can store them but has no tool to set or filter on them. Only `exploration` has a reader in loom (`skills/session-startup/SKILL.md:81`), and the revival should move explorations to an `explorations` room. That reverses loom-ld1q, and `lib/tests/loom-exploration-tag-discovery.test.sh` has to change in the same commit.
+7. **Diary rows need an `agent` field.** Upstream's `diary_read` filters on `agent`, and Dolt's diary rows have none, so a straight load reads back empty. The room map carries an `agent_if_missing` value for each diary wing.
+8. **Room cleanup during the load.** `~/mempalace-trial/migration/rooms-map.json` takes Dolt from 80 wings to 37 and from 114 tiny rooms to 47, with the drawer total unchanged. Most of the cut folds 40 tiny per-agent diary wings into 8 agent wings. No `decisions` room moves. Details in `rooms.md`.
+9. **KG:** upstream lowercases entities, so 394 of 2,464 Dolt triples merge with a case twin (2,070 rows).
+10. **Cutover:** rewrite `~/.mempalace/config.json` to the new palace and backend, and swap the `mempalace` entry in `~/.claude.json` to the hub proxy, keeping the name so tool names don't change. Run real sessions for a while. Then stop and disable `loom-memory-server.service` and archive `~/.loom-memory-server`, once decision 16 allows it.
+11. **Old-store cleanup:** never delete `~/.mempalace` itself. After cutover it holds the hub's config and state (`mempalace/paths.py:153-175`). After Frank confirms, delete only the old data inside it: the `palace*` copies, the old KG files and `palace_export.json`.
 
-Settled:
+Frank's to decide:
 
-6. **Tags.** Upstream has no `mempalace_tag_drawer`. Tags carry over as drawer metadata. Whether loom's skills need the tool is a question for the Loom revival.
-7. **Cutover.** Swap `mcpServers.mempalace` in `~/.claude/settings.json` to the hub proxy. Run real sessions for a while. Then stop and disable `loom-memory-server.service` and archive `~/.loom-memory-server`. Delete `~/.mempalace` only after Frank confirms.
+12. **Approach A or B.** This is a priority call: speed, memory and upkeep against 0.03 of ordering.
+13. **Restore `liza` and `liza_current`?** They're unique content that the migration policy treated as duplicates. Frank knows whether they were dropped on purpose.
+14. **Restore the old palace's KG triples?** 5,606 of its 6,716 triples aren't in Dolt, extracted April to July. About 1,500 of them cite drawers in project wings: liza_base 520, dreamer-engine 265, loom 243, mforth 165, hundred_acre_woods 95. No policy covers them, so July's migration may have dropped them by accident. I'd restore them, merged against Dolt's triples on lowercase (subject, predicate, object). The gap-fill trial palace already does this (7,676 triples). The old palace's 53 tunnels are the same question at small scale, and only 42 of their 106 endpoints still exist.
+15. **Restore mined conversations?** They helped liza-base work. They'd add about 766k drawers and push the backend to Qdrant.
+16. **Does the Liza app still use either store?** It wrote 591 drawers (`added_by=liza-v2`) to the old palace from 2026-07-10 to 07-29, after loom moved to Dolt. liza_base's installer packs `~/.loom-memory-server/data/doltdb` and starts `loom-memory-server.service` (`liza_base/scripts/install_liza.sh:429-436`). If a Liza writer is live, it would land in the new palace once `~/.mempalace/config.json` points there, and KG writes skip the hub's lock. If the installer still matters, Dolt can't retire until liza_base changes.
+17. **Are `sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal` and `pataphysics` all the Liza project?** I think yes, since 974 of their 1,339 drawers came from Liza's backfill or fact extraction. A yes applies 5 more cross-wing moves and takes Dolt to 34 wings.
 
 ## Findings for the Loom revival
 
-These came out of the trial's transcript scan (`~/mempalace-trial/investigate/`). They don't change this plan, but the Loom revival should start from them.
-
-- Across 120 Oct to Nov sessions, `bd update --claim` fired the claim nudge 73 times. Claude dispatched `bug-family-researcher` twice. A nudge alone doesn't get the search run.
+- Across 120 Oct to Nov sessions, the claim nudge fired 73 times and Claude dispatched `bug-family-researcher` twice. A nudge alone doesn't get the search run.
 - `session-startup` ran in 2 of 16 interactive sessions. Nothing invokes it automatically.
-- The memory tools were deferred in all 18 sessions that listed them, so Claude had to load them with ToolSearch before any search. I suspect that cuts down unprompted searches, but the data can't show it.
-- Raw transcripts before 2026-10 are gone, so the upstream era survives only through MemPalace's own conversation ingest. Most of it is liza-base.
+- The memory tools were deferred in all 18 sessions that listed them. I suspect that cuts unprompted searches.
+- Agents' wing filters often point at the wrong wing for older content. Skills should search without a wing filter, or with canonical names.
+- Dolt's per-session keyword index goes stale when another session writes. That applies only while Dolt stays live.
 
 ## Left to the builder
 
-- Script names and layout under `memory-server/trial/` and the migration scripts.
-- Batch sizes and threading for the load.
+- Migration script layout and batch sizes.
+- How the room-merge map gets applied during the load.
