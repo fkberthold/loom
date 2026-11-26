@@ -9,6 +9,8 @@ import pytest
 if importlib.util.find_spec("mempalace") is None:
     pytest.skip("needs mempalace 3.12, run it under uv", allow_module_level=True)
 
+import migrate_upstream.load as load  # noqa: E402
+from migrate_upstream.export import read_jsonl_xz, write_jsonl_xz  # noqa: E402
 from migrate_upstream.load import build_palace, isolate_home  # noqa: E402
 from migrate_fixtures import write_fixture_exports  # noqa: E402
 
@@ -32,6 +34,7 @@ def test_build_from_fixture(tmp_path, isolated_home):
     assert m["drawers"] == 4          # 2 loom chunks + 1 dreamer drawer + 1 diary row
     assert m["closets"] == 1
     assert (m["kg_live"], m["kg_archived"]) == (1, 1)
+    assert m["kg_merged_on_write"] == 0
     assert m["tunnels_live"] == 1
     assert m["rows_archived"] == 1
     assert m["agents"] == ["claude-opus"]
@@ -42,6 +45,53 @@ def test_build_from_fixture(tmp_path, isolated_home):
     ]
     assert (tmp_path / "loom" / "migration-manifest.json").exists()
     assert (tmp_path / "loom" / "tunnels.json").exists()   # sidecar beside the palace dir, not in a shared parent
+
+
+def test_tunnel_to_closet_only_room_is_archived(tmp_path, isolated_home, monkeypatch):
+    # create_tunnel only counts drawers as a room, so a closet-only endpoint
+    # must archive before the write instead of raising after it.
+    exports = tmp_path / "ex"
+    exports.mkdir()
+    rmap = write_fixture_exports(exports)
+    rows = list(read_jsonl_xz(exports / "dolt-drawers.jsonl.xz"))
+    closet = next(r for r in rows if r["id"].startswith("closet_"))
+    write_jsonl_xz(exports / "dolt-drawers.jsonl.xz",
+                   [*rows, {**closet, "id": "closet_loom_notes_0001", "room": "notes"}])
+    room_map = json.loads(rmap.read_text())
+    room_map["pairs"]["loom/notes"] = {"to": "loom/notes"}
+    rmap.write_text(json.dumps(room_map))
+    write_jsonl_xz(exports / "dolt-tunnels.jsonl.xz", [
+        {"id": "tun-closet", "source_wing": "loom", "source_room": "decisions",
+         "source_drawer_id": None, "target_wing": "loom", "target_room": "notes",
+         "target_drawer_id": None, "label": "closet only", "kind": "explicit",
+         "created_at": "2026-11-01T12:00:00"},
+    ])
+    seen = {}
+    real = load.merge_tunnels
+
+    def spy(*args):
+        seen["live"], seen["archived"] = real(*args)
+        return seen["live"], seen["archived"]
+
+    monkeypatch.setattr(load, "merge_tunnels", spy)
+    m = build_palace(exports, tmp_path / "loom" / "palace", room_map_path=rmap)
+    assert (m["closets"], m["tunnels_live"], m["tunnels_archived"]) == (2, 1, 1)
+    assert [(t["id"], t["archive_reason"]) for t in seen["archived"]] == [
+        ("tun-closet", "endpoint_missing")]
+
+
+def test_kg_live_counts_stored_triples(tmp_path, isolated_home):
+    # merge_kg only lowercases its key. Upstream also turns spaces in a
+    # predicate into underscores, so these two land as one stored triple.
+    exports = tmp_path / "ex"
+    exports.mkdir()
+    rmap = write_fixture_exports(exports)
+    kg = list(read_jsonl_xz(exports / "dolt-kg.jsonl.xz"))
+    kg += [{**kg[0], "id": "t-a", "predicate": "depends on", "object": "dolt"},
+           {**kg[0], "id": "t-b", "predicate": "depends_on", "object": "dolt"}]
+    write_jsonl_xz(exports / "dolt-kg.jsonl.xz", kg)
+    m = build_palace(exports, tmp_path / "loom" / "palace", room_map_path=rmap)
+    assert (m["kg_live"], m["kg_merged_on_write"], m["kg_archived"]) == (2, 1, 1)
 
 
 def test_refuses_nonempty_palace(tmp_path, isolated_home):

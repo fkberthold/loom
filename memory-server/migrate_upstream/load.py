@@ -111,7 +111,9 @@ def build_palace(
     records = list(native_rows([map_row(r, room_map) for r in live_rows], Counter()))
     drawers = [r for r in records if r[0] == "drawers"]
     closets = [r for r in records if r[0] == "closets"]
-    live_pairs = {(m["wing"], m["room"]) for _, _, _, m in records}
+    # create_tunnel only counts a room that holds a drawer, so a tunnel to a
+    # closet-only room archives here instead of raising after the writes.
+    live_pairs = {(m["wing"], m["room"]) for _, _, _, m in drawers}
     kg_live, kg_archived = merge_kg(
         _read(exports, "dolt-kg.jsonl.xz"), _read(exports, "old-kg.jsonl.xz"), drawer_wings)
     # merge_tunnels flattens the old palace's nested tunnels itself.
@@ -150,6 +152,9 @@ def build_palace(
     with KnowledgeGraph(db_path=str(kg_file)) as kg:
         for t in kg_live:
             _add_triple(kg, t)
+        # add_triple also merges predicates that differ only by spaces versus
+        # underscores. The verifier checks the stored count, so record that.
+        kg_stored = kg.stats()["triples"]
     _upsert(drawers_col, drawers, "drawers", t0)
     _upsert(closets_col, closets, "closets", t0)
     # create_tunnel checks both rooms hold a drawer, so tunnels come last.
@@ -167,8 +172,9 @@ def build_palace(
     manifest = {
         "drawers": len(drawers),
         "closets": len(closets),
-        "kg_live": len(kg_live),
+        "kg_live": kg_stored,
         "kg_archived": len(kg_archived),
+        "kg_merged_on_write": len(kg_live) - kg_stored,
         "tunnels_live": len(tunnels_live),
         "tunnels_archived": len(tunnels_archived),
         "rows_archived": len(archived_rows),
