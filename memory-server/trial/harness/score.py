@@ -15,6 +15,7 @@ import argparse
 import collections
 import json
 import math
+import os
 
 
 def dcg(gains):
@@ -43,10 +44,16 @@ def main():
     rows = {}
     for path in a.results:
         per = collections.defaultdict(lambda: collections.defaultdict(list))
-        system = None
+        # Label by filename. Two runs can carry the same "system" field
+        # (a filtered and an unfiltered pass), and keying on it let the
+        # second silently overwrite the first.
+        system = os.path.basename(path)
+        system = system[4:] if system.startswith("run-") else system
+        system = system[:-6] if system.endswith(".jsonl") else system
+        if system in rows:
+            raise SystemExit(f"duplicate run label {system}")
         for l in open(path):
             r = json.loads(l)
-            system = r["system"]
             q = queries.get(r["qid"])
             if q is None:
                 continue
