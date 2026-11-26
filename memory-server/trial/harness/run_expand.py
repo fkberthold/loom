@@ -42,7 +42,11 @@ understates a naive agent's cost.
 
 Usage:
   run_expand.py --system NAME --kind {dolt,upstream} --queries Q.jsonl \
-      --out-expand E.jsonl --out-plain P.jsonl [--env K=V ...] -- CMD [ARGS...]
+      --out-expand E.jsonl --out-plain P.jsonl [--env K=V ...] \
+      [--search-args '{"candidate_strategy": "union"}'] -- CMD [ARGS...]
+
+--search-args applies to every search the run makes (plain, direct and the
+scoped searches inside expansion), so both rows share one search config.
 """
 import argparse
 import json
@@ -129,6 +133,7 @@ class Server:
         self.c.notify("notifications/initialized")
         self.tools = {t["name"]: t for t in self.c.request("tools/list")["tools"]}
         self.calls = 0
+        self.search_extra = {}
         self.qcache = {}
         self.hallway_index = {}
 
@@ -170,6 +175,7 @@ class Server:
             args["wing"] = wing
         if room:
             args["room"] = room
+        args.update(self.search_extra)
         p = self.call("mempalace_search", args)
         if isinstance(p, dict):
             for key in ("results", "hits", "drawers"):
@@ -431,6 +437,9 @@ def main():
     ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--no-filters", action="store_true")
     ap.add_argument("--limit-queries", type=int, default=0)
+    ap.add_argument("--search-args", default=None,
+                    help="JSON object merged into every mempalace_search call, "
+                         "e.g. '{\"candidate_strategy\": \"union\"}'")
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
@@ -443,6 +452,11 @@ def main():
     if a.limit_queries:
         queries = queries[: a.limit_queries]
     srv = Server(cmd, env, a.kind)
+    if a.search_args:
+        srv.search_extra = json.loads(a.search_args)
+        unknown = sorted(k for k in srv.search_extra if k not in srv.props("mempalace_search"))
+        if unknown:
+            sys.exit(f"--search-args keys not in mempalace_search schema: {unknown}")
     offered = [t for t in ("mempalace_follow_tunnels", "mempalace_kg_query", "mempalace_list_hallways",
                            "mempalace_traverse", "mempalace_traverse_graph", "mempalace_get_drawer")
                if srv.has(t)]
@@ -452,6 +466,9 @@ def main():
             p, e = run_query(srv, q, use_filters=not a.no_filters)
             p["system"] = f"{a.system}-plain15"
             e["system"] = f"{a.system}-expand15"
+            if srv.search_extra:
+                p["args"].update(srv.search_extra)
+                e["args"].update(srv.search_extra)
             fp.write(json.dumps(p) + "\n")
             fe.write(json.dumps(e) + "\n")
             fp.flush()

@@ -19,7 +19,13 @@ Isolation: HOME and MEMPALACE_CONFIG_DIR are pointed at a fake home under
 the trial dir before mempalace is imported, so ``~/.mempalace`` (config,
 legacy KG, default palace) is unreachable from this process.
 
-Fails loud when the palace already holds drawers or KG rows.
+Fails loud when the palace already holds drawers or KG rows, unless
+``--append`` is given. With ``--append`` the loader adds to a filled palace:
+it checks every incoming id against the collection before writing anything
+and exits if one already exists, then checks the drawer count afterward.
+KG triples whose (subject, predicate, object) the palace already stores are
+skipped. The comparison uses upstream's own triple identity (entity ids and
+the normalized predicate) against the triples present before the load.
 
 Shapes (``--shape``):
   asis    (default) every source row becomes one drawer, ids unchanged.
@@ -217,18 +223,40 @@ def native_rows(rows, chunk_size, stats):
         yield "drawers", rid, text, to_meta(row)
 
 
-def load_kg(palace, kg_paths):
+def check_collisions(col, incoming, label, step=500):
+    """Exit before any write if an incoming id already exists in ``col``."""
+    hits = []
+    for i in range(0, len(incoming), step):
+        hits.extend(col.get(ids=incoming[i:i + step]).ids)
+    if hits:
+        sys.exit(f"refusing --append: {len(hits)} incoming {label} ids already exist, "
+                 f"e.g. {hits[:5]}")
+
+
+def load_kg(palace, kg_paths, append=False):
     from mempalace.knowledge_graph import KnowledgeGraph
 
     # Write straight to the palace-local file. paths.knowledge_graph_path can
     # fall back to the legacy ~/.mempalace graph when the local one is empty.
     kg = KnowledgeGraph(db_path=os.path.join(palace, "knowledge_graph.sqlite3"))
-    added = skipped = 0
+    added = skipped = present = 0
     errors = []
+    before = set()
+    if append:
+        conn = kg._conn()
+        before = {(r[0], r[1], r[2]) for r in
+                  conn.execute("SELECT subject, predicate, object FROM triples")}
     for p in kg_paths:
         with open(p) as f:
             for line in f:
                 t = json.loads(line)
+                if append:
+                    key = (kg._resolve_entity_id(conn, t["subject"]),
+                           t["predicate"].lower().replace(" ", "_"),
+                           kg._resolve_entity_id(conn, t["object"]))
+                    if key in before:
+                        present += 1
+                        continue
                 vt = norm_kg_time(t.get("valid_to"))
                 if vt is None and t.get("current") in (0, False):
                     vt = norm_kg_time(t.get("created_at"))  # invalidated but no end date
@@ -249,8 +277,11 @@ def load_kg(palace, kg_paths):
                         errors.append(f"{t.get('id')}: {e}")
     rows = kg._conn().execute("SELECT COUNT(*) FROM triples").fetchone()[0]
     ents = kg._conn().execute("SELECT COUNT(*) FROM entities").fetchone()[0]
-    return {"kg_input_ok": added, "kg_errors": skipped, "kg_triples_rows": rows,
-            "kg_entities": ents, "kg_error_samples": errors}
+    out = {"kg_input_ok": added, "kg_errors": skipped, "kg_triples_rows": rows,
+           "kg_entities": ents, "kg_error_samples": errors}
+    if append:
+        out.update({"kg_triples_before": len(before), "kg_skipped_present": present})
+    return out
 
 
 def main():
@@ -268,6 +299,9 @@ def main():
     ap.add_argument("--shape", choices=["asis", "native"], default="asis",
                     help="asis: one drawer per source row (default). native: upstream's "
                          "own storage shape (see module docstring)")
+    ap.add_argument("--append", action="store_true",
+                    help="add to a palace that already holds rows. Fails before writing on "
+                         "any id collision, skips KG triples already stored")
     a = ap.parse_args()
 
     palace = os.path.abspath(os.path.expanduser(a.palace))
@@ -282,7 +316,7 @@ def main():
     col = get_collection(palace, create=True, backend=a.backend)
     existing = col.count()
     kg_file = os.path.join(palace, "knowledge_graph.sqlite3")
-    if existing:
+    if existing and not a.append:
         sys.exit(f"refusing: palace already holds {existing} drawers ({palace})")
     closets_col = None
     chunk_size = None
@@ -293,9 +327,9 @@ def main():
 
         chunk_size = MempalaceConfig().chunk_size
         closets_col = get_closets_collection(palace, create=True, backend=a.backend)
-        if closets_col.count():
+        if closets_col.count() and not a.append:
             sys.exit(f"refusing: palace already holds {closets_col.count()} closets ({palace})")
-    if a.kg and os.path.exists(kg_file) and os.path.getsize(kg_file) > 0:
+    if a.kg and not a.append and os.path.exists(kg_file) and os.path.getsize(kg_file) > 0:
         import sqlite3
         c = sqlite3.connect(kg_file).execute("SELECT COUNT(*) FROM triples").fetchone()[0]
         if c:
@@ -329,6 +363,12 @@ def main():
     else:
         records = (("drawers", r["id"], r["text"], to_meta(r))
                    for r in read_jsonl(a.source, a.limit))
+    closets_before = closets_col.count() if closets_col is not None else None
+    if a.append:
+        records = list(records)
+        check_collisions(col, [r[1] for r in records if r[0] == "drawers"], "drawer")
+        if closets_col is not None:
+            check_collisions(closets_col, [r[1] for r in records if r[0] == "closets"], "closet")
 
     for target, rid, doc, meta in records:
         if target == "closets":
@@ -359,9 +399,18 @@ def main():
     if a.shape == "native":
         out.update({"chunk_size": chunk_size, "closets_written": closets_done,
                     "closets_count": closets_col.count(), "shape_stats": dict(shape_stats)})
+    if a.append:
+        out["palace_count_before"] = existing
+        if out["palace_count"] != existing + done:
+            print(json.dumps(out, indent=2))
+            sys.exit(f"--append count mismatch: {existing} + {done} != {out['palace_count']}")
+        if closets_col is not None and closets_col.count() != closets_before + closets_done:
+            print(json.dumps(out, indent=2))
+            sys.exit(f"--append closet count mismatch: {closets_before} + {closets_done} "
+                     f"!= {closets_col.count()}")
     if a.kg and not stopped_early:
         t1 = time.time()
-        out.update(load_kg(palace, a.kg))
+        out.update(load_kg(palace, a.kg, append=a.append))
         out["kg_wall_s"] = round(time.time() - t1, 1)
     out["total_wall_s"] = round(time.time() - t0, 1)
     print(json.dumps(out, indent=2))
