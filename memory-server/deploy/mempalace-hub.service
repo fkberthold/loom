@@ -1,4 +1,4 @@
-# memory-server/deploy/mempalace-hub.service — systemd user-service unit
+# memory-server/deploy/mempalace-hub.service, systemd user-service unit
 # for the shared upstream MemPalace hub. This file is the source of truth
 # committed to the repo. It is NOT auto-installed. See
 # memory-server/docs/upstream-hub.md for the install step
