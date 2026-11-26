@@ -191,18 +191,21 @@ If the hub log looks wrong:
 
 ## 4. Bottom line: roll back to Dolt
 
-Restore the three backups, then stop the hub. The Dolt service keeps
-running through cutover, so nothing else needs starting.
+Close every session, restore the three backups, then stop the hub. The
+Dolt service keeps running through cutover, so nothing else needs starting.
+A running Claude Code session can write its cached copy of `~/.claude.json`
+back over the restored file. Run steps 2 to 6 from a plain terminal.
 
-1. `cp -p ~/.claude.json.pre-hub-2026-11-26 ~/.claude.json`
-2. `cp -p ~/.claude/settings.json.pre-hub-2026-11-26 ~/.claude/settings.json`
-3. `cp -p ~/.mempalace/config.json.pre-hub-2026-11-26 ~/.mempalace/config.json`
-4. `systemctl --user disable --now mempalace-hub.service`
-5. `systemctl --user is-active loom-memory-server.service`
+1. Close every Claude Code session.
+2. `cp -p ~/.claude.json.pre-hub-2026-11-26 ~/.claude.json`
+3. `cp -p ~/.claude/settings.json.pre-hub-2026-11-26 ~/.claude/settings.json`
+4. `cp -p ~/.mempalace/config.json.pre-hub-2026-11-26 ~/.mempalace/config.json`
+5. `systemctl --user disable --now mempalace-hub.service`
+6. `systemctl --user is-active loom-memory-server.service`
 
-Restart Claude Code sessions after step 4. Drawers written to the hub after
-cutover are not in Dolt. Export them from the hub before rolling back if
-they matter.
+Start Claude Code sessions again after step 5. Drawers written to the hub
+after cutover are not in Dolt. Export them from the hub before rolling back
+if they matter.
 
 Do not delete `~/.mempalace` itself, the old palace data inside it, or
 `~/.loom-memory-server` until Frank says so. Do not retire
