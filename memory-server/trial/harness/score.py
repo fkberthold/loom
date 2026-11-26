@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--judgments", required=True)
     ap.add_argument("--results", nargs="+", required=True)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--k", type=int, default=10)
     a = ap.parse_args()
 
     queries = {}
@@ -57,17 +58,20 @@ def main():
             q = queries.get(r["qid"])
             if q is None:
                 continue
-            ids = list(dict.fromkeys(h["id"] for h in r["hits"] if h.get("id")))[:10]
+            ids = list(dict.fromkeys(h["id"] for h in r["hits"] if h.get("id")))[: a.k]
             g = grades.get(r["qid"], {})
             buckets = ["all", q.get("moment") or "?", "era:" + (q.get("era") or "?")]
             if q.get("split") == "labeled":
                 buckets = ["labeled"]
             gains = [g.get(i, 0) for i in ids]
-            ideal = sorted(g.values(), reverse=True)[:10]
+            ideal = sorted(g.values(), reverse=True)[: a.k]
             m = {
                 "ndcg10": dcg(gains) / dcg(ideal) if ideal and dcg(ideal) > 0 else 0.0,
                 "p5": sum(1 for x in gains[:5] if x >= 1) / 5,
                 "hit2": 1.0 if any(x == 2 for x in gains) else 0.0,
+                # share of all known grade-2 drawers for this query that
+                # this run reached within k (pooled recall of the 2s)
+                "rec2": (sum(1 for x in gains if x == 2) / n2) if (n2 := sum(1 for v in g.values() if v == 2)) else None,
                 "unjudged": sum(1 for i in ids if i not in g) / max(len(ids), 1),
                 "empty": 1.0 if not ids else 0.0,
                 "err": 1.0 if r.get("error") else 0.0,
@@ -79,6 +83,7 @@ def main():
             weak = set(q.get("weak_positive_ids") or [])
             if weak:
                 m["weakhit10"] = 1.0 if weak & set(ids) else 0.0
+            m = {k: v for k, v in m.items() if v is not None}
             for b in buckets:
                 for k, v in m.items():
                     per[b][k].append(v)
@@ -88,7 +93,7 @@ def main():
     if a.json:
         print(json.dumps(rows, indent=1))
         return
-    metrics = ["ndcg10", "p5", "hit2", "recall10", "weakhit10", "unjudged", "empty", "err", "latency"]
+    metrics = ["ndcg10", "p5", "hit2", "rec2", "recall10", "weakhit10", "unjudged", "empty", "err", "latency"]
     buckets = sorted({b for r in rows.values() for b in r}, key=lambda b: (b != "all", b))
     for b in buckets:
         print(f"\n== {b}")

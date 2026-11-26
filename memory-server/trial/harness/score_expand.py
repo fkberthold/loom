@@ -54,7 +54,10 @@ def main():
         tot_ids = tot_exp = tot_novel = 0
         novel_grades = collections.Counter()
         tool = collections.defaultdict(lambda: collections.Counter())
-        rec_e, rec_p = [], []
+        rec_e, rec_p, rec_d, rec_pm, rec_p5 = [], [], [], [], []
+        rel_total = 0
+        rel_only_exp = collections.Counter()
+        rel_union = []
         calls, lat = [], []
         for qid, r in ex.items():
             q = queries.get(qid, {})
@@ -92,9 +95,19 @@ def main():
                             ent["via"].append(v)
             rel = set(q.get("relevant_drawer_ids") or [])
             if rel:
+                rel_total += len(rel)
                 rec_e.append(len(rel & set(e_ids[:15])) / len(rel))
-                if qid in pl:
-                    rec_p.append(len(rel & set(ids_of(pl[qid])[:15])) / len(rel))
+                direct = [h["id"] for h in r["hits"] if h.get("via", "search") == "search"]
+                rec_d.append(len(rel & set(direct)) / len(rel))
+                p_list = ids_of(pl[qid])[:15] if qid in pl else []
+                rec_p.append(len(rel & set(p_list)) / len(rel))
+                rec_p5.append(len(rel & set(p_list[:5])) / len(rel))
+                # plain cut to the expand list's length, so both spend the same slots
+                rec_pm.append(len(rel & set(p_list[:len(e_ids)])) / len(rel))
+                rel_union.append(len(rel & (set(p_list) | set(e_ids))) / len(rel))
+                for h in r["hits"]:
+                    if h.get("via", "search") != "search" and h["id"] in rel and h["id"] not in p_ids:
+                        rel_only_exp[h["via"]] += 1
 
         def mean(xs):
             return sum(xs) / len(xs) if xs else float("nan")
@@ -107,7 +120,12 @@ def main():
         print(f"  expansion ids not in plain15: {tot_novel}  ({tot_novel / n:.2f}/row)")
         print(f"  of those, judged in round 1: {judged}  grades: "
               f"0={novel_grades[0]} 1={novel_grades[1]} 2={novel_grades[2]}  unjudged={novel_grades['unjudged']}")
-        print(f"  labeled Recall@15 (n={len(rec_e)}): expand {mean(rec_e):.3f}  plain {mean(rec_p):.3f}")
+        print(f"  labeled Recall@15 (n={len(rec_e)}): expand {mean(rec_e):.3f}  plain {mean(rec_p):.3f}  "
+              f"| expand's 5 direct {mean(rec_d):.3f}  plain top-5 {mean(rec_p5):.3f}  "
+              f"plain cut to expand length {mean(rec_pm):.3f}  "
+              f"plain15+expansion {mean(rel_union):.3f}")
+        print(f"  labeled relevant ids found by expansion and missing from plain15: "
+              f"{sum(rel_only_exp.values())} of {rel_total}  {dict(rel_only_exp)}")
         print(f"  expand tool calls/row {mean(calls):.1f}, latency/row {mean(lat):.2f}s")
         for t in ("tunnel", "kg", "hallway", "traverse"):
             c = tool.get(t)

@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--batches", type=int, default=8)
     ap.add_argument("--skip-judged")
+    ap.add_argument("--top-n", type=int, default=TOP_N)
     a = ap.parse_args()
 
     queries = {}
@@ -76,7 +77,7 @@ def main():
                 if h.get("id") and h["id"] not in seen:
                     seen.add(h["id"])
                     top.append(h)
-                if len(top) == TOP_N:
+                if len(top) == a.top_n:
                     break
             for h in top:
                 if (r["qid"], h["id"]) in judged:
