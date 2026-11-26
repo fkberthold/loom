@@ -1,10 +1,10 @@
 # Move loom's memory to upstream MemPalace
 
-Status: DRAFT for Frank's review, 2026-11-26. Built on an overnight trial. Evidence is in `~/mempalace-trial/results/FINDINGS.md`, and trial code is on branch `frank/mempalace-trial` under `memory-server/trial/`.
+Status: decisions recorded 2026-11-26, awaiting Frank's approval. Built on an overnight trial. Evidence is in `~/mempalace-trial/results/FINDINGS.md`, and trial code is on branch `frank/mempalace-trial` under `memory-server/trial/`.
 
 ## Bottom line
 
-Move to an upstream MemPalace 3.12 hub on `sqlite_exact` with `minilm`, loaded from Dolt in upstream's native shape. The case rests on speed, memory and upkeep, not on better search. Dolt's search is slightly better, and the trial didn't find the July quality drop in the curated data.
+Move to an upstream MemPalace 3.12 hub on `sqlite_exact` with `minilm`, loaded from Dolt's non-Liza content in upstream's native shape. All Liza content and the mined conversations go to an archive. The case rests on speed, memory and upkeep, not on better search. Dolt's search is slightly better, and the trial didn't find the July quality drop in the curated data.
 
 - **Search:** Dolt edges upstream by 0.028 nDCG@10 (CI +0.013 to +0.043). They reach nearly the same share of the drawers an agent needed (0.421 vs 0.417 at 10).
 - **Speed:** upstream answers in about 0.2s. Dolt takes 2 to 4s, and 22s for a session's first search.
@@ -23,7 +23,7 @@ The trial found one measurable part of the July drop. Search engines are close, 
 
 - One MemPalace hub owns the palace. Every Claude session connects through the stdio proxy.
 - Search at least as good as the old palace on the queries loom's workflow issued.
-- Every Dolt drawer and KG triple carried over, plus whatever left-out content Frank chooses to restore.
+- Every non-Liza Dolt drawer and KG triple carried over, plus the old palace's non-Liza KG triples. Liza content goes to the archive.
 - Per-session memory near the proxy's 26MB.
 
 ## Non-goals
@@ -92,19 +92,26 @@ Settled by the trial:
 5. **Callers ask for about twice the drawers they want.** That goes in the Loom revival's skills.
 6. **Tags carry over as metadata.** 71 Dolt drawers carry 12 distinct tags, stored as a `,a,b,` string so a later substring match is exact. Upstream can store them but has no tool to set or filter on them. Only `exploration` has a reader in loom (`skills/session-startup/SKILL.md:81`), and the revival should move explorations to an `explorations` room. That reverses loom-ld1q, and `lib/tests/loom-exploration-tag-discovery.test.sh` has to change in the same commit.
 7. **Diary rows need an `agent` field.** Upstream's `diary_read` filters on `agent`, and Dolt's diary rows have none, so a straight load reads back empty. The room map carries an `agent_if_missing` value for each diary wing.
-8. **Room cleanup during the load.** `~/mempalace-trial/migration/rooms-map.json` takes Dolt from 80 wings to 37 and from 114 tiny rooms to 47, with the drawer total unchanged. Most of the cut folds 40 tiny per-agent diary wings into 8 agent wings. No `decisions` room moves. Details in `rooms.md`.
+8. **Room cleanup during the load.** `~/mempalace-trial/migration/rooms-map.json` takes Dolt from 80 wings to 37 and from 114 tiny rooms to 47, with the drawer total unchanged. Most of the cut folds 40 tiny per-agent diary wings into 8 agent wings. No `decisions` room moves. Details in `rooms.md`. Its Liza wing moves don't apply, since those wings go to the archive.
 9. **KG:** upstream lowercases entities, so 394 of 2,464 Dolt triples merge with a case twin (2,070 rows).
-10. **Cutover:** rewrite `~/.mempalace/config.json` to the new palace and backend, and swap the `mempalace` entry in `~/.claude.json` to the hub proxy, keeping the name so tool names don't change. Run real sessions for a while. Then stop and disable `loom-memory-server.service` and archive `~/.loom-memory-server`, once decision 16 allows it.
-11. **Old-store cleanup:** never delete `~/.mempalace` itself. After cutover it holds the hub's config and state (`mempalace/paths.py:153-175`). After Frank confirms, delete only the old data inside it: the `palace*` copies, the old KG files and `palace_export.json`.
+10. **Cutover:** rewrite `~/.mempalace/config.json` to the new palace and backend, and swap the `mempalace` entry in `~/.claude.json` to the hub proxy, keeping the name so tool names don't change. Run real sessions for a while. Then stop and disable `loom-memory-server.service` and archive `~/.loom-memory-server`.
+11. **Old-store cleanup:** never delete `~/.mempalace` itself. After cutover it holds the hub's config and state (`mempalace/paths.py:153-175`). After Frank confirms, delete only the old data inside it: the `palace*` copies, the old KG files and `palace_export.json`. Uninstall the disabled `mempalace@mempalace` plugin (3.5.0), since the hub is wired by hand. The `~/.claude/CLAUDE.md` note that `mempalace_diary_write` takes `entry` still holds in 3.12 (`mcp_server/schemas.py:714-718`).
 
-Frank's to decide:
+Decided by Frank, 2026-11-26:
 
-12. **Approach A or B.** This is a priority call: speed, memory and upkeep against 0.03 of ordering.
-13. **Restore `liza` and `liza_current`?** They're unique content that the migration policy treated as duplicates. Frank knows whether they were dropped on purpose. They moved the eval by only +0.008, so this is about keeping the record, not about search.
-14. **Restore the old palace's KG triples?** 5,606 of its 6,716 triples aren't in Dolt, extracted April to July. About 1,500 of them cite drawers in project wings: liza_base 520, dreamer-engine 265, loom 243, mforth 165, hundred_acre_woods 95. No policy covers them, so July's migration may have dropped them by accident. I'd restore them, merged against Dolt's triples on lowercase (subject, predicate, object). The gap-fill trial palace already does this (7,676 triples). The old palace's 53 tunnels are the same question at small scale, and only 42 of their 106 endpoints still exist.
-15. **Restore mined conversations?** A 25% sample lifted May to July queries by +0.045 nDCG (CI +0.011 to +0.078) when unfiltered, putting upstream level with Dolt there. They slightly hurt Oct to Nov queries (-0.022, not significant) and do nothing when the agent filters by wing. They add depth, not coverage: Dolt already had a grade-2 drawer for every query they helped. The full set is about 766k drawers. `sqlite_exact` still answered in 0.18s at 234k, so Qdrant is optional, not required. I'd restore them if liza-base work is coming back, and skip them if it isn't.
-16. **Does the Liza app still use either store?** It wrote 591 drawers (`added_by=liza-v2`) to the old palace from 2026-07-10 to 07-29, after loom moved to Dolt. liza_base's installer packs `~/.loom-memory-server/data/doltdb` and starts `loom-memory-server.service` (`liza_base/scripts/install_liza.sh:429-436`). If a Liza writer is live, it would land in the new palace once `~/.mempalace/config.json` points there, and KG writes skip the hub's lock. If the installer still matters, Dolt can't retire until liza_base changes.
-17. **Are `sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal` and `pataphysics` all the Liza project?** I think yes, since 974 of their 1,339 drawers came from Liza's backfill or fact extraction. A yes applies 5 more cross-wing moves and takes Dolt to 34 wings.
+12. **Approach A, the upstream hub.**
+13. **All Liza content is archived, not loaded.** Frank is building a new Liza system. That covers `liza`, `liza_current` and every other liza-family wing, the Liza fact wings (`sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal`, `pataphysics`), and Dolt's `liza_base` wing (10,652 drawers). Together that's 12,137 of Dolt's 35,431 rows, which leaves 23,294 rows for the live palace.
+14. **Old KG triples are restored, except Liza's.** A triple counts as Liza if it cites a drawer in a Liza wing, came from the Liza app's pipeline (`source_closet` like `<timestamp>:liza:<n>`), or has `sir`, `liza`, `jen` or a `liza_…` / `liza-…` name as subject or object. On that rule, Dolt's 2,070 distinct triples split 1,299 Liza and 771 kept. The old palace's 5,607 triples that aren't in Dolt split 2,225 Liza and 3,382 kept. The live KG gets about 4,150 triples. Untraceable triples that match none of the rules are kept, and the archive holds everything if the rule misses some. The old palace's tunnels between non-Liza rooms come too, where both endpoints still exist.
+15. **Mined conversations are archived, not loaded.** They're liza-base sessions, and liza-base is being replaced.
+16. **The Liza app doesn't use either store now,** so no write fence is needed and Dolt can retire after burn-in. liza_base's installer still packs Dolt's data (`liza_base/scripts/install_liza.sh:429-436`), which is a concern for the new Liza system, not this migration.
+
+## Archive
+
+Everything that doesn't go into the live palace stays recoverable. The final exports are taken at cutover, because Dolt keeps taking writes until then.
+
+- Full JSONL exports of Dolt (drawers with tags, KG, tunnels) and of the old palace (drawers including the 766,713 conversation chunks, both KG files, tunnels), compressed. The trial loader can reload any of them.
+- A tarball of `~/.loom-memory-server/data/doltdb` after the service stops.
+- The old palace's raw files stay in `~/.mempalace` until Frank confirms the cleanup in decision 11.
 
 ## Findings for the Loom revival
 
