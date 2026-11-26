@@ -81,7 +81,7 @@ The old palace has nothing after 2026-09-29, which is why it fails the Oct to No
 
 Settled by the trial:
 
-1. **Backend: `sqlite_exact`.** It's exact search over about 43k drawers, has no Chroma bugs, and the hub's lease covers it. Qdrant also passed the stress test and is the move if conversations come back at 800k drawers.
+1. **Backend: `sqlite_exact`.** It's exact search over about 43k drawers, needs no extra service, has no Chroma bugs, and the hub's lease covers it. Qdrant returned the same top 10 for 184 of 186 queries at 0.034s against 0.19s, and passed the stress test. It's the move if conversations come back at 800k drawers, run with a raised file limit (`--ulimit nofile=65536`), because the default limit broke a load.
 2. **Load shape: native.** Keep chunk rows only, joined to the parent by `parent_drawer_id`. Closets go in their own collection. The loader in `memory-server/trial/load/load_palace.py --shape native` does this, and every one of Dolt's 4,045 chunk sets joins back to its parent exactly.
 3. **Hub lifecycle: a systemd user unit running `mempalace serve`.** Nothing auto-spawns the hub, and the plugin route wasn't tested. The unit matches how the Dolt server runs today.
 4. **Hub config, to avoid four traps the stress test found:**
