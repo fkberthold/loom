@@ -64,3 +64,18 @@ def test_near_misses_kept():
     for ref in ("drawer in wing sirius / room x", "drawer in wing loom / room decisions",
                 "loom/decisions", "lizardry", "sirloin"):
         assert classify_triple({"subject": "x", "predicate": "p", "object": "y", "source_closet": ref}, {}) is None, ref
+
+def test_liza_or_sir_as_a_whole_word_in_an_entity():
+    # R21: Liza and Sir show up inside longer names. Jen stays exact-match.
+    for name in ("the previous Liza", "Liza v2 personality attractor", "Sir-loop",
+                 "${LIZA_HOME}/config/liza.yaml", "Liza's personal palace"):
+        for key in ("subject", "object"):
+            t = {"subject": "x", "predicate": "p", "object": "y", key: name}
+            assert classify_triple(t, {}) == "entity", (key, name)
+
+def test_word_rule_near_misses_kept():
+    # _ is a word character, so route_sir_touches doesn't hold sir as a word.
+    for name in ("lizard", "sirloin", "Jen live playthrough", "touch_routing.route_sir_touches"):
+        for key in ("subject", "object"):
+            t = {"subject": "x", "predicate": "p", "object": "y", key: name}
+            assert classify_triple(t, {}) is None, (key, name)

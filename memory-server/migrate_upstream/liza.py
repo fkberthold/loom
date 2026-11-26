@@ -13,7 +13,9 @@ LIZA_WINGS = frozenset({
 ARCHIVED_WINGS = LIZA_WINGS | {"sessions"}
 
 _PIPELINE_RE = re.compile(r":liza:\d+$")
-_ENTITY_RE = re.compile(r"^(sir|liza|jen)$|^liza[-_]")
+# Liza and Sir count anywhere as a whole word (R21). Jen only counts exactly,
+# since Hundred Acre Woods names her too.
+_ENTITY_RE = re.compile(r"^jen$|^liza[-_]|\b(liza|sir)\b")
 # Many refs name a Liza wing or bead with no drawer id, like liza_base/decisions,
 # liza_base-4tyw or "drawer in wing sir / room family". Words like lizard pass.
 _REF_RE = re.compile(r"^liza[-_/ ]|^(sir|liza|jen)$|\bwing (sir|jen|liza[\w-]*)\b", re.I)
@@ -52,6 +54,6 @@ def classify_triple(triple: dict, drawer_wings: Mapping[str, str]) -> str | None
         name = (triple.get(key) or "").strip().lower()
         # The reason names the field that matched, so a Liza drawer id used as
         # an entity is "entity", not "drawer".
-        if _ENTITY_RE.match(name) or name.startswith(_PREFIXES):
+        if _ENTITY_RE.search(name) or name.startswith(_PREFIXES):
             return "entity"
     return None
