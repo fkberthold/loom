@@ -24,31 +24,58 @@ a duplicate entry that cutover removes.
 2. `cp -p ~/.claude/settings.json ~/.claude/settings.json.pre-hub-2026-11-26`
 3. `cp -p ~/.mempalace/config.json ~/.mempalace/config.json.pre-hub-2026-11-26`
 
-Record the Dolt drawer count, then export. Writes keep landing in Dolt until
-the swap, so step 14 counts again and sends you back here if the number
-changed.
+Record the Dolt fingerprint, then export. The fingerprint is one line of
+JSON. It holds a row count and a content hash for each table the memory
+tools write, plus a hash of the whole database. A drawer rewritten in place,
+a KG change, a tunnel or a tag change moves a hash even when no count
+changes. Writes keep landing in Dolt until the swap, so steps 9 and 20 take
+the fingerprint again and send you back if anything changed.
+
+This session keeps its Dolt connection after the swap until it exits. A
+memory write from it after step 20 lands in Dolt, and the new palace never
+sees it. One before step 20 sends you back to step 7.
 
 4. `cd /home/fkberthold/repos/loom/memory-server`
-5. `.venv/bin/python -m migrate_upstream.export --count-dolt`
-6. `.venv/bin/python -m migrate_upstream.export --out /home/fkberthold/memory-archive/2026-11-26 --old-palace /home/fkberthold/.mempalace/palace --old-kg /home/fkberthold/.mempalace/knowledge_graph.sqlite3 --old-kg /home/fkberthold/.mempalace/palace/knowledge_graph.sqlite3 --old-tunnels /home/fkberthold/.mempalace/tunnels.json`
-7. `grep dolt_drawers /home/fkberthold/memory-archive/2026-11-26/MANIFEST.json`
+5. From this step on, this session writes nothing to memory. Capture the cutover from the fresh session after the swap.
+6. `mkdir -p /home/fkberthold/memory-archive/2026-11-26`
+7. `.venv/bin/python -m migrate_upstream.export --count-dolt > /home/fkberthold/memory-archive/2026-11-26/dolt-fingerprint.json`
+8. `.venv/bin/python -m migrate_upstream.export --out /home/fkberthold/memory-archive/2026-11-26 --old-palace /home/fkberthold/.mempalace/palace --old-kg /home/fkberthold/.mempalace/knowledge_graph.sqlite3 --old-kg /home/fkberthold/.mempalace/palace/knowledge_graph.sqlite3 --old-tunnels /home/fkberthold/.mempalace/tunnels.json`
+9. `.venv/bin/python -m migrate_upstream.export --count-dolt | diff /home/fkberthold/memory-archive/2026-11-26/dolt-fingerprint.json -`
+10. `python3 -c "import json;d='/home/fkberthold/memory-archive/2026-11-26/';print(json.load(open(d+'MANIFEST.json'))['counts']['dolt_drawers'],json.load(open(d+'dolt-fingerprint.json'))['drawers']['rows'])"`
 
-The `dolt_drawers` value in step 7 must equal the number from step 5. If it
-does not, return to step 5.
+Step 9 must print nothing. `diff` prints nothing when the two fingerprints
+match. Step 10 prints the manifest's `dolt_drawers` and the fingerprint's
+drawer row count, and the two numbers must be equal. If either check fails,
+writes landed during the export. Return to step 7.
 
-Step 6 passes `--old-kg` once per KG file, and there are two. The old-palace
+Step 8 passes `--old-kg` once per KG file, and there are two. The old-palace
 flags are all three or none. Export writes a manifest the loader and
 verifier read.
 
 Build and verify the palace. Both run under the uv tool Python with the
 nix-ld path, from `memory-server/`. Do not pass `--isolated-home`, that
-flag is for rehearsals only.
+flag is for rehearsals only. Steps 12 and 15 list the old palace before and
+after, to show the build and verify left it alone.
 
-8. `cd /home/fkberthold/repos/loom/memory-server`
-9. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.load --exports /home/fkberthold/memory-archive/2026-11-26 --palace /home/fkberthold/.mempalace/loom/palace`
-10. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.verify --palace /home/fkberthold/.mempalace/loom/palace`
+11. `cd /home/fkberthold/repos/loom/memory-server`
+12. `ls -l --time-style=full-iso /home/fkberthold/.mempalace/palace/ /home/fkberthold/.mempalace/knowledge_graph.sqlite3* > /home/fkberthold/memory-archive/2026-11-26/old-palace-before.txt`
+13. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.load --exports /home/fkberthold/memory-archive/2026-11-26 --palace /home/fkberthold/.mempalace/loom/palace`
+
+If step 13 fails partway, run `rm -r /home/fkberthold/.mempalace/loom` and
+rerun step 13. The builder refuses a palace dir that already holds files.
+If it stops with `no room-map entry for X/Y`, add an entry like
+`"X/Y": {"to": "<wing>/<room>"}` under `pairs` in
+`memory-server/migrate_upstream/rooms-map.json` and rerun step 13. That
+error fires before the first write, so nothing needs removing.
+
+14. `LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib ~/.local/share/uv/tools/mempalace/bin/python -m migrate_upstream.verify --palace /home/fkberthold/.mempalace/loom/palace`
+15. `ls -l --time-style=full-iso /home/fkberthold/.mempalace/palace/ /home/fkberthold/.mempalace/knowledge_graph.sqlite3* | diff /home/fkberthold/memory-archive/2026-11-26/old-palace-before.txt -`
 
 Stop here if verify fails. Do not start the hub on a palace that failed.
+
+The two listings must match. Step 15 must print nothing, since `diff` prints
+nothing when they do. Any line means something wrote to the old palace.
+Stop and find out what before going on.
 
 The builder pins its backend and model with `MEMPALACE_BACKEND`,
 `MEMPALACE_BACKEND_EXPLICIT` and `MEMPALACE_EMBEDDING_MODEL`
@@ -61,49 +88,58 @@ Merge the config into the existing file. The merge keeps every other key
 and overwrites only `palace_path`, `backend` and `embedding_model`. Then
 link the unit and start the hub.
 
-11. `python3 -c "import json,os;p=os.path.expanduser('~/.mempalace/config.json');c=json.load(open(p));c.update(json.load(open('/home/fkberthold/repos/loom/memory-server/deploy/mempalace-config.json')));json.dump(c,open(p,'w'),indent=2)"`
-12. `systemctl --user link /home/fkberthold/repos/loom/memory-server/deploy/mempalace-hub.service`
-13. `systemctl --user enable --now mempalace-hub.service`
+16. `python3 -c "import json,os;p=os.path.expanduser('~/.mempalace/config.json');c=json.load(open(p));c.update(json.load(open('/home/fkberthold/repos/loom/memory-server/deploy/mempalace-config.json')));json.dump(c,open(p,'w'),indent=2)"`
+17. `systemctl --user link /home/fkberthold/repos/loom/memory-server/deploy/mempalace-hub.service`
+18. `systemctl --user enable --now mempalace-hub.service`
 
 Check that `systemctl --user is-active mempalace-hub.service` prints
 `active` and that a `serverinfo.json` appears under `~/.mempalace/server/`.
 
-Count Dolt again before the swap. Writes may have landed since step 5.
+Take the fingerprint again before the swap. Writes may have landed since
+step 7.
 
-14. `cd /home/fkberthold/repos/loom/memory-server && .venv/bin/python -m migrate_upstream.export --count-dolt`
+19. `cd /home/fkberthold/repos/loom/memory-server`
+20. `.venv/bin/python -m migrate_upstream.export --count-dolt | diff /home/fkberthold/memory-archive/2026-11-26/dolt-fingerprint.json -`
 
-If the step 14 count differs from step 5, run these two commands and return
-to step 5. Do not swap the entry.
+If step 20 prints anything, the fingerprint changed since step 7. Run these
+two commands and return to step 7. Do not swap the entry.
 
-15. `systemctl --user disable --now mempalace-hub.service`
-16. `rm -r /home/fkberthold/.mempalace/loom`
+21. `systemctl --user disable --now mempalace-hub.service`
+22. `rm -r /home/fkberthold/.mempalace/loom`
 
-If the count matches, swap the MCP entry. Keep the name `mempalace` so tool
-names do not change. This script sets `mcpServers.mempalace` in
-`~/.claude.json` from `deploy/claude-mcp-entry.json` and deletes the
-duplicate from `~/.claude/settings.json`. It leaves every other key alone.
+If step 20 prints nothing, swap the MCP entry. Keep the name `mempalace` so
+tool names do not change. A running Claude Code session can write its
+cached copy of `~/.claude.json` back over a hand edit, so steps 23 and 24
+go through Claude Code's own writer. Step 24 reads the entry from
+`deploy/claude-mcp-entry.json` on stdin. Step 25 deletes the duplicate from
+`~/.claude/settings.json` and leaves every other key alone.
 
-17. `python3 -c "import json,os;d='/home/fkberthold/repos/loom/memory-server/deploy/';e=json.load(open(d+'claude-mcp-entry.json'));p=os.path.expanduser('~/.claude.json');c=json.load(open(p));c.setdefault('mcpServers',{})['mempalace']=e;json.dump(c,open(p,'w'),indent=2);p=os.path.expanduser('~/.claude/settings.json');c=json.load(open(p));c.get('mcpServers',{}).pop('mempalace',None);json.dump(c,open(p,'w'),indent=2)"`
-18. `python3 -c "import json;print(json.load(open('/home/fkberthold/.claude.json'))['mcpServers']['mempalace'])"`
+23. `claude mcp remove -s user mempalace`
+24. `claude mcp add-json -s user mempalace - < /home/fkberthold/repos/loom/memory-server/deploy/claude-mcp-entry.json`
+25. `python3 -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');c=json.load(open(p));c.get('mcpServers',{}).pop('mempalace',None);json.dump(c,open(p,'w'),indent=2)"`
+26. `python3 -c "import json;print(json.load(open('/home/fkberthold/.claude.json'))['mcpServers']['mempalace'])"`
 
-Step 18 must print the new entry. Frank closes every other Claude Code
-session before step 17.
+Step 26 must print the new entry. Frank closes every other Claude Code
+session before step 23.
 
 Check from a fresh Claude Code session. Open a new session, then confirm:
 
-19. The `mempalace_search` schema lists `candidate_strategy`, which only upstream has.
-20. A search for "loom decisions" returns hits.
-21. The `mempalace_diary_write` schema takes `entry`.
-22. `ps -o rss= -p $(pgrep -f mempalace-mcp | head -1)` prints a number under 60000.
+27. The `mempalace_search` schema lists `candidate_strategy`, which only upstream has.
+28. A search for "loom decisions" returns hits.
+29. The `mempalace_diary_write` schema takes `entry`.
+30. `ps -o pid,rss,args -C mempalace-mcp`
 
-If any of steps 19 to 22 fails, go to section 4 and roll back.
+Every proxy line in step 30 must show an RSS under 60000. The RSS column
+is in KB.
+
+If any of steps 27 to 30 fails, go to section 4 and roll back.
 
 Uninstall the old plugin, since the hub is wired by hand.
 
-23. `claude plugin uninstall mempalace@mempalace`
-24. `claude plugin list`
+31. `claude plugin uninstall mempalace@mempalace`
+32. `claude plugin list`
 
-Step 24 must not show `mempalace@mempalace`.
+Step 32 must not show `mempalace@mempalace`.
 
 Upstream writes `tunnels.json` and `hallways.sqlite3` beside the palace
 directory. That is why the palace lives at
