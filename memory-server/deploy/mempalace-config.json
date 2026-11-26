@@ -1,0 +1,5 @@
+{
+  "palace_path": "/home/fkberthold/.mempalace/loom/palace",
+  "backend": "sqlite_exact",
+  "embedding_model": "minilm"
+}
