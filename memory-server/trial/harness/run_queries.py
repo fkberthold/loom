@@ -7,7 +7,12 @@ upstream MemPalace go through the same path the live tools use.
 
 Usage:
   run_queries.py --system NAME --queries Q.jsonl --out OUT.jsonl \
-      [--env K=V ...] [--k 10] [--tool mempalace_search] -- CMD [ARGS...]
+      [--env K=V ...] [--k 10] [--tool mempalace_search] \
+      [--extra-args '{"candidate_strategy": "union"}'] -- CMD [ARGS...]
+
+--extra-args merges a JSON object into every tool call's arguments, so a
+run can exercise a tool's non-default options. Keys it sets win over the
+query/limit/wing/room the harness fills in.
 """
 import argparse
 import json
@@ -90,6 +95,8 @@ def main():
     ap.add_argument("--tool", default="mempalace_search")
     ap.add_argument("--no-filters", action="store_true",
                     help="ignore wing/room filters from the query set")
+    ap.add_argument("--extra-args", default=None,
+                    help="JSON object merged into every tool call's arguments")
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
@@ -97,6 +104,12 @@ def main():
     for kv in a.env:
         k, v = kv.split("=", 1)
         env[k] = v
+
+    extra = {}
+    if a.extra_args:
+        extra = json.loads(a.extra_args)
+        if not isinstance(extra, dict):
+            sys.exit("--extra-args must be a JSON object")
 
     queries = [json.loads(l) for l in open(a.queries) if l.strip()]
     c = McpClient(cmd, env)
@@ -108,6 +121,9 @@ def main():
         sys.exit(f"{a.tool} not offered; got {sorted(tools)[:10]}")
     props = tools[a.tool].get("inputSchema", {}).get("properties", {})
     limit_key = "limit" if "limit" in props else ("n_results" if "n_results" in props else None)
+    unknown = sorted(k for k in extra if k not in props)
+    if unknown:
+        sys.exit(f"--extra-args keys not in {a.tool} schema: {unknown}")
 
     with open(a.out, "w") as out:
         for q in queries:
@@ -119,6 +135,7 @@ def main():
                     args["wing"] = q["wing_filter"]
                 if q.get("room_filter") and "room" in props:
                     args["room"] = q["room_filter"]
+            args.update(extra)
             t0 = time.time()
             err = None
             hits = []

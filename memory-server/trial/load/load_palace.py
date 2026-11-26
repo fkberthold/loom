@@ -20,6 +20,26 @@ the trial dir before mempalace is imported, so ``~/.mempalace`` (config,
 legacy KG, default palace) is unreachable from this process.
 
 Fails loud when the palace already holds drawers or KG rows.
+
+Shapes (``--shape``):
+  asis    (default) every source row becomes one drawer, ids unchanged.
+          Dolt's logical parent rows land whole beside their chunks, and
+          its closet rows land in the drawer collection.
+  native  rows land the way upstream would have stored them itself:
+          * a chunked drawer keeps only its chunk rows. ``tool_add_drawer``
+            and ``tool_diary_write`` never store a row under the logical
+            id once content passes ``chunk_size``; the chunks carry it as
+            ``parent_drawer_id`` (diary chunks also as ``parent_entry_id``).
+            Dolt's chunk ids already use upstream's ``<id>_chunk_NNNNNN``
+            form, so they pass through. Chunks inherit the logical row's
+            ``filed_at`` and tags, the way one write stamps every chunk.
+          * an unchunked row longer than ``chunk_size`` is split the way
+            ``tool_add_drawer`` splits it (fixed slices, no overlap).
+          * ``closet_*`` rows go to the ``mempalace_closets`` collection,
+            where upstream's miner writes them and search reads them as a
+            rank boost keyed on ``source_file``. Each logical closet lands
+            whole (the miner caps closets at 1500 chars and never chunks
+            them), so Dolt's closet chunk rows are dropped.
 """
 import argparse
 import json
@@ -127,6 +147,76 @@ def to_meta(row):
     return meta
 
 
+def closet_meta(row):
+    """Mirror the miner's closet metadata (wing, room, source_file, filed_at)."""
+    return {
+        "wing": row["wing"],
+        "room": row["room"],
+        "source_file": row.get("source_file") or "",
+        "filed_at": norm_filed_at(row.get("filed_at")),
+        "import_source": row.get("_source_label", ""),
+    }
+
+
+def native_rows(rows, chunk_size, stats):
+    """Yield ``(target, id, document, metadata)`` in upstream's native shape.
+
+    ``target`` is "drawers" or "closets". See the module docstring.
+    """
+    parents = {r["parent_drawer_id"] for r in rows if r.get("parent_drawer_id")}
+    parent_rows = {r["id"]: r for r in rows if r["id"] in parents}
+    for row in rows:
+        rid = row["id"]
+        if rid.startswith("closet_"):
+            # The miner packs closets whole up to CLOSET_CHAR_LIMIT (1500)
+            # and never chunks them. Dolt chunked the long ones at 800 as
+            # if they were drawers, so keep the logical closet and drop its
+            # chunk rows.
+            if row.get("parent_drawer_id"):
+                stats["closet_chunk_rows_skipped"] += 1
+                continue
+            stats["closets"] += 1
+            yield "closets", rid, row["text"], closet_meta(row)
+            continue
+        if rid in parents:
+            stats["logical_parent_rows_skipped"] += 1
+            continue
+        diary = rid.startswith("diary_")
+        pid = row.get("parent_drawer_id")
+        if pid:
+            meta = to_meta(row)
+            parent = parent_rows.get(pid)
+            if parent is not None:
+                own = meta["filed_at"]
+                meta["filed_at"] = norm_filed_at(parent.get("filed_at")) or own
+                meta["last_modified"] = max(meta["filed_at"], own)
+                tags = parent.get("tags") or []
+                if tags:
+                    meta["tags"] = ",".join(tags)
+                else:
+                    meta.pop("tags", None)
+            if diary:
+                meta["parent_entry_id"] = pid
+            stats["chunk_rows"] += 1
+            yield "drawers", rid, row["text"], meta
+            continue
+        text = row["text"]
+        if len(text) > chunk_size:
+            stats["long_rows_split"] += 1
+            for i in range(0, len(text), chunk_size):
+                idx = i // chunk_size
+                meta = to_meta(row)
+                meta["chunk_index"] = idx
+                meta["parent_drawer_id"] = rid
+                if diary:
+                    meta["parent_entry_id"] = rid
+                stats["split_chunks"] += 1
+                yield "drawers", f"{rid}_chunk_{idx:06d}", text[i:i + chunk_size], meta
+            continue
+        stats["single_rows"] += 1
+        yield "drawers", rid, text, to_meta(row)
+
+
 def load_kg(palace, kg_paths):
     from mempalace.knowledge_graph import KnowledgeGraph
 
@@ -175,6 +265,9 @@ def main():
     ap.add_argument("--threads", default="0", help="MEMPALACE_EMBEDDING_THREADS (0 = uncapped)")
     ap.add_argument("--max-seconds", type=float, default=0,
                     help="stop after this many seconds of drawer loading and report rate")
+    ap.add_argument("--shape", choices=["asis", "native"], default="asis",
+                    help="asis: one drawer per source row (default). native: upstream's "
+                         "own storage shape (see module docstring)")
     a = ap.parse_args()
 
     palace = os.path.abspath(os.path.expanduser(a.palace))
@@ -191,6 +284,17 @@ def main():
     kg_file = os.path.join(palace, "knowledge_graph.sqlite3")
     if existing:
         sys.exit(f"refusing: palace already holds {existing} drawers ({palace})")
+    closets_col = None
+    chunk_size = None
+    if a.shape == "native":
+        from collections import Counter
+        from mempalace.config import MempalaceConfig
+        from mempalace.palace import get_closets_collection
+
+        chunk_size = MempalaceConfig().chunk_size
+        closets_col = get_closets_collection(palace, create=True, backend=a.backend)
+        if closets_col.count():
+            sys.exit(f"refusing: palace already holds {closets_col.count()} closets ({palace})")
     if a.kg and os.path.exists(kg_file) and os.path.getsize(kg_file) > 0:
         import sqlite3
         c = sqlite3.connect(kg_file).execute("SELECT COUNT(*) FROM triples").fetchone()[0]
@@ -199,8 +303,11 @@ def main():
 
     t0 = time.time()
     done = 0
+    closets_done = 0
     ids, docs, metas = [], [], []
+    cids, cdocs, cmetas = [], [], []
     stopped_early = False
+    shape_stats = None
 
     def flush():
         nonlocal done
@@ -209,10 +316,29 @@ def main():
             done += len(ids)
             ids.clear(); docs.clear(); metas.clear()
 
-    for row in read_jsonl(a.source, a.limit):
-        ids.append(row["id"])
-        docs.append(row["text"])
-        metas.append(to_meta(row))
+    def flush_closets():
+        nonlocal closets_done
+        if cids:
+            closets_col.upsert(ids=list(cids), documents=list(cdocs), metadatas=list(cmetas))
+            closets_done += len(cids)
+            cids.clear(); cdocs.clear(); cmetas.clear()
+
+    if a.shape == "native":
+        shape_stats = Counter()
+        records = native_rows(list(read_jsonl(a.source, a.limit)), chunk_size, shape_stats)
+    else:
+        records = (("drawers", r["id"], r["text"], to_meta(r))
+                   for r in read_jsonl(a.source, a.limit))
+
+    for target, rid, doc, meta in records:
+        if target == "closets":
+            cids.append(rid); cdocs.append(doc); cmetas.append(meta)
+            if len(cids) >= a.batch:
+                flush_closets()
+            continue
+        ids.append(rid)
+        docs.append(doc)
+        metas.append(meta)
         if len(ids) >= a.batch:
             flush()
             el = time.time() - t0
@@ -223,12 +349,16 @@ def main():
                 break
     if not stopped_early:
         flush()
+        flush_closets()
     drawer_wall = time.time() - t0
-    out = {"palace": palace, "backend": a.backend, "model": model,
+    out = {"palace": palace, "backend": a.backend, "model": model, "shape": a.shape,
            "drawers_written": done, "palace_count": col.count(),
            "drawer_wall_s": round(drawer_wall, 1),
            "drawers_per_s": round(done / drawer_wall, 2) if drawer_wall else None,
            "stopped_early": stopped_early}
+    if a.shape == "native":
+        out.update({"chunk_size": chunk_size, "closets_written": closets_done,
+                    "closets_count": closets_col.count(), "shape_stats": dict(shape_stats)})
     if a.kg and not stopped_early:
         t1 = time.time()
         out.update(load_kg(palace, a.kg))

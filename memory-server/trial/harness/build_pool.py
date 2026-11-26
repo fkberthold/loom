@@ -18,6 +18,7 @@ import os
 import random
 
 TEXT_CAP = 900
+TOP_N = 10
 
 
 def main():
@@ -43,7 +44,7 @@ def main():
         for l in open(path):
             for h in json.loads(l)["hits"]:
                 if h.get("id"):
-                    needed.add(h["id"])
+                    needed.add(h["id"])  # superset, fine
     text = {}
     for path in a.corpus:
         for l in open(path):
@@ -69,8 +70,16 @@ def main():
     for path in a.results:
         for l in open(path):
             r = json.loads(l)
+            # Only the first 10 unique ids per run are ever scored.
+            seen, top = set(), []
             for h in r["hits"]:
-                if not h.get("id") or (r["qid"], h["id"]) in judged:
+                if h.get("id") and h["id"] not in seen:
+                    seen.add(h["id"])
+                    top.append(h)
+                if len(top) == TOP_N:
+                    break
+            for h in top:
+                if (r["qid"], h["id"]) in judged:
                     continue
                 entry = pool.setdefault(r["qid"], {})
                 if h["id"] in entry:
