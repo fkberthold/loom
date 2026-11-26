@@ -56,11 +56,11 @@ def inject_tunnel(palace, source_wing, source_room, target_wing, target_room, **
                   config=MempalaceConfig(palace_path=str(palace)), **kw)
 
 
-def inject_triple(palace, subject, predicate, obj):
+def inject_triple(palace, subject, predicate, obj, **kw):
     from mempalace.knowledge_graph import KnowledgeGraph
 
     with KnowledgeGraph(db_path=str(palace / "knowledge_graph.sqlite3")) as kg:
-        kg.add_triple(subject, predicate, obj)
+        kg.add_triple(subject, predicate, obj, **kw)
 
 
 def test_clean_palace_passes(built_fixture_palace):
@@ -87,6 +87,19 @@ def test_liza_closet_is_caught(built_fixture_palace):
 def test_liza_triple_is_caught(built_fixture_palace, subject):
     palace, manifest = built_fixture_palace
     inject_triple(palace, subject, "likes", "tea")
+    assert any("Liza triple" in f for f in verify_palace(palace, manifest))
+
+
+# Liza refs without a drawer_ prefix, and a Liza drawer id used as an entity.
+@pytest.mark.parametrize("subject, kw", [
+    ("x", {"source_closet": "liza_base/decisions"}),
+    ("x", {"source_closet": "liza_base-4tyw"}),
+    ("x", {"source_closet": "drawer in wing sir / room family"}),
+    ("drawer_liza_base_milestones_dc5aed9", {}),
+])
+def test_liza_ref_triple_is_caught(built_fixture_palace, subject, kw):
+    palace, manifest = built_fixture_palace
+    inject_triple(palace, subject, "likes", "tea", **kw)
     assert any("Liza triple" in f for f in verify_palace(palace, manifest))
 
 

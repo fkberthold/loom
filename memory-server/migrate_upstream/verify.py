@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from .export import _open_ro
-from .liza import classify_triple, is_archived_wing
+from .liza import classify_triple, is_archived_wing, is_liza_ref
 from .load import MANIFEST_NAME, _pin, isolate_home
 
 BACKEND = "sqlite_exact"
@@ -125,9 +125,9 @@ def _tunnel_failures(palace: Path, tunnels_live: int) -> list[str]:
             wing = end.get("wing") or ""
             if is_archived_wing(wing):
                 archived.append(f"tunnel {t.get('id')} {side} has archived wing {wing!r}")
-            # classify_triple's drawer rule is liza.py's drawer_<liza wing>_ prefix check.
+            # The same rule merge_tunnels archives on, without the Dolt lookup.
             ref = end.get("drawer_id")
-            if ref and classify_triple({"source_drawer_id": ref}, {}):
+            if ref and is_liza_ref(ref, {}):
                 liza.append(f"tunnel {t.get('id')} {side} cites Liza drawer {ref}")
     return (failures + _capped(archived, "tunnel endpoints with an archived wing")
             + _capped(liza, "tunnel endpoints citing a Liza drawer"))

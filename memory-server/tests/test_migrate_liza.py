@@ -38,3 +38,29 @@ def test_triple_with_missing_or_null_fields():
     t = {"subject": None, "object": None, "source_closet": None, "source_drawer_id": None}
     assert classify_triple(t, {}) is None
     assert classify_triple({"subject": None, "object": "Sir"}, {}) == "entity"
+
+def test_ref_naming_a_liza_wing_or_bead():
+    # Shapes seen in the trial data's source_closet, none with a drawer_ prefix.
+    for ref in ("liza_base/decisions", "liza_base", "liza_base-4tyw", "liza_base-0rt build",
+                "liza_base/decisions EXPLORATION mutable expertise F8", "Sir",
+                "drawer in wing sir / room family (channel boundary 2026-05-2"):
+        for key in ("source_closet", "source_drawer_id"):
+            t = {"subject": "x", "predicate": "p", "object": "y", key: ref}
+            assert classify_triple(t, {}) == "drawer", (key, ref)
+
+def test_liza_drawer_id_as_subject_or_object():
+    # The reason names the field that matched, so a Liza drawer id there is "entity".
+    t = {"subject": "drawer_liza_base_milestones_dc5aed9", "predicate": "start_here_drawer", "object": "y"}
+    assert classify_triple(t, {}) == "entity"
+    t = {"subject": "x", "predicate": "drawer_id", "object": "drawer_liza_base_decisions_727d6467"}
+    assert classify_triple(t, {}) == "entity"
+    t = {"subject": "x", "predicate": "p", "object": "drawer_liza_base_decisions filed at session-close"}
+    assert classify_triple(t, {}) == "entity"
+
+def test_near_misses_kept():
+    t = {"subject": "drawer_loom_decisions_x", "predicate": "p", "object": "lizard-free",
+         "source_closet": "lizard-notes"}
+    assert classify_triple(t, {}) is None
+    for ref in ("drawer in wing sirius / room x", "drawer in wing loom / room decisions",
+                "loom/decisions", "lizardry", "sirloin"):
+        assert classify_triple({"subject": "x", "predicate": "p", "object": "y", "source_closet": ref}, {}) is None, ref
