@@ -97,6 +97,8 @@ def test_liza_triple_is_caught(built_fixture_palace, subject):
     ("x", {"source_closet": "drawer in wing sir / room family"}),
     ("drawer_liza_base_milestones_dc5aed9", {}),
     ("the previous Liza", {}),
+    ("route_sir_touches", {}),
+    ("SirPresence", {}),
 ])
 def test_liza_ref_triple_is_caught(built_fixture_palace, subject, kw):
     palace, manifest = built_fixture_palace

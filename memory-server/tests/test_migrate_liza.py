@@ -74,8 +74,26 @@ def test_liza_or_sir_as_a_whole_word_in_an_entity():
             assert classify_triple(t, {}) == "entity", (key, name)
 
 def test_word_rule_near_misses_kept():
-    # _ is a word character, so route_sir_touches doesn't hold sir as a word.
-    for name in ("lizard", "sirloin", "Jen live playthrough", "touch_routing.route_sir_touches"):
+    # route_sir_touches moved to the token test under R22.
+    for name in ("lizard", "sirloin", "Jen live playthrough"):
+        for key in ("subject", "object"):
+            t = {"subject": "x", "predicate": "p", "object": "y", key: name}
+            assert classify_triple(t, {}) is None, (key, name)
+
+def test_liza_or_sir_token_in_an_entity():
+    # R22: underscores and CamelCase split a name into tokens too.
+    for name in ("route_sir_touches", "touch_routing.route_sir_touches", "bd liza_base-2g2j.1",
+                 "SirPresence", "SirPresence_v2", "liza_home", "LIZA_HOME",
+                 "1.8_between_sir_just_arrived", "getSirState"):
+        for key in ("subject", "object"):
+            t = {"subject": "x", "predicate": "p", "object": "y", key: name}
+            assert classify_triple(t, {}) == "entity", (key, name)
+
+def test_token_rule_near_misses_kept():
+    # A token has to be exactly liza or sir. sirs_day is pinned so that taking
+    # plurals is a ruling, not an accident. Sirène checks é isn't a separator.
+    for name in ("serialization", "desire", "sirloin", "lizard", "Jen live playthrough",
+                 "DEFAULT_DESIRED_FOCAL", "parallelizability", "Sirène", "sirs_day_wake_surface"):
         for key in ("subject", "object"):
             t = {"subject": "x", "predicate": "p", "object": "y", key: name}
             assert classify_triple(t, {}) is None, (key, name)
