@@ -13,8 +13,10 @@ import pytest
 
 from migrate_upstream.export import (
     count_dolt_drawers,
+    dolt_fingerprint,
     export_dolt,
     export_old_palace,
+    main,
     read_jsonl_xz,
     write_jsonl_xz,
     write_manifest,
@@ -246,3 +248,40 @@ def test_dolt_export(tmp_path, dolt_server_seeded):
 
 def test_dolt_count(dolt_server_seeded):
     assert count_dolt_drawers(port=dolt_server_seeded.port) == 2
+
+
+def _dolt_exec(port, sql):
+    conn = pymysql.connect(host="127.0.0.1", port=port, user="root", password="",
+                           database="doltdb", autocommit=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+    finally:
+        conn.close()
+
+
+def test_dolt_fingerprint_sees_an_in_place_rewrite(dolt_server_seeded):
+    # update_drawer rewrites a row in place, so a drawer count can't see it.
+    port = dolt_server_seeded.port
+    before = dolt_fingerprint(port=port)
+    assert dolt_fingerprint(port=port) == before
+    assert {t: v["rows"] for t, v in before.items() if t != "db_hash"} == {
+        "drawers": 2, "kg_triples": 1, "tunnels": 1, "drawer_tags": 1}
+    _dolt_exec(port, "UPDATE drawers SET text = 'rewritten' WHERE id = 'dr1'")
+    try:
+        after = dolt_fingerprint(port=port)
+    finally:
+        _dolt_exec(port, "UPDATE drawers SET text = 'first' WHERE id = 'dr1'")
+    assert after["drawers"]["rows"] == before["drawers"]["rows"]
+    assert after["drawers"]["hash"] != before["drawers"]["hash"]
+    assert after["db_hash"] != before["db_hash"]
+    assert after["kg_triples"] == before["kg_triples"]
+    assert dolt_fingerprint(port=port) == before
+
+
+def test_count_dolt_prints_one_sorted_json_line(dolt_server_seeded, capsys):
+    # The runbook compares two of these lines verbatim.
+    assert main(["--count-dolt", "--dolt-port", str(dolt_server_seeded.port)]) == 0
+    out = capsys.readouterr().out
+    fp = dolt_fingerprint(port=dolt_server_seeded.port)
+    assert out == json.dumps(fp, sort_keys=True) + "\n"

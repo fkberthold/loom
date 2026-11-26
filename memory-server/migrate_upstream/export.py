@@ -25,6 +25,8 @@ DRAWER_COLUMNS = ("id, wing, room, title, text, filed_at, source_file, chunk_ind
 # lands in extra_meta so the archive loses nothing.
 CORE_KEYS = ("wing", "room", "filed_at", "source_file", "chunk_index",
              "parent_drawer_id", "added_by", "title")
+# Every table a memory tool writes to.
+FINGERPRINT_TABLES = ("drawers", "kg_triples", "tunnels", "drawer_tags")
 
 
 def _default(o):
@@ -106,6 +108,31 @@ def count_dolt_drawers(host: str = "127.0.0.1", port: int = 3308) -> int:
         with conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) FROM drawers")
             return int(cur.fetchone()[0])
+    finally:
+        conn.close()
+
+
+def dolt_fingerprint(host: str = "127.0.0.1", port: int = 3308) -> dict:
+    """Row counts and content hashes for every table memory tools write.
+
+    A count misses in-place rewrites like update_drawer or kg_invalidate. Dolt
+    hashes a table's working set by content, so any changed row moves its hash.
+    """
+    import pymysql
+
+    conn = _connect(host, port, pymysql.cursors.Cursor)
+    try:
+        fp: dict = {}
+        with conn.cursor() as cur:
+            for table in FINGERPRINT_TABLES:
+                cur.execute(f"SELECT COUNT(*) FROM {table}")
+                rows = int(cur.fetchone()[0])
+                cur.execute("SELECT DOLT_HASHOF_TABLE(%s)", (table,))
+                fp[table] = {"rows": rows, "hash": cur.fetchone()[0]}
+            # Covers schema changes and any table not listed above.
+            cur.execute("SELECT DOLT_HASHOF_DB()")
+            fp["db_hash"] = cur.fetchone()[0]
+        return fp
     finally:
         conn.close()
 
@@ -262,7 +289,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     if a.count_dolt:
-        print(count_dolt_drawers(port=a.dolt_port))
+        # One sorted line, so the runbook can compare two runs verbatim.
+        print(json.dumps(dolt_fingerprint(port=a.dolt_port), sort_keys=True))
         return 0
     if not a.out:
         ap.error("--out is required unless --count-dolt is given")
