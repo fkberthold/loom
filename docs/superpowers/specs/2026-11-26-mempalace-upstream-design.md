@@ -4,19 +4,20 @@ Status: DRAFT for Frank's review, 2026-11-26. Built on an overnight trial. Evide
 
 ## Bottom line
 
-Move to an upstream MemPalace 3.12 hub on `sqlite_exact`, loaded from Dolt in upstream's native shape. Search engines turned out to be close. The bigger loss in July was content the Dolt migration left out, so the migration should decide that content on purpose this time.
+Move to an upstream MemPalace 3.12 hub on `sqlite_exact` with `minilm`, loaded from Dolt in upstream's native shape. The case rests on speed, memory and upkeep, not on better search. Dolt's search is slightly better, and the trial didn't find the July quality drop in the curated data.
 
-- **Search:** Dolt edges upstream by 0.03 nDCG@10 (CI +0.012 to +0.045). Both reach the same share of the drawers an agent needed (0.446 vs 0.443 at 10).
-- **Speed:** upstream answers in about 0.2s, and Dolt takes 2 to 4s (22s for a session's first search).
-- **Memory:** the hub is about 350MB plus 26MB per session, and Dolt is about 1.4GB per session that searches.
+- **Search:** Dolt edges upstream by 0.028 nDCG@10 (CI +0.013 to +0.043). They reach nearly the same share of the drawers an agent needed (0.421 vs 0.417 at 10).
+- **Speed:** upstream answers in about 0.2s. Dolt takes 2 to 4s, and 22s for a session's first search.
+- **Memory:** the hub is about 350MB plus 26MB per session. Dolt is about 1.4GB per session that searches.
 - **Robustness:** the upstream hub survived an 8-way write storm, stray servers and a `kill -9` with no lost or phantom writes.
-- **Content:** on queries from May to July, the old palace's own content scored as well as Dolt. Dolt left out 12,579 curated drawers and 766,713 mined conversation chunks.
+- **Content:** restoring the 12,579 curated drawers Dolt left out moved scores by +0.008. The 766,713 mined conversation chunks Dolt also left out did carry value for liza-base, but the trial couldn't load them at scale.
+- **Embedding:** `embeddinggemma` scored lower than `minilm` (-0.025, CI -0.047 to -0.004) and loads 9 times slower.
 
 ## Intent
 
 Frank never queries memory by hand. He judges it by watching Claude code. After the move to Dolt on 2026-07-09, Claude "got noticeably dumber, remembered fewer things, didn't pull up important relevant information." The goal is one shared store that brings that recall back without the corruption, hangs and bloat that drove him off the original.
 
-I think the July drop came mostly from content, not ranking. The evidence for that is in "What the trial found".
+The trial didn't pin down the July drop. Search engines are close, and the old palace's curated content ties Dolt's data under the same engine. Two candidates remain, neither measured: the mined conversations Dolt left out, and how often the workflow searched at all (see "Findings for the Loom revival").
 
 ## Goals
 
@@ -46,7 +47,7 @@ I think the July drop came mostly from content, not ranking. The evidence for th
 
 ## Approaches
 
-**A. Upstream MemPalace hub (recommended).** It's 10 times faster per search and about 1GB lighter per session. It's maintained upstream, and its concurrency held up under every test. It gives up about 0.03 nDCG of ordering to Dolt.
+**A. Upstream MemPalace hub (recommended).** It's 10 times faster per search and about 1GB lighter per session. It's maintained upstream, and its concurrency held up under every test. It gives up 0.028 nDCG of ordering to Dolt.
 
 **B. Keep Dolt, run its MCP server as one shared process.** About a day of work: HTTP transport, tools in threads, a BM25 cache keyed on the table hash, and locks. It keeps Dolt's ranking edge and fixes a real bug, where each session's keyword index goes stale when another session writes. It stays home-built, and searches still take 2 to 4s because Dolt's vector query is slow. B wins if ordering quality matters more than speed and upkeep.
 
@@ -54,24 +55,27 @@ Either way, the content decisions below apply.
 
 ## What the trial found
 
-186 queries: 150 real `mempalace_search` calls from transcripts, tagged by moment and era, plus 36 labeled bug-family queries. The top results from every system were pooled and graded 0, 1 or 2 by blind judges, 11,791 pairs in all. A re-judge of 729 pairs agreed at weighted kappa 0.83, and the system ranking held.
+186 queries: 150 real `mempalace_search` calls from transcripts, tagged by moment and era, plus 36 labeled bug-family queries. The top results from every system were pooled and graded 0, 1 or 2 by blind judges, 12,806 pairs in all. A re-judge of 729 pairs agreed at weighted kappa 0.83, and the system ranking held.
 
-nDCG@10 on the 150 real queries:
+nDCG@10 on the 150 real queries, with the agent's own wing filters:
 
 | System | All | May to July queries | Oct to Nov queries |
 |---|---|---|---|
-| Dolt | 0.654 | 0.642 | 0.686 |
-| Upstream, native shape, k20 | 0.626 | 0.612 | 0.660 |
-| Upstream, native plus left-out curated drawers | 0.632 | 0.620 | 0.659 |
-| Old palace curated content, healthy index | 0.481 | 0.601 | 0.192 |
+| Dolt | 0.627 | 0.613 | 0.660 |
+| Upstream, native shape, minilm, k20 | 0.599 | 0.585 | 0.633 |
+| Upstream, native plus left-out curated drawers | 0.605 | 0.593 | 0.633 |
+| Upstream, native shape, embeddinggemma, k20 | 0.574 | 0.573 | 0.578 |
+| Old palace curated content, healthy index | 0.460 | 0.575 | 0.182 |
+
+The old palace has nothing after 2026-09-29, which is why it fails the Oct to Nov queries. On May to July queries, the same upstream engine scores Dolt's data and the old content level (+0.010, CI -0.020 to +0.040).
 
 - **Upstream's defaults are its best setting.** Union candidates and other hybrid weights scored lower.
-- **Repeated chunk hits:** upstream returns separate chunks of one drawer as separate results, so a caller needs about twice the limit to see 10 distinct drawers. At limit 10 upstream scores 0.550.
+- **Repeated chunk hits:** upstream returns separate chunks of one drawer as separate results, so a caller needs about twice the limit to see 10 distinct drawers. At limit 10 upstream scores 0.526.
 - **Graph expansion didn't help on this data.** Following tunnels, hallways, KG and traverse from the top hits added 5 to 13 grade-2 drawers across 150 queries, on top of the 288 to 377 that plain search at 15 found. Per slot it was less productive than plain search's ranks 6 to 15. Hallways only form on mined content, and curated drawers get none. Frank's experience of connected recall may have come from the old palace's mined conversations, which this test excluded.
 - **Mined conversations mattered for liza-base.** In the old palace, 262 grade-2 hits across 66 queries came from `sessions` chunks, all liza-base or loom. Only 5 of those contain the original search, so it isn't leakage.
 - **The left-out curated drawers aren't duplicates.** `memory-server/docs/sessions-wing-migration-policy.md` dropped `liza` (6,358) and `liza_current` (5,806) as "stale naming variants", but none of them match Dolt by id or exact text.
-- **Wing filters hurt on older queries.** Dolt scores 0.642 with the agent's own wing filter and 0.705 without it on May to July queries.
-- **Embedding model:** PENDING (embeddinggemma load finishing).
+- **Wing filters hurt on older queries.** Dolt scores 0.613 with the agent's own wing filter and 0.676 without it on May to July queries.
+- **Embedding model: `minilm`.** `embeddinggemma` scored 0.025 lower (CI -0.047 to -0.004) and took 6,800s to load against 728s.
 
 ## Decisions
 
@@ -96,7 +100,7 @@ Settled by the trial:
 Frank's to decide:
 
 12. **Approach A or B.** This is a priority call: speed, memory and upkeep against 0.03 of ordering.
-13. **Restore `liza` and `liza_current`?** They're unique content that the migration policy treated as duplicates. Frank knows whether they were dropped on purpose.
+13. **Restore `liza` and `liza_current`?** They're unique content that the migration policy treated as duplicates. Frank knows whether they were dropped on purpose. They moved the eval by only +0.008, so this is about keeping the record, not about search.
 14. **Restore the old palace's KG triples?** 5,606 of its 6,716 triples aren't in Dolt, extracted April to July. About 1,500 of them cite drawers in project wings: liza_base 520, dreamer-engine 265, loom 243, mforth 165, hundred_acre_woods 95. No policy covers them, so July's migration may have dropped them by accident. I'd restore them, merged against Dolt's triples on lowercase (subject, predicate, object). The gap-fill trial palace already does this (7,676 triples). The old palace's 53 tunnels are the same question at small scale, and only 42 of their 106 endpoints still exist.
 15. **Restore mined conversations?** They helped liza-base work. They'd add about 766k drawers and push the backend to Qdrant.
 16. **Does the Liza app still use either store?** It wrote 591 drawers (`added_by=liza-v2`) to the old palace from 2026-07-10 to 07-29, after loom moved to Dolt. liza_base's installer packs `~/.loom-memory-server/data/doltdb` and starts `loom-memory-server.service` (`liza_base/scripts/install_liza.sh:429-436`). If a Liza writer is live, it would land in the new palace once `~/.mempalace/config.json` points there, and KG writes skip the hub's lock. If the installer still matters, Dolt can't retire until liza_base changes.
