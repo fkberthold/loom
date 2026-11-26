@@ -122,6 +122,41 @@ def test_old_kg_carries_names(tmp_path, chroma_fixture):
     assert rows["t2"]["current"] is False
 
 
+def test_old_kg_reads_wal_only_rows(tmp_path, chroma_fixture):
+    palace, _, tunnels = chroma_fixture
+    kg = tmp_path / "wal-kg.sqlite3"
+    w = sqlite3.connect(kg)
+    w.execute("PRAGMA journal_mode=WAL")
+    w.execute("PRAGMA wal_autocheckpoint=0")
+    w.executescript(
+        """
+        CREATE TABLE entities (id TEXT, name TEXT);
+        CREATE TABLE triples (id TEXT, subject TEXT, predicate TEXT, object TEXT,
+            valid_from TEXT, valid_to TEXT);
+        INSERT INTO entities VALUES ('e1', 'Frank'), ('e2', 'Loom');
+        INSERT INTO triples VALUES ('w1', 'e1', 'builds', 'e2', '2026-01-01', NULL);
+        """
+    )
+    w.commit()  # the writer stays open, so nothing checkpoints into the main file
+    wal, shm = Path(f"{kg}-wal"), Path(f"{kg}-shm")
+    assert wal.stat().st_size > 0 and shm.exists()
+    before = [p.stat().st_mtime_ns for p in (kg, wal, shm)]
+    counts = export_old_palace(tmp_path / "out", palace, [kg], tunnels)
+    after = [p.stat().st_mtime_ns for p in (kg, wal, shm)]
+    w.close()
+    assert counts["old_kg"] == 1
+    assert [r["id"] for r in read_jsonl_xz(tmp_path / "out" / "old-kg.jsonl.xz")] == ["w1"]
+    assert before == after
+
+
+@pytest.mark.parametrize("payload", ['{"tunnels": []}', '{"a": 1}', '"x"'])
+def test_old_tunnels_rejects_non_list(tmp_path, chroma_fixture, payload):
+    palace, kgs, tunnels = chroma_fixture
+    tunnels.write_text(payload)
+    with pytest.raises(ValueError, match="tunnels.json"):
+        export_old_palace(tmp_path / "out", palace, kgs, tunnels)
+
+
 def test_old_palace_export_never_writes_source(tmp_path, chroma_fixture):
     before = chroma_fixture[0].joinpath("chroma.sqlite3").stat().st_mtime_ns
     export_old_palace(tmp_path / "out", *chroma_fixture)

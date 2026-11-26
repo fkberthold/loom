@@ -5,12 +5,15 @@ JSONL. The files are the permanent archive and the palace builder's input.
 Ported from trial/load/export_dolt.py, export_chroma.py and export_chroma_kg.py.
 """
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
 import lzma
 import os
+import shutil
 import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -109,9 +112,34 @@ def count_dolt_drawers(host: str = "127.0.0.1", port: int = 3308) -> int:
 
 # --- Old Chroma palace ------------------------------------------------------
 
-def _ro(path: Path) -> sqlite3.Connection:
-    # immutable=1 stops sqlite from touching -wal/-shm files beside the source.
-    return sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+@contextlib.contextmanager
+def _open_ro(path: Path):
+    """Yield a read-only connection that sees the db's WAL content.
+
+    immutable=1 ignores -wal and -shm, so committed rows still in the WAL would
+    drop out of the archive. When a non-empty WAL exists we read a temp copy of
+    the db and its sidecars instead, so the source files are only ever read.
+    Without a WAL we keep the cheap immutable open (the 4GB chroma file).
+    """
+    path = Path(path)
+    wal = path.with_name(path.name + "-wal")
+    if wal.exists() and wal.stat().st_size > 0:
+        with tempfile.TemporaryDirectory() as tmp:
+            for side in ("", "-wal", "-shm"):
+                src = path.with_name(path.name + side)
+                if src.exists():
+                    shutil.copy2(src, Path(tmp) / src.name)
+            c = sqlite3.connect(Path(tmp) / path.name)
+            try:
+                yield c
+            finally:
+                c.close()
+    else:
+        c = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
+        try:
+            yield c
+        finally:
+            c.close()
 
 
 def _old_row(eid: str, meta: dict) -> dict:
@@ -129,8 +157,7 @@ def _old_row(eid: str, meta: dict) -> dict:
 
 
 def _old_drawers(db: Path, collection: str = CHROMA_COLLECTION) -> Iterator[dict]:
-    c = _ro(db)
-    try:
+    with _open_ro(db) as c:
         seg = c.execute(
             "SELECT s.id FROM segments s JOIN collections col ON col.id = s.collection "
             "WHERE col.name = ? AND s.scope = 'METADATA'", (collection,)).fetchone()[0]
@@ -164,15 +191,12 @@ def _old_drawers(db: Path, collection: str = CHROMA_COLLECTION) -> Iterator[dict
             m = json.loads(md)
             m.setdefault("_from_embeddings_queue", True)
             yield _old_row(eid, m)
-    finally:
-        c.close()
 
 
 def _old_kg(paths: list[Path]) -> Iterator[dict]:
     seen: set[str] = set()
     for p in paths:
-        c = _ro(Path(p))
-        try:
+        with _open_ro(Path(p)) as c:
             c.row_factory = sqlite3.Row
             names = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM entities")}
             for r in c.execute("SELECT * FROM triples ORDER BY id"):
@@ -187,14 +211,12 @@ def _old_kg(paths: list[Path]) -> Iterator[dict]:
                 row["current"] = row["valid_to"] is None
                 row["kg_file"] = os.path.basename(p)
                 yield row
-        finally:
-            c.close()
 
 
 def _old_tunnels(path: Path) -> Iterator[dict]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if isinstance(data, dict):
-        data = data.get("tunnels", [])
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: expected a JSON list of tunnels, found {type(data).__name__}")
     yield from data
 
 
