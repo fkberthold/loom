@@ -120,6 +120,7 @@
   "e2e-api-tests/diary": {
    "to": "e2e_api_tests/diary",
    "rule": "R",
+   "agent_if_missing": "audit-project",
    "dolt": {
     "logical": 1,
     "rows": 3
@@ -144,6 +145,7 @@
   "filkSongRipper/diary": {
    "to": "filksongripper/diary",
    "rule": "R",
+   "agent_if_missing": "claude-opus",
    "dolt": {
     "logical": 2,
     "rows": 2

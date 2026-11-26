@@ -111,10 +111,45 @@ def test_refuses_parent_with_tunnels(tmp_path, isolated_home):
     rmap = write_fixture_exports(exports)
     (tmp_path / "shared").mkdir()
     (tmp_path / "shared" / "tunnels.json").write_text('[{"id": "old"}]')
-    with pytest.raises(SystemExit, match="already holds 1 tunnels"):
+    with pytest.raises(SystemExit, match="already holds tunnels.json"):
         build_palace(exports, tmp_path / "shared" / "palace", room_map_path=rmap)
     assert json.loads((tmp_path / "shared" / "tunnels.json").read_text()) == [{"id": "old"}]
     assert not (tmp_path / "shared" / "palace").exists()
+
+
+def test_refusal_leaves_target_untouched(tmp_path, isolated_home):
+    # A typo like --palace ~/.mempalace must refuse before opening anything.
+    exports = tmp_path / "ex"
+    exports.mkdir()
+    rmap = write_fixture_exports(exports)
+    palace = tmp_path / "loom" / "palace"
+    palace.mkdir(parents=True)
+    (palace / "knowledge_graph.sqlite3").write_bytes(b"dummy")
+    past = 1_700_000_000_000_000_000
+    for p in (palace / "knowledge_graph.sqlite3", palace):
+        os.utime(p, ns=(past, past))
+
+    def listing():
+        return {p.name: (p.stat().st_mtime_ns, p.stat().st_size)
+                for p in palace.iterdir()}, palace.stat().st_mtime_ns
+
+    before = listing()
+    with pytest.raises(SystemExit, match="already holds knowledge_graph.sqlite3"):
+        build_palace(exports, palace, room_map_path=rmap)
+    assert listing() == before
+
+
+def test_agentless_diary_fails_before_writing(tmp_path, isolated_home):
+    # Upstream's diary_read filters on agent, so this row would read back empty.
+    exports = tmp_path / "ex"
+    exports.mkdir()
+    rmap = write_fixture_exports(exports)
+    room_map = json.loads(rmap.read_text())
+    del room_map["pairs"]["wing_claude-opus-4-7/diary"]["agent_if_missing"]
+    rmap.write_text(json.dumps(room_map))
+    with pytest.raises(ValueError, match="diary_wing_claude-opus-4-7_0001"):
+        build_palace(exports, tmp_path / "loom" / "palace", room_map_path=rmap)
+    assert not (tmp_path / "loom").exists()
 
 
 def test_config_json_cannot_change_backend_or_model(tmp_path, isolated_home):

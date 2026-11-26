@@ -83,6 +83,18 @@ def _add_triple(kg, t: dict) -> None:
     )
 
 
+def _refuse_used(palace: Path) -> None:
+    # Opening a palace to count it writes to it (sqlite files, KG schema
+    # migrations), so refuse on what's on disk and open nothing.
+    if palace.is_dir() and any(palace.iterdir()):
+        names = sorted(p.name for p in palace.iterdir())
+        sys.exit(f"refusing: {palace} already holds {', '.join(names)}")
+    # Upstream keeps tunnels beside the palace dir, so an existing file means
+    # the parent is shared with another palace (as ~/.mempalace is).
+    if (palace.parent / "tunnels.json").exists():
+        sys.exit(f"refusing: {palace.parent} already holds tunnels.json")
+
+
 def build_palace(
     exports: Path,
     palace: Path,
@@ -95,6 +107,7 @@ def build_palace(
     palace = Path(palace).absolute()
     _pin(backend, model)
     t0 = time.time()
+    _refuse_used(palace)
 
     # Reading, mapping and merging run before the first write, so an
     # unmapped pair fails with nothing written.
@@ -111,6 +124,12 @@ def build_palace(
     records = list(native_rows([map_row(r, room_map) for r in live_rows], Counter()))
     drawers = [r for r in records if r[0] == "drawers"]
     closets = [r for r in records if r[0] == "closets"]
+    # Upstream's diary_read filters on agent, so an agentless diary row would
+    # read back as nothing. Fail like an unmapped pair does.
+    agentless = sorted(rid for _, rid, _, m in drawers
+                       if m["room"] == "diary" and not m.get("agent"))
+    if agentless:
+        raise ValueError(f"{len(agentless)} diary drawers have no agent: {agentless}")
     # create_tunnel only counts a room that holds a drawer, so a tunnel to a
     # closet-only room archives here instead of raising after the writes.
     live_pairs = {(m["wing"], m["room"]) for _, _, _, m in drawers}
@@ -129,22 +148,6 @@ def build_palace(
     # Open the palace-local graph by path. paths.knowledge_graph_path falls back
     # to the old ~/.mempalace graph while the local one is empty.
     kg_file = palace / "knowledge_graph.sqlite3"
-    # Upstream keeps tunnels beside the palace dir, so a parent that already
-    # has some is shared with another palace.
-    tunnel_file = palace.parent / "tunnels.json"
-    held = {"drawers": 0, "closets": 0, "triples": 0,
-            "tunnels": len(json.loads(tunnel_file.read_text())) if tunnel_file.exists() else 0}
-    # Only open a palace dir that exists, so a refusal leaves no stray one behind.
-    if palace.exists():
-        held["drawers"] = get_collection(str(palace), create=True, backend=backend).count()
-        held["closets"] = get_closets_collection(str(palace), create=True, backend=backend).count()
-    if kg_file.exists():
-        with KnowledgeGraph(db_path=str(kg_file)) as kg:
-            held["triples"] = kg.stats()["triples"]
-    if any(held.values()):
-        what = ", ".join(f"{n} {k}" for k, n in held.items() if n)
-        sys.exit(f"refusing: {palace} already holds {what}")
-
     palace.mkdir(parents=True, exist_ok=True)
     drawers_col = get_collection(str(palace), create=True, backend=backend)
     closets_col = get_closets_collection(str(palace), create=True, backend=backend)
