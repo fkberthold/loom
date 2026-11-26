@@ -36,14 +36,24 @@ def built_fixture_palace(tmp_path, isolated_home):
     return palace, json.loads((palace.parent / MANIFEST_NAME).read_text())
 
 
-def inject_drawer(palace, wing, room, closets=False):
+def inject_drawer(palace, wing, room, closets=False, n=1):
     from mempalace.palace import get_closets_collection, get_collection
 
     opener = get_closets_collection if closets else get_collection
     col = opener(str(palace), create=False, backend="sqlite_exact")
-    col.upsert(ids=[f"injected_{wing}_{room}"], documents=["Injected after the build."],
+    col.upsert(ids=[f"injected_{wing}_{room}_{i}" for i in range(n)],
+               documents=["Injected after the build."] * n,
                metadatas=[{"wing": wing, "room": room, "source_file": "",
-                           "filed_at": "2026-11-01T12:00:00.000000+00:00"}])
+                           "filed_at": "2026-11-01T12:00:00.000000+00:00"}] * n)
+
+
+def inject_tunnel(palace, source_wing, source_room, target_wing, target_room, **kw):
+    from mempalace.config import MempalaceConfig
+    from mempalace.palace_graph import create_tunnel
+
+    # kind="topic" skips create_tunnel's room check, so no Liza drawer is needed.
+    create_tunnel(source_wing, source_room, target_wing, target_room, kind="topic",
+                  config=MempalaceConfig(palace_path=str(palace)), **kw)
 
 
 def inject_triple(palace, subject, predicate, obj):
@@ -86,11 +96,58 @@ def test_diary_without_agent_is_caught(built_fixture_palace):
     assert any("diary_read" in f for f in verify_palace(palace, manifest))
 
 
+def test_agentless_diary_drawer_is_caught(built_fixture_palace):
+    # The manifest's agents come from the same rows, so an agentless diary
+    # never reaches that list. The metadata scan has to catch it.
+    palace, manifest = built_fixture_palace
+    inject_drawer(palace, wing="loom", room="diary")
+    manifest = {**manifest, "drawers": manifest["drawers"] + 1}
+    assert verify_palace(palace, manifest) == [
+        "diary drawer injected_loom_diary_0 has no agent"]
+
+
+def test_liza_tunnel_wing_is_caught(built_fixture_palace):
+    palace, manifest = built_fixture_palace
+    inject_tunnel(palace, "sir", "decisions", "loom", "decisions")
+    failures = verify_palace(palace, manifest)
+    assert any("tunnel" in f and "archived wing 'sir'" in f for f in failures)
+    assert any(f.startswith("tunnels: 2 stored") for f in failures)
+
+
+def test_liza_tunnel_drawer_is_caught(built_fixture_palace):
+    # Same endpoints as the fixture's tunnel, so this updates it in place
+    # and only the cited drawer is wrong.
+    palace, manifest = built_fixture_palace
+    inject_tunnel(palace, "loom", "decisions", "dreamer-engine", "architecture",
+                  source_drawer_id="drawer_liza_base_decisions_0001")
+    failures = verify_palace(palace, manifest)
+    assert len(failures) == 1
+    assert "Liza drawer drawer_liza_base_decisions_0001" in failures[0]
+
+
+def test_missing_tunnels_file_counts_as_zero(built_fixture_palace):
+    palace, manifest = built_fixture_palace
+    (palace.parent / "tunnels.json").unlink()
+    assert verify_palace(palace, manifest) == [
+        "tunnels: 0 stored, manifest tunnels_live says 1"]
+
+
+def test_repeated_failures_are_capped(built_fixture_palace):
+    # A wholesale leak shouldn't print one line per row.
+    palace, manifest = built_fixture_palace
+    inject_drawer(palace, wing="liza_base", room="decisions", n=25)
+    manifest = {**manifest, "drawers": manifest["drawers"] + 25}
+    failures = verify_palace(palace, manifest)
+    assert len(failures) == 21
+    assert failures[-1] == "... and 5 more drawers with an archived wing"
+
+
 @pytest.mark.parametrize("key, change, phrase", [
     ("drawers", lambda v: v + 1, "drawers"),
     ("closets", lambda v: v + 1, "closets"),
     ("kg_live", lambda v: v + 1, "triples"),
     ("logical_ids", lambda v: v + ["drawer_loom_decisions_9999"], "get_drawer"),
+    ("tunnels_live", lambda v: v + 1, "tunnels"),
 ])
 def test_manifest_mismatch_is_caught(built_fixture_palace, key, change, phrase):
     palace, manifest = built_fixture_palace

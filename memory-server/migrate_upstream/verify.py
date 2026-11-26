@@ -22,6 +22,8 @@ from .load import MANIFEST_NAME, _pin, isolate_home
 BACKEND = "sqlite_exact"
 MODEL = "minilm"
 PAGE = 1000
+# Per check, so a wholesale leak doesn't print one line per row.
+CAP = 20
 _PINNED_ENV = ("MEMPALACE_PALACE_PATH", "MEMPALACE_BACKEND",
                "MEMPALACE_BACKEND_EXPLICIT", "MEMPALACE_EMBEDDING_MODEL")
 
@@ -44,19 +46,33 @@ def _reads_pinned_to(palace: Path):
                 os.environ[k] = v
 
 
-def _archived_wings(col, label: str) -> list[str]:
-    failures = []
+def _capped(found: list[str], what: str) -> list[str]:
+    if len(found) <= CAP:
+        return found
+    return found[:CAP] + [f"... and {len(found) - CAP} more {what}"]
+
+
+def _metadata_failures(col, label: str, check_diaries: bool) -> list[str]:
+    archived, agentless = [], []
     offset = 0
     while True:
         # Metadata only, a page at a time. The live palace holds about 23k rows.
         page = col.get(limit=PAGE, offset=offset, include=["metadatas"])
         for rid, meta in zip(page.ids, page.metadatas):
-            wing = (meta or {}).get("wing", "")
+            meta = meta or {}
+            wing = meta.get("wing", "")
             if is_archived_wing(wing):
-                failures.append(f"{label} {rid} has archived wing {wing!r}")
+                archived.append(f"{label} {rid} has archived wing {wing!r}")
+            # diary_read filters on agent, so this row would read back as
+            # nothing. The manifest's agents come from the same rows, so the
+            # diary_read check below can't see it.
+            if check_diaries and meta.get("room") == "diary" and not meta.get("agent"):
+                agentless.append(f"diary drawer {rid} has no agent")
         if len(page.ids) < PAGE:
-            return failures
+            break
         offset += PAGE
+    return (_capped(archived, f"{label}s with an archived wing")
+            + _capped(agentless, "diary drawers with no agent"))
 
 
 def _stored_triples(palace: Path) -> list[dict]:
@@ -83,12 +99,38 @@ def _kg_failures(palace: Path, kg_live: int) -> list[str]:
     failures = []
     if len(triples) != kg_live:
         failures.append(f"KG triples: {len(triples)} stored, manifest kg_live says {kg_live}")
+    liza = []
     for t in triples:
         kind = classify_triple(t, {})
         if kind:
-            failures.append(f"Liza triple ({kind}): {t['subject']} {t['predicate']} "
-                            f"{t['object']} [{t['id']}]")
-    return failures
+            liza.append(f"Liza triple ({kind}): {t['subject']} {t['predicate']} "
+                        f"{t['object']} [{t['id']}]")
+    return failures + _capped(liza, "Liza triples")
+
+
+def _tunnel_failures(palace: Path, tunnels_live: int) -> list[str]:
+    # Upstream keeps tunnels in a file beside the palace dir.
+    path = palace.parent / "tunnels.json"
+    tunnels = json.loads(path.read_text()) if path.is_file() else []
+    failures = []
+    if len(tunnels) != tunnels_live:
+        failures.append(f"tunnels: {len(tunnels)} stored, manifest tunnels_live says "
+                        f"{tunnels_live}")
+    # create_tunnel only checks rooms for kind "explicit" and stores drawer ids
+    # as given, so the drawer scan can't vouch for an endpoint.
+    archived, liza = [], []
+    for t in tunnels:
+        for side in ("source", "target"):
+            end = t.get(side) or {}
+            wing = end.get("wing") or ""
+            if is_archived_wing(wing):
+                archived.append(f"tunnel {t.get('id')} {side} has archived wing {wing!r}")
+            # classify_triple's drawer rule is liza.py's drawer_<liza wing>_ prefix check.
+            ref = end.get("drawer_id")
+            if ref and classify_triple({"source_drawer_id": ref}, {}):
+                liza.append(f"tunnel {t.get('id')} {side} cites Liza drawer {ref}")
+    return (failures + _capped(archived, "tunnel endpoints with an archived wing")
+            + _capped(liza, "tunnel endpoints citing a Liza drawer"))
 
 
 def _error_suffix(result: dict) -> str:
@@ -114,18 +156,24 @@ def verify_palace(palace: Path, manifest: dict) -> list[str]:
             stored = col.count()
             if stored != manifest[label]:
                 failures.append(f"{label}: {stored} stored, manifest says {manifest[label]}")
-            failures += _archived_wings(col, label.removesuffix("s"))
+            failures += _metadata_failures(col, label.removesuffix("s"),
+                                           check_diaries=label == "drawers")
         failures += _kg_failures(palace, manifest["kg_live"])
+        failures += _tunnel_failures(palace, manifest["tunnels_live"])
 
+        unresolved = []
         for lid in manifest["logical_ids"]:
             result = mcp.tool_get_drawer(lid)
             if "error" in result:
-                failures.append(f"get_drawer can't resolve {lid}{_error_suffix(result)}")
+                unresolved.append(f"get_drawer can't resolve {lid}{_error_suffix(result)}")
+        failures += _capped(unresolved, "ids get_drawer can't resolve")
+        unread = []
         for agent in manifest["agents"]:
             result = mcp.tool_diary_read(agent, last_n=1)
             if not result.get("entries"):
-                failures.append(f"diary_read found no entries for agent {agent!r}"
-                                f"{_error_suffix(result)}")
+                unread.append(f"diary_read found no entries for agent {agent!r}"
+                              f"{_error_suffix(result)}")
+        failures += _capped(unread, "agents diary_read finds nothing for")
         result = search_memories("decision", str(palace), n_results=5)
         if not result.get("results"):
             failures.append(f"search_memories found no hits for 'decision'{_error_suffix(result)}")
