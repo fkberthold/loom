@@ -36,7 +36,7 @@ memory write from it after step 20 lands in Dolt, and the new palace never
 sees it. One before step 20 sends you back to step 7.
 
 4. `cd /home/fkberthold/repos/loom/memory-server`
-5. From this step on, this session writes nothing to memory. Capture the cutover from the fresh session after the swap.
+5. Frank closes every other Claude Code session now. From this step on, this session writes nothing to memory. Capture the cutover from the fresh session after the swap.
 6. `mkdir -p /home/fkberthold/memory-archive/2026-11-26`
 7. `.venv/bin/python -m migrate_upstream.export --count-dolt > /home/fkberthold/memory-archive/2026-11-26/dolt-fingerprint.json`
 8. `.venv/bin/python -m migrate_upstream.export --out /home/fkberthold/memory-archive/2026-11-26 --old-palace /home/fkberthold/.mempalace/palace --old-kg /home/fkberthold/.mempalace/knowledge_graph.sqlite3 --old-kg /home/fkberthold/.mempalace/palace/knowledge_graph.sqlite3 --old-tunnels /home/fkberthold/.mempalace/tunnels.json`
@@ -119,8 +119,7 @@ go through Claude Code's own writer. Step 24 reads the entry from
 25. `python3 -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');c=json.load(open(p));c.get('mcpServers',{}).pop('mempalace',None);json.dump(c,open(p,'w'),indent=2)"`
 26. `python3 -c "import json;print(json.load(open('/home/fkberthold/.claude.json'))['mcpServers']['mempalace'])"`
 
-Step 26 must print the new entry. Frank closes every other Claude Code
-session before step 23.
+Step 26 must print the new entry.
 
 Check from a fresh Claude Code session. Open a new session, then confirm:
 
