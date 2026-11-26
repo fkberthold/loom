@@ -89,7 +89,12 @@ def chroma_fixture(tmp_path):
     k.close()
 
     tunnels = tmp_path / "tunnels.json"
-    tunnels.write_text(json.dumps([{"id": "tun1", "source_wing": "loom", "target_wing": "x"}]))
+    # The real ~/.mempalace/tunnels.json shape, with drawer ids nested.
+    tunnels.write_text(json.dumps([
+        {"id": "tun1", "source": {"wing": "loom", "room": "decisions",
+                                  "drawer_id": "drawer_loom_decisions_1"},
+         "target": {"wing": "x", "room": "y"}, "label": "l",
+         "created_at": "2026-05-01T10:00:00+00:00"}]))
     return palace, [kg], tunnels
 
 
@@ -104,6 +109,9 @@ def test_old_palace_export_round_trips(tmp_path, chroma_fixture):
     assert counts == {"old_drawers": 3, "old_kg": 2, "old_tunnels": 1}
     rows = list(read_jsonl_xz(tmp_path / "out" / "old-drawers.jsonl.xz"))
     assert {r["wing"] for r in rows} >= {"sessions"}
+    # Tunnels go out as-is, so the builder still finds the nested drawer ids.
+    tunnels = list(read_jsonl_xz(tmp_path / "out" / "old-tunnels.jsonl.xz"))
+    assert tunnels == json.loads(chroma_fixture[2].read_text())
 
 
 def test_old_palace_reads_unflushed_queue(tmp_path, chroma_fixture):

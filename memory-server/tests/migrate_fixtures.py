@@ -54,7 +54,8 @@ def write_fixture_exports(exports: Path) -> Path:
                 kg_file="knowledge_graph.sqlite3"),
     ])
     write_jsonl_xz(exports / "old-tunnels.jsonl.xz", [
-        {"id": "tun-1", "source": {"wing": "loom", "room": "decisions"},
+        {"id": "tun-1", "source": {"wing": "loom", "room": "decisions",
+                                   "drawer_id": "drawer_loom_decisions_0001"},
          "target": {"wing": "dreamer-engine", "room": "architecture"},
          "label": "fixture link", "kind": "explicit",
          "created_at": "2026-11-01T12:00:00+00:00"},

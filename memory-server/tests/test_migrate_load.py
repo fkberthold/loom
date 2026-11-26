@@ -45,6 +45,10 @@ def test_build_from_fixture(tmp_path, isolated_home):
     ]
     assert (tmp_path / "loom" / "migration-manifest.json").exists()
     assert (tmp_path / "loom" / "tunnels.json").exists()   # sidecar beside the palace dir, not in a shared parent
+    # The old palace nests a tunnel's drawer ids, and they must survive the build.
+    [tunnel] = json.loads((tmp_path / "loom" / "tunnels.json").read_text())
+    assert tunnel["source"]["drawer_id"] == "drawer_loom_decisions_0001"
+    assert "drawer_id" not in tunnel["target"]
 
 
 def test_tunnel_to_closet_only_room_is_archived(tmp_path, isolated_home, monkeypatch):

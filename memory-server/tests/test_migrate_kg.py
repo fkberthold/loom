@@ -71,3 +71,35 @@ def test_archived_tunnel_keeps_original_endpoints():
 def test_normalize_old_tunnel():
     n = normalize_old_tunnel({"source": {"wing": "a", "room": "b"}, "target": {"wing": "c", "room": "d"}, "label": "x"})
     assert (n["source_wing"], n["source_room"], n["target_wing"], n["target_room"], n["label"]) == ("a", "b", "c", "d", "x")
+
+
+def test_normalize_old_tunnel_lifts_drawer_ids():
+    # The old tunnels.json nests drawer ids under source and target.
+    n = normalize_old_tunnel({"source": {"wing": "a", "room": "b", "drawer_id": "drawer_a_b_1"},
+                              "target": {"wing": "c", "room": "d"}, "label": "x"})
+    assert (n["source_drawer_id"], n["target_drawer_id"]) == ("drawer_a_b_1", None)
+    assert "source" not in n and "target" not in n
+
+
+def test_live_old_tunnel_keeps_drawer_ids():
+    old = [{"id": "1", "source": {"wing": "loom", "room": "decisions",
+                                  "drawer_id": "drawer_loom_decisions_1"},
+            "target": {"wing": "dreamer-engine", "room": "architecture",
+                       "drawer_id": "drawer_dreamer-engine_architecture_1"}, "label": "l"}]
+    live, archived = merge_tunnels([], old, M, PAIRS)
+    assert archived == []
+    assert (live[0]["source_drawer_id"], live[0]["target_drawer_id"]) == (
+        "drawer_loom_decisions_1", "drawer_dreamer-engine_architecture_1")
+
+
+def test_tunnel_citing_liza_drawer_is_archived():
+    # Both rooms are live, so only the cited drawer makes these Liza.
+    old = [{"id": "o", "source": {"wing": "loom", "room": "decisions",
+                                  "drawer_id": "drawer_liza_base_decisions_1"},
+            "target": {"wing": "dreamer-engine", "room": "architecture"}, "label": "o"}]
+    dolt = [{"id": "d", "source_wing": "loom", "source_room": "decisions", "source_drawer_id": None,
+             "target_wing": "dreamer-engine", "target_room": "architecture",
+             "target_drawer_id": "drawer_sir_family_1", "label": "d", "kind": "explicit"}]
+    live, archived = merge_tunnels(dolt, old, M, PAIRS)
+    assert live == []
+    assert sorted((t["id"], t["archive_reason"]) for t in archived) == [("d", "liza"), ("o", "liza")]
