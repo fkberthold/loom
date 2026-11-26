@@ -10,14 +10,14 @@ Move to an upstream MemPalace 3.12 hub on `sqlite_exact` with `minilm`, loaded f
 - **Speed:** upstream answers in about 0.2s. Dolt takes 2 to 4s, and 22s for a session's first search.
 - **Memory:** the hub is about 350MB plus 26MB per session. Dolt is about 1.4GB per session that searches.
 - **Robustness:** the upstream hub survived an 8-way write storm, stray servers and a `kill -9` with no lost or phantom writes.
-- **Content:** restoring the 12,579 curated drawers Dolt left out moved scores by +0.008. The 766,713 mined conversation chunks Dolt also left out did carry value for liza-base, but the trial couldn't load them at scale.
+- **Content:** restoring the 12,579 curated drawers Dolt left out moved scores by +0.008. A 25% sample of the 766,713 mined conversation chunks Dolt also left out lifted May to July queries by +0.045 when unfiltered, and slightly hurt newer ones.
 - **Embedding:** `embeddinggemma` scored lower than `minilm` (-0.025, CI -0.047 to -0.004) and loads 9 times slower.
 
 ## Intent
 
 Frank never queries memory by hand. He judges it by watching Claude code. After the move to Dolt on 2026-07-09, Claude "got noticeably dumber, remembered fewer things, didn't pull up important relevant information." The goal is one shared store that brings that recall back without the corruption, hangs and bloat that drove him off the original.
 
-The trial didn't pin down the July drop. Search engines are close, and the old palace's curated content ties Dolt's data under the same engine. Two candidates remain, neither measured: the mined conversations Dolt left out, and how often the workflow searched at all (see "Findings for the Loom revival").
+The trial found one measurable part of the July drop. Search engines are close, and the old palace's curated content ties Dolt's data under the same engine. But the mined conversations Dolt left out lift May to July queries by +0.045 nDCG (CI +0.011 to +0.078) with only a 25% sample, when the search isn't wing-filtered. That work was mostly liza-base, which is where those conversations came from. How often the workflow searched at all may be the rest of it (see "Findings for the Loom revival").
 
 ## Goals
 
@@ -55,7 +55,7 @@ Either way, the content decisions below apply.
 
 ## What the trial found
 
-186 queries: 150 real `mempalace_search` calls from transcripts, tagged by moment and era, plus 36 labeled bug-family queries. The top results from every system were pooled and graded 0, 1 or 2 by blind judges, 12,806 pairs in all. A re-judge of 729 pairs agreed at weighted kappa 0.83, and the system ranking held.
+186 queries: 150 real `mempalace_search` calls from transcripts, tagged by moment and era, plus 36 labeled bug-family queries. The top results from every system were pooled and graded 0, 1 or 2 by blind judges: 12,806 pairs for the table below, 13,381 with the conversation test. A re-judge of 729 pairs agreed at weighted kappa 0.83, and the system ranking held.
 
 nDCG@10 on the 150 real queries, with the agent's own wing filters:
 
@@ -81,7 +81,7 @@ The old palace has nothing after 2026-09-29, which is why it fails the Oct to No
 
 Settled by the trial:
 
-1. **Backend: `sqlite_exact`.** It's exact search over about 43k drawers, needs no extra service, has no Chroma bugs, and the hub's lease covers it. Qdrant returned the same top 10 for 184 of 186 queries at 0.034s against 0.19s, and passed the stress test. It's the move if conversations come back at 800k drawers, run with a raised file limit (`--ulimit nofile=65536`), because the default limit broke a load.
+1. **Backend: `sqlite_exact`.** It's exact search over about 43k drawers, needs no extra service, has no Chroma bugs, and the hub's lease covers it. Qdrant returned the same top 10 for 184 of 186 queries at 0.034s against 0.19s, and passed the stress test. It's an option if conversations come back at 800k drawers (`sqlite_exact` held 0.18s at 234k), run with a raised file limit (`--ulimit nofile=65536`), because the default limit broke a load.
 2. **Load shape: native.** Keep chunk rows only, joined to the parent by `parent_drawer_id`. Closets go in their own collection. The loader in `memory-server/trial/load/load_palace.py --shape native` does this, and every one of Dolt's 4,045 chunk sets joins back to its parent exactly.
 3. **Hub lifecycle: a systemd user unit running `mempalace serve`.** Nothing auto-spawns the hub, and the plugin route wasn't tested. The unit matches how the Dolt server runs today.
 4. **Hub config, to avoid four traps the stress test found:**
@@ -102,7 +102,7 @@ Frank's to decide:
 12. **Approach A or B.** This is a priority call: speed, memory and upkeep against 0.03 of ordering.
 13. **Restore `liza` and `liza_current`?** They're unique content that the migration policy treated as duplicates. Frank knows whether they were dropped on purpose. They moved the eval by only +0.008, so this is about keeping the record, not about search.
 14. **Restore the old palace's KG triples?** 5,606 of its 6,716 triples aren't in Dolt, extracted April to July. About 1,500 of them cite drawers in project wings: liza_base 520, dreamer-engine 265, loom 243, mforth 165, hundred_acre_woods 95. No policy covers them, so July's migration may have dropped them by accident. I'd restore them, merged against Dolt's triples on lowercase (subject, predicate, object). The gap-fill trial palace already does this (7,676 triples). The old palace's 53 tunnels are the same question at small scale, and only 42 of their 106 endpoints still exist.
-15. **Restore mined conversations?** They helped liza-base work: 252 grade-2 hits across 61 May to July queries. They add depth, not coverage, since Dolt already had a grade-2 drawer for every one of those queries. They'd add about 766k drawers and push the backend to Qdrant. I'd leave them out for now and revisit after the store has run a while.
+15. **Restore mined conversations?** A 25% sample lifted May to July queries by +0.045 nDCG (CI +0.011 to +0.078) when unfiltered, putting upstream level with Dolt there. They slightly hurt Oct to Nov queries (-0.022, not significant) and do nothing when the agent filters by wing. They add depth, not coverage: Dolt already had a grade-2 drawer for every query they helped. The full set is about 766k drawers. `sqlite_exact` still answered in 0.18s at 234k, so Qdrant is optional, not required. I'd restore them if liza-base work is coming back, and skip them if it isn't.
 16. **Does the Liza app still use either store?** It wrote 591 drawers (`added_by=liza-v2`) to the old palace from 2026-07-10 to 07-29, after loom moved to Dolt. liza_base's installer packs `~/.loom-memory-server/data/doltdb` and starts `loom-memory-server.service` (`liza_base/scripts/install_liza.sh:429-436`). If a Liza writer is live, it would land in the new palace once `~/.mempalace/config.json` points there, and KG writes skip the hub's lock. If the installer still matters, Dolt can't retire until liza_base changes.
 17. **Are `sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal` and `pataphysics` all the Liza project?** I think yes, since 974 of their 1,339 drawers came from Liza's backfill or fact extraction. A yes applies 5 more cross-wing moves and takes Dolt to 34 wings.
 
@@ -111,7 +111,7 @@ Frank's to decide:
 - Across 120 Oct to Nov sessions, the claim nudge fired 73 times and Claude dispatched `bug-family-researcher` twice. A nudge alone doesn't get the search run.
 - `session-startup` ran in 2 of 16 interactive sessions. Nothing invokes it automatically.
 - The memory tools were deferred in all 18 sessions that listed them. I suspect that cuts unprompted searches.
-- Agents' wing filters often point at the wrong wing for older content. Skills should search without a wing filter, or with canonical names.
+- Agents' wing filters often point at the wrong wing for older content, and they hide mined conversations completely, since those live in their own wing. Skills should search without a wing filter, or with canonical names.
 - Dolt's per-session keyword index goes stale when another session writes. That applies only while Dolt stays live.
 
 ## Left to the builder
