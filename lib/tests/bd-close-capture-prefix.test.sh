@@ -9,25 +9,23 @@
 # of malformed bead-ID shapes. The broader matcher / bypass coverage
 # lives in lib/tests/bd-close-capture.test.sh.
 #
-# STORE FIXTURE (loom-b76s). This file used to build a ChromaDB sqlite
-# under MEMPALACE_HOME purely to guarantee an EMPTY palace, so that any
-# parseable bead ID fell through to a "no capture evidence" block whose
-# header named the ID. The MemPalace MCP stopped writing ChromaDB at the
-# Dolt migration, so that fixture described a store shape that no longer
-# exists.
-#
-# The replacement needs no server at all. The bead-ID parser sits
-# entirely UPSTREAM of the store, so this file points the hook at a port
-# nothing listens on and reads the UNREACHABLE report, which names each
-# bead it could not verify. Acceptance and rejection each keep a distinct
-# observation channel:
+# STORE FIXTURE (loom-gp78). This file needs no palace at all. The
+# bead-ID parser sits entirely UPSTREAM of the palace, so the hook is
+# pointed at a palace dir that doesn't exist (LOOM_PALACE_PATH) and the
+# UNVERIFIABLE report it prints names each bead it couldn't verify.
+# MEMPALACE_CONFIG_DIR points at an empty temp dir too, so nothing here
+# can fall through to the real config. Acceptance and rejection each keep
+# a distinct observation channel:
 #
 #   accepted  → exit 0, "<id>: capture UNVERIFIABLE"
 #   rejected  → exit 2, "Could not parse bead ID"
 #
-# Gate liveness — that a reachable-but-empty store still BLOCKS — is
-# pinned in lib/tests/bd-close-capture.test.sh section 3, which is where
-# the real ephemeral-database fixture lives.
+# Earlier versions pointed the hook at a dead Dolt port (loom-b76s) and
+# before that at an empty ChromaDB sqlite. Both stores are retired.
+#
+# Gate liveness (a readable but empty palace still BLOCKS) is pinned in
+# lib/tests/bd-close-capture.test.sh section 3, which is where the
+# fixture palace lives.
 #
 # Run:  bash lib/tests/bd-close-capture-prefix.test.sh
 
@@ -46,8 +44,10 @@ failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-# A port nothing listens on.
-DEAD_PORT=1
+# A palace dir that doesn't exist, and a config dir with no config.json.
+TMP_ROOT=$(mktemp -d)
+MISSING_PALACE="$TMP_ROOT/no-such-palace"
+export MEMPALACE_CONFIG_DIR="$TMP_ROOT/no-config"
 
 run_hook() {
   local proj="$1" cmd="$2"
@@ -55,10 +55,7 @@ run_hook() {
   local payload
   payload=$(printf '{"tool_name":"Bash","tool_input":{"command":%s}}' \
     "$(printf '%s' "$cmd" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')")
-  (cd "$proj" && BD_BIN="$bdb" \
-    LOOM_MEMORY_HOST="127.0.0.1" LOOM_MEMORY_PORT="$DEAD_PORT" \
-    LOOM_MEMORY_USER="root" LOOM_MEMORY_PASSWORD="" \
-    LOOM_MEMORY_DATABASE="doltdb" \
+  (cd "$proj" && BD_BIN="$bdb" LOOM_PALACE_PATH="$MISSING_PALACE" \
     bash "$HOOK" <<<"$payload" 2>&1)
 }
 
@@ -91,7 +88,7 @@ mk_proj_full() {
 NULL_BD=$(mk_bd_stub "No memories matching")
 PROJ=$(mk_proj_full)
 
-trap 'rm -rf "$PROJ" "$NULL_BD"' EXIT
+trap 'rm -rf "$PROJ" "$NULL_BD" "$TMP_ROOT"' EXIT
 
 # ---------------------------------------------------------------------------
 # 1. Accept — prefix shapes the regex MUST tolerate
@@ -136,8 +133,8 @@ fi
 #
 # When no token matches the bead-ID regex, the hook hits the "bare
 # `bd close`" branch and emits the "Could not parse bead ID" header.
-# That branch runs before the store is ever consulted, so it hard-blocks
-# whether or not a memory server is reachable.
+# That branch runs before the palace is ever consulted, so it hard-blocks
+# whether or not a palace is readable.
 
 echo "==> 2. Rejected shapes (regex MUST refuse)"
 

@@ -34,34 +34,56 @@
 # Both are candidates, not overrides: a drawer in ANY candidate wing
 # satisfies the matcher, and a drawer in no candidate wing still blocks.
 #
-# Memory store (loom-b76s). Checks 1 to 3 read the Dolt sql-server the
-# MemPalace MCP writes to. They used to read the ChromaDB palace under
-# ~/.mempalace, which the MCP stopped writing at the Dolt migration — so
-# every drawer, triple and diary entry filed through the MCP was
-# invisible to the gate, and check 5 was the only path that could pass.
-# That is what made the gate look intermittent: it passed exactly when a
-# close reason happened to contain a hex-shaped token.
+# Memory store (loom-gp78). Checks 1 to 3 read the upstream MemPalace
+# palace, read-only, straight from its SQLite files. Loom's memory moved
+# to one upstream hub on 2026-11-27 (epic loom-4ol8). Before that the
+# hook queried a Dolt sql-server (loom-b76s), and before that a ChromaDB
+# palace. Each move left the gate reading a store nobody wrote any more.
+# After the hub cutover the Dolt port was closed, so the hook reported
+# UNVERIFIABLE and allowed every close. The gate was off.
 #
-# Each connection field resolves in three rungs:
-#   1. LOOM_MEMORY_{HOST,PORT,DATABASE,USER,PASSWORD} in this hook's own
-#      environment.
-#   2. The `env` block of whichever configured MCP server declares
-#      LOOM_MEMORY_* keys. This hook is PreToolUse, so it does NOT
-#      inherit that block; reading it is the only way the hook can find
-#      the store on a machine that pins the port there and nowhere else.
-#   3. mcp_server/db.py's connection_config() defaults.
+# The palace directory resolves in this order. Rungs 2 to 4 are
+# upstream's own lookup (mempalace/config.py), minus its XDG config dir.
+#   1. LOOM_PALACE_PATH in this hook's own environment. Tests set it so
+#      they never read a real palace.
+#   2. MEMPALACE_PALACE_PATH, then MEMPALACE_PALACE, then
+#      MEMPAL_PALACE_PATH.
+#   3. palace_path in config.json under $MEMPALACE_CONFIG_DIR, or under
+#      ~/.mempalace when that's unset. It's the file the hub reads.
+#   4. <config_dir>/palace.
 #
-# An UNREACHABLE store is UNKNOWN, never absent. Checks 1 to 3 report
-# `?`, the DSN that failed is named, and the close is ALLOWED — the gate
-# cannot prove capture is absent when it cannot read the store, which is
-# the same fail-open-when-you-cannot-prove-a-violation posture the other
-# loom hooks take. Check 5 stays an independent signal either way.
+# Inside it, sqlite_exact.sqlite3 holds the drawer collection (check 1,
+# and check 3 since a diary entry is a drawer in room "diary") and
+# knowledge_graph.sqlite3 holds the triples (check 2).
+#
+# The hub is live and writing these files, so the hook never writes and
+# never creates a file there. It opens each file the way upstream's own
+# read-only open does (SQLiteExactBackend._connect_read_only), with one
+# addition:
+#   - -wal and -shm both present: mode=ro plus readonly_shm=1. A live WAL
+#     holds rows the main file doesn't have yet, and immutable=1 would
+#     miss them. readonly_shm=1 is the addition. Without it the reader
+#     writes a read mark into -shm.
+#   - neither present: mode=ro plus immutable=1. On a WAL-mode file a
+#     plain mode=ro open creates both sidecars.
+#   - only one present: refused, since opening would create the other.
+#
+# An UNREADABLE palace is UNKNOWN, never absent. A missing config, a
+# missing palace dir or file, a lone sidecar or any SQLite error makes
+# that file's checks report `?`, names the path it tried, and ALLOWS the
+# close. The gate can't prove capture is absent when it can't read the
+# palace, which is the same fail-open-when-you-can't-prove-a-violation
+# posture the other loom hooks take. Check 5 stays an independent signal
+# either way.
+#
+# The kernel runs under `python3 -I`, so a module file in the project dir
+# can't shadow the stdlib. Any bead it returns no verdict for, whatever
+# the reason, gets the UNVERIFIABLE report rather than a silent allow.
 #
 # Test injection points:
-#   LOOM_MEMORY_*      — the five connection fields above
-#   LOOM_MEMORY_PYTHON — interpreter carrying pymysql (default: the
-#                        memory server's venv beside this hook's repo)
-#   BD_BIN             — bd binary (default: bd)
+#   LOOM_PALACE_PATH      the palace directory, wins over everything
+#   MEMPALACE_CONFIG_DIR  where config.json lives (default ~/.mempalace)
+#   BD_BIN                bd binary (default: bd)
 #
 # Block strategy: exit 2 with stderr message. Claude Code surfaces
 # stderr and blocks the tool call.
@@ -117,7 +139,7 @@ CMD=$(json_get_py '.tool_input.command' 'd.get("tool_input",{}).get("command",""
 # cannot prove a close invocation, so fail OPEN (treat as no-op) rather than
 # abort a command we can't parse.
 
-PARSE_OUT=$(printf '%s' "$CMD" | python3 -c '
+PARSE_OUT=$(printf '%s' "$CMD" | python3 -I -c '
 import re, shlex, sys
 cmd = sys.stdin.read()
 try:
@@ -277,7 +299,7 @@ for id in $BEAD_IDS; do
 done
 
 # Extract --reason text once (handles --reason="..." and --reason "...").
-REASON_TEXT=$(printf '%s' "$CMD" | python3 -c '
+REASON_TEXT=$(printf '%s' "$CMD" | python3 -I -c '
 import shlex, sys
 cmd = sys.stdin.read()
 try:
@@ -296,38 +318,24 @@ while i < len(toks):
 print("\n".join(out))
 ')
 
-# --- Memory-store interpreter (loom-b76s) ---------------------------------
+# --- Matcher kernel (loom-gp78) --------------------------------------------
 #
-# The matcher kernel talks to the Dolt sql-server through pymysql, which
-# system python3 does not carry. The memory server's venv does. Resolve
-# it from this hook's OWN real path — the same `readlink -f` idiom the
-# lib ladder above uses — so an installed ~/.claude/hooks symlink lands
-# on the loom checkout it points into rather than on $HOME.
+# Plain python3 is enough. The kernel reads the palace with the stdlib
+# sqlite3 module, so the venv interpreter ladder the Dolt client needed is
+# gone.
 #
-# The last rung is plain python3, which will usually lack pymysql. That
-# is not a failure path: the kernel reports the missing client as an
-# UNREACHABLE store, which is UNKNOWN rather than absent, so the hook
-# degrades to check 4 + check 5 instead of blocking every close.
-HOOK_REAL=$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")
-HOOK_REPO_ROOT=$(dirname "$(dirname "$HOOK_REAL")")
-MEMORY_PY="${LOOM_MEMORY_PYTHON:-}"
-if [ -z "$MEMORY_PY" ] && [ -x "$HOOK_REPO_ROOT/memory-server/.venv/bin/python3" ]; then
-  MEMORY_PY="$HOOK_REPO_ROOT/memory-server/.venv/bin/python3"
-fi
-[ -n "$MEMORY_PY" ] || MEMORY_PY="python3"
-
-# Run the matcher kernel.
-#
-# It prints one `__STORE__|<state>|<dsn>|<detail>` line followed by one
-# line per bead. Matcher cells are Y (passed), N (did not pass) or U
-# (could not be evaluated — the store was unreachable).
+# It prints one `__STORE__|<state>|<palace path>` line, one
+# `__ERR__|<text>` line per file it couldn't read, then one line per bead.
+# Matcher cells are Y (passed), N (didn't pass) or U (couldn't be
+# evaluated because the palace file behind it was unreadable).
 MATRIX=$(BEAD_IDS="$BEAD_IDS" \
          BD_MEM_DUMP="$BD_MEM_DUMP" \
          REASON_TEXT="$REASON_TEXT" \
          BEAD_WING_MAP="$BEAD_WING_MAP" \
          REPO_WING="$REPO_WING" \
-         "$MEMORY_PY" - <<'PY'
-import json, os, re, sys
+         python3 -I - <<'PY'
+import json, os, re, sqlite3, unicodedata
+from pathlib import Path
 
 bead_ids = os.environ.get("BEAD_IDS", "").split()
 mem_dump = os.environ.get("BD_MEM_DUMP", "")
@@ -373,197 +381,300 @@ def wings_for(bead):
     return out
 
 
-# --- Connection resolution -------------------------------------------------
+# --- Wing and entity canonicalization (loom-gp78) ----------------------------
 
-def _mcp_declared_env():
-    """LOOM_MEMORY_* keys from the `env` block of a configured MCP server.
+def canonical_wing(name):
+    """Port of upstream mempalace.config.normalize_wing_name.
 
-    This hook is PreToolUse: it inherits the harness's environment, not
-    the MCP server subprocess's `env` block. A machine that pins the port
-    only inside mcpServers.<name>.env therefore leaves the hook pointing
-    somewhere the MCP never writes — which is one half of how loom-b76s
-    stayed invisible. Reading the declaration directly closes that gap.
-
-    Any server whose env declares LOOM_MEMORY_* wins, so the lookup does
-    not depend on the server keeping the name `mempalace`.
+    Upstream canonicalizes every wing on write (canonical_wing in the
+    same module), so a project whose directory is `e2e-api-tests` files
+    into wing `e2e_api_tests`, and mixed case is lowered. The candidate
+    wings above come from the bd prefix and the repo dir, which keep their
+    hyphens and capitals, so both sides are compared in this form. A
+    legacy drawer whose stored wing kept its hyphens canonicalizes to the
+    same slug and still matches.
     """
-    proj = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
-    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-    for path in (os.path.join(proj, ".claude", "settings.local.json"),
-                 os.path.join(proj, ".claude", "settings.json"),
-                 os.path.join(cfg, "settings.json"),
-                 os.path.expanduser("~/.claude.json")):
-        try:
-            with open(path) as fh:
-                data = json.load(fh)
-        except Exception:
-            continue
-        for srv in (data.get("mcpServers") or {}).values():
-            env = (srv or {}).get("env") or {}
-            hits = {k: v for k, v in env.items()
-                    if k.startswith("LOOM_MEMORY_") and v not in (None, "")}
-            if hits:
-                return hits
-    return {}
+    slug = str(name or "").lower().replace(" ", "_").replace("-", "_")
+    slug = re.sub(r"[^\w.']+", "_", slug)
+    slug = re.sub(r"\.{2,}", ".", slug)
+    return slug[:120].strip("_.'")
 
 
-_declared = _mcp_declared_env()
+def wing_spellings(wings):
+    """How a diary entry's text might name a candidate wing."""
+    out = []
+    for wing in wings:
+        canon = canonical_wing(wing)
+        for s in (wing.lower(), canon, canon.replace("_", "-")):
+            if s and s not in out:
+                out.append(s)
+    return out
 
 
-def _cfg(key, default):
-    val = os.environ.get(key)
-    if val:
-        return val
-    val = _declared.get(key)
-    if val:
-        return val
-    return default
+def entity_id(name):
+    """Port of upstream knowledge_graph.entity_id_for_name.
 
-
-# Defaults mirror mcp_server/db.py's connection_config().
-MEM_HOST = _cfg("LOOM_MEMORY_HOST", "127.0.0.1")
-MEM_PORT = _cfg("LOOM_MEMORY_PORT", "3307")
-MEM_DB = _cfg("LOOM_MEMORY_DATABASE", "doltdb")
-MEM_USER = _cfg("LOOM_MEMORY_USER", "root")
-MEM_PASS = os.environ.get("LOOM_MEMORY_PASSWORD")
-if MEM_PASS is None:
-    MEM_PASS = _declared.get("LOOM_MEMORY_PASSWORD", "")
-
-DSN = f"mysql://{MEM_USER}@{MEM_HOST}:{MEM_PORT}/{MEM_DB}"
-
-store = None
-store_err = None
-try:
-    import pymysql
-except Exception as exc:  # any import failure is "no client"
-    store_err = f"pymysql unavailable in {sys.executable}: {exc}"
-else:
-    try:
-        store = pymysql.connect(
-            host=MEM_HOST, port=int(MEM_PORT), user=MEM_USER,
-            password=MEM_PASS, database=MEM_DB,
-            connect_timeout=3, read_timeout=15, autocommit=True,
-        )
-    except Exception as exc:  # any connect failure is "unreachable"
-        store_err = f"{type(exc).__name__}: {exc}"
-
-
-def store_has_row(sql, params):
-    """True/False against the store; None when it cannot be read.
-
-    None is the whole point of loom-b76s. The retired implementation
-    returned False for a store it could not open, which made "the gate
-    cannot see where you captured" indistinguishable from "you did not
-    capture" — and sent the author off to rewrite a close reason that was
-    never the problem.
+    Triple subjects and objects are entity ids, and an underscore in a
+    name is stored as %5F, so `liza_base-6r49` lands as
+    `liza%5Fbase-6r49`. A raw substring search for the bead id misses it.
     """
-    if store is None:
-        return None
+    text = unicodedata.normalize("NFC", name or "").lower().strip()
+    text = re.sub(r"\s+", " ", text)
+    return text.replace("%", "%25").replace("_", "%5F").replace(" ", "_")
+
+
+# --- Palace location (loom-gp78) ---------------------------------------------
+
+DEFAULT_COLLECTION = "mempalace_drawers"
+BUSY_TIMEOUT_MS = 1000
+
+
+class PalaceError(Exception):
+    pass
+
+
+# Upstream's palace env vars, in upstream's order (mempalace/config.py,
+# MempalaceConfig.palace_path).
+UPSTREAM_PALACE_ENV = ("MEMPALACE_PALACE_PATH", "MEMPALACE_PALACE", "MEMPAL_PALACE_PATH")
+
+
+def resolve_palace():
+    """(palace dir, drawer collection name, error). Error is "" on success.
+
+    Order: LOOM_PALACE_PATH, upstream's env vars, palace_path in
+    config.json, then <config_dir>/palace. The last three follow upstream.
+    A config.json that exists but can't be parsed is an error rather than
+    a fallthrough to <config_dir>/palace, since its palace_path may point
+    somewhere else. An env var still outranks it.
+    """
+    override = os.environ.get("LOOM_PALACE_PATH", "").strip()
+    if override:
+        return os.path.expanduser(override), DEFAULT_COLLECTION, ""
+    cfg_dir = os.path.expanduser(
+        os.environ.get("MEMPALACE_CONFIG_DIR", "").strip() or "~/.mempalace"
+    )
+    cfg = os.path.join(cfg_dir, "config.json")
+    data, cfg_err = {}, ""
     try:
-        with store.cursor() as cur:
-            cur.execute(sql, params)
-            return cur.fetchone() is not None
-    except Exception:  # a mid-query failure is still "cannot read"
-        return None
+        with open(cfg) as fh:
+            data = json.load(fh)
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as exc:
+        cfg_err = f"can't read {cfg}: {exc}"
+    if not isinstance(data, dict):
+        data, cfg_err = {}, f"{cfg} isn't a JSON object"
+    coll = data.get("collection_name")
+    if not isinstance(coll, str) or not coll.strip():
+        coll = DEFAULT_COLLECTION
+    coll = coll.strip()
+    for var in UPSTREAM_PALACE_ENV:
+        val = os.environ.get(var)
+        if val:
+            return os.path.abspath(os.path.expanduser(val)), coll, ""
+    if cfg_err:
+        return "", "", cfg_err
+    palace = data.get("palace_path")
+    if isinstance(palace, str) and palace.strip():
+        return os.path.expanduser(palace.strip()), coll, ""
+    return os.path.join(cfg_dir, "palace"), coll, ""
 
 
+def open_ro(path):
+    """A read-only connection that never creates or changes a file.
+
+    Follows upstream SQLiteExactBackend._connect_read_only, plus
+    readonly_shm=1 on the live-WAL branch. Measured with SQLite 3.51 on a
+    WAL-mode file:
+      - no sidecars: plain mode=ro creates -wal and -shm and leaves them
+        behind. immutable=1 creates nothing.
+      - live writer in another process: mode=ro reads the WAL-only rows
+        but writes a read mark into -shm, which bumps its mtime.
+        mode=ro&readonly_shm=1 reads the same rows and leaves every size
+        and mtime alone. It's the unix VFS flag SQLite uses for read-only
+        WAL access. If the shared memory can't be used read-only, the open
+        fails, which lands as UNVERIFIABLE.
+    """
+    if not os.path.isfile(path):
+        raise PalaceError("file missing")
+    wal = os.path.isfile(path + "-wal")
+    shm = os.path.isfile(path + "-shm")
+    if wal != shm:
+        have = "-wal" if wal else "-shm"
+        raise PalaceError(f"lone {have} sidecar, opening would create the other")
+    mode = "?mode=ro&readonly_shm=1" if wal else "?mode=ro&immutable=1"
+    uri = Path(path).resolve().as_uri() + mode
+    conn = sqlite3.connect(uri, uri=True, timeout=BUSY_TIMEOUT_MS / 1000)
+    try:
+        conn.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+        conn.execute("PRAGMA query_only=ON")
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
+# --- Palace reads (loom-gp78) ------------------------------------------------
+#
 # Drawer rows are matched WITHOUT a chunk_index filter. Chunk rows carry
 # slices of their parent's body, so a parent plus four chunks is five
-# rows holding the same needle — but this matcher is a boolean with LIMIT
-# 1, so it can never double-count, and the de-dup argument for filtering
-# to parents does not apply to this consumer. Filtering would only NARROW
-# what proves capture: nothing in the schema forces a chunk to have a
-# surviving parent (`parent_drawer_id` carries no foreign key and
-# `chunk_index` is nullable), so a partial write that lands chunks alone
-# would silently recreate exactly the false-negative class this bead
-# exists to kill. For a blocking gate, widen rather than narrow.
+# rows holding the same needle. The matcher is a boolean, so it can never
+# double-count, and the de-dup argument for filtering to parents doesn't
+# apply to this consumer. Filtering would only NARROW what proves
+# capture: parent_drawer_id is a metadata field with no constraint
+# behind it, so a partial write that lands chunks alone would recreate
+# exactly the false-negative class loom-b76s killed. For a blocking gate,
+# widen rather than narrow.
 #
-# LOWER() on both sides is load-bearing, not decoration: the live tables
-# collate utf8mb4_0900_bin, which is CASE SENSITIVE, so a bare LIKE
-# misses the uppercase short-form drawer body loom-b20 was filed over.
-DRAWER_FULL_SQL = (
-    "SELECT 1 FROM drawers WHERE wing = %s AND room <> 'diary' "
-    "AND (LOWER(text) LIKE %s OR LOWER(title) LIKE %s) LIMIT 1"
-)
-DRAWER_SHORT_SQL = (
-    "SELECT 1 FROM drawers WHERE wing = %s AND room <> 'diary' "
-    "AND LOWER(text) LIKE %s LIMIT 1"
-)
-DIARY_FULL_SQL = (
-    "SELECT 1 FROM drawers WHERE room = 'diary' AND LOWER(text) LIKE %s LIMIT 1"
-)
-DIARY_SHORT_SQL = (
-    "SELECT 1 FROM drawers WHERE room = 'diary' AND LOWER(text) LIKE %s "
-    "AND LOWER(text) LIKE %s LIMIT 1"
-)
-# Check 2 does NOT require `current = 1`. Invalidating a triple retires
-# the FACT, not the record that the work was captured, and narrowing a
-# blocking gate on that basis is the wrong error direction: a superseded
-# decision was still filed. Deletion, not invalidation, is what removes
-# capture evidence.
-KG_SQL = (
-    "SELECT 1 FROM kg_triples WHERE LOWER(subject) LIKE %s "
-    "OR LOWER(object) LIKE %s LIMIT 1"
-)
+# lower() on both sides is load-bearing. instr() is case sensitive, and
+# loom-b20 was filed over an uppercase short-form drawer body.
+#
+# One scan fetches every drawer that mentions ANY needle (each full bead
+# id and each short suffix). The wing, room and diary rules then run in
+# Python, so the canonical wing compare doesn't have to live in SQL.
+
+TITLE_SQL = "COALESCE(json_extract(metadata_json, '$.title'), '')"
 
 
-def _like(needle):
-    return f"%{needle.lower()}%"
+def scan_drawers(conn, collection, needles):
+    """(wing, room, lower(text), lower(title)) for drawers naming a needle."""
+    row = conn.execute(
+        "SELECT id FROM collections WHERE name = ?", (collection,)
+    ).fetchone()
+    if row is None:
+        raise PalaceError(f"no {collection} collection")
+    if not needles:
+        return []
+    hit = " OR ".join(
+        f"instr(lower(document), ?) > 0 OR instr(lower({TITLE_SQL}), ?) > 0"
+        for _ in needles
+    )
+    params = [row[0]]
+    for n in needles:
+        params += [n, n]
+    sql = (
+        "SELECT COALESCE(json_extract(metadata_json, '$.wing'), ''), "
+        "COALESCE(json_extract(metadata_json, '$.room'), ''), "
+        f"lower(document), lower({TITLE_SQL}) "
+        f"FROM documents WHERE collection_id = ? AND ({hit})"
+    )
+    return [(str(w), str(r), str(d), str(t))
+            for w, r, d, t in conn.execute(sql, params).fetchall()]
 
 
-def has_drawer(bead, wings):
-    """Full bead ID first, then the short suffix scoped to a candidate wing.
+def has_drawer(bead, wings, rows):
+    """Full bead ID first, then the short suffix, both scoped to a candidate wing.
 
     Wing-scoping keeps the short form unambiguous within one project's
-    drawers (loom-b20 sub-issue 2). The full form also matches on title —
-    a drawer titled for the bead is evidence — while the short form does
-    not, because a 3-character needle in a 512-character title collides
-    far too easily.
+    drawers (loom-b20 sub-issue 2). The full form also matches on title,
+    since a drawer titled for the bead is evidence. The short form doesn't,
+    because a 3-character needle in a long title collides far too easily.
+    The diary room is left to check 3 so the two stay independent signals.
     """
-    unknown = False
-    for wing in wings:
-        got = store_has_row(DRAWER_FULL_SQL, (wing, _like(bead), _like(bead)))
-        if got:
-            return True
-        if got is None:
-            unknown = True
-    short = bead_short(bead)
-    if len(short) >= 3:
-        for wing in wings:
-            got = store_has_row(DRAWER_SHORT_SQL, (wing, _like(short)))
-            if got:
-                return True
-            if got is None:
-                unknown = True
-    return None if unknown else False
+    canon = {canonical_wing(w) for w in wings} - {""}
+    mine = [r for r in rows if r[1] != "diary" and canonical_wing(r[0]) in canon]
+    full = bead.lower()
+    if any(full in text or full in title for _w, _r, text, title in mine):
+        return True
+    short = bead_short(bead).lower()
+    if len(short) >= 3 and any(short in text for _w, _r, text, _t in mine):
+        return True
+    return False
 
 
-def has_diary(bead, wings):
-    """Full bead ID first; the short suffix needs a candidate wing named too.
+def has_diary(bead, wings, rows):
+    """Full bead ID first. The short suffix needs a candidate wing named too.
 
     The diary room spans every wing, so a bare `b33` mention in another
-    project's entry must not satisfy `liza_base-b33` (loom-b20 sub-issue
+    project's entry mustn't satisfy `liza_base-b33` (loom-b20 sub-issue
     2).
     """
-    unknown = False
-    got = store_has_row(DIARY_FULL_SQL, (_like(bead),))
-    if got:
+    diary = [r for r in rows if r[1] == "diary"]
+    full = bead.lower()
+    if any(full in text for _w, _r, text, _t in diary):
         return True
-    if got is None:
-        unknown = True
-    short = bead_short(bead)
+    short = bead_short(bead).lower()
     if len(short) >= 3:
-        for wing in wings:
-            got = store_has_row(DIARY_SHORT_SQL, (_like(short), _like(wing)))
-            if got:
+        names = wing_spellings(wings)
+        for _w, _r, text, _t in diary:
+            if short in text and any(n in text for n in names):
                 return True
-            if got is None:
-                unknown = True
-    return None if unknown else False
+    return False
 
 
-def has_kg(bead):
-    return store_has_row(KG_SQL, (_like(bead), _like(bead)))
+# Check 2 doesn't filter on valid_to. Invalidating a triple retires the
+# FACT, not the record that the work was captured, and narrowing a
+# blocking gate on that basis is the wrong error direction. A superseded
+# decision was still filed. Deletion, not invalidation, is what removes
+# capture evidence.
+KG_SOURCE_COLUMNS = ("source_closet", "source_file", "source_drawer_id")
+
+
+def kg_matcher(conn):
+    """A per-bead predicate over the triples table.
+
+    A triple references the bead when its subject or object id, a source
+    column, or the stored name of its subject or object entity contains
+    the bead id, raw or in upstream's id encoding. Source columns an older
+    palace lacks are skipped rather than failing the read.
+    """
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(triples)")}
+    terms = ["instr(lower(t.subject), ?1) > 0", "instr(lower(t.object), ?1) > 0"]
+    terms += [f"instr(lower(COALESCE(t.{c}, '')), ?1) > 0"
+              for c in KG_SOURCE_COLUMNS if c in cols]
+    terms.append(
+        "EXISTS (SELECT 1 FROM entities e WHERE e.id IN (t.subject, t.object) "
+        "AND instr(lower(e.name), ?1) > 0)"
+    )
+    sql = f"SELECT 1 FROM triples t WHERE {' OR '.join(terms)} LIMIT 1"
+
+    def has_kg(bead):
+        for needle in dict.fromkeys((bead.lower(), entity_id(bead).lower())):
+            if conn.execute(sql, (needle,)).fetchone() is not None:
+                return True
+        return False
+
+    return has_kg
+
+
+palace, collection, resolve_err = resolve_palace()
+errors = []
+drawer_rows = None
+kg_hits = None
+
+if resolve_err:
+    errors.append(resolve_err)
+elif not os.path.isdir(palace):
+    errors.append(f"no palace directory at {palace}")
+else:
+    needles = []
+    for bead in bead_ids:
+        for n in (bead.lower(), bead_short(bead).lower()):
+            if len(n) >= 3 and n not in needles:
+                needles.append(n)
+
+    exact_path = os.path.join(palace, "sqlite_exact.sqlite3")
+    try:
+        conn = open_ro(exact_path)
+        try:
+            drawer_rows = scan_drawers(conn, collection, needles)
+        finally:
+            conn.close()
+    except Exception as exc:  # any failure to read is "unknown", never "absent"
+        drawer_rows = None
+        errors.append(f"sqlite_exact.sqlite3: {exc}")
+
+    kg_path = os.path.join(palace, "knowledge_graph.sqlite3")
+    try:
+        conn = open_ro(kg_path)
+        try:
+            has_kg = kg_matcher(conn)
+            kg_hits = {bead: has_kg(bead) for bead in bead_ids}
+        finally:
+            conn.close()
+    except Exception as exc:  # any failure to read is "unknown", never "absent"
+        kg_hits = None
+        errors.append(f"knowledge_graph.sqlite3: {exc}")
 
 
 def has_bd_memory(bead):
@@ -615,21 +726,24 @@ def clean(text):
     return str(text).replace("|", "/").replace("\n", " ").strip()
 
 
-state = "ok" if store is not None else "unreachable"
-print(f"__STORE__|{state}|{clean(DSN)}|{clean(store_err or '')}")
+state = "unreadable" if errors else "ok"
+print(f"__STORE__|{state}|{clean(palace or '(unresolved)')}")
+for err in errors:
+    print(f"__ERR__|{clean(err)}")
 
 for bead in bead_ids:
     wings = wings_for(bead)
     wing = wings[0]
     others = ", ".join(wings[1:])
-    m1 = cell(has_drawer(bead, wings))
-    m2 = cell(has_kg(bead))
-    m3 = cell(has_diary(bead, wings))
+    m1 = cell(None if drawer_rows is None else has_drawer(bead, wings, drawer_rows))
+    m2 = cell(None if kg_hits is None else kg_hits.get(bead, False))
+    m3 = cell(None if drawer_rows is None else has_diary(bead, wings, drawer_rows))
     m4 = cell(has_bd_memory(bead))
     m5 = "Y" if reason_ok else "N"
     print(f"{bead}|{wing}|{others}|{m1}|{m2}|{m3}|{m4}|{m5}")
 PY
 )
+KERNEL_RC=$?
 
 # --- Decide + report ------------------------------------------------------
 
@@ -637,19 +751,22 @@ ALL_PASS=1
 BLOCK_REPORT=""
 WARN_REPORT=""
 UNKNOWN_REPORT=""
-STORE_STATE="ok"
-STORE_DSN=""
-STORE_DETAIL=""
+STORE_PATH=""
+STORE_ERRORS=""
+SEEN_BEADS=" "
 
 while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
   [ -n "$bead" ] || continue
 
   if [ "$bead" = "__STORE__" ]; then
-    STORE_STATE="$wing"
-    STORE_DSN="$others"
-    STORE_DETAIL="$m1"
+    STORE_PATH="$others"
     continue
   fi
+  if [ "$bead" = "__ERR__" ]; then
+    STORE_ERRORS+="  error: ${wing}"$'\n'
+    continue
+  fi
+  SEEN_BEADS+="${bead} "
 
   evidence_count=0
   for v in "$m1" "$m2" "$m3" "$m4" "$m5"; do
@@ -667,8 +784,8 @@ while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
 
   if [ "$evidence_count" -gt 0 ]; then
     WARN_REPORT+=$'\n'"[bd-close-capture hook] ${bead}: ${evidence_count}/5 matchers (${s1}${s2}${s3}${s4}${s5}) — allowing."
-  elif [ "$STORE_STATE" = "unreachable" ]; then
-    UNKNOWN_REPORT+=$'\n'"[bd-close-capture hook] ${bead}: capture UNVERIFIABLE — the memory store is unreachable."$'\n\n'
+  elif [ "$m1" = "U" ] || [ "$m2" = "U" ] || [ "$m3" = "U" ]; then
+    UNKNOWN_REPORT+=$'\n'"[bd-close-capture hook] ${bead}: capture UNVERIFIABLE. The memory palace can't be read."$'\n\n'
     UNKNOWN_REPORT+="  ${s1} Drawer in ${wing}/* mentioning ${bead}"$'\n'
     [ -n "$others" ] && \
       UNKNOWN_REPORT+="       (also searched wing(s): ${others})"$'\n'
@@ -676,15 +793,14 @@ while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
     UNKNOWN_REPORT+="  ${s3} Diary entry mentioning ${bead}"$'\n'
     UNKNOWN_REPORT+="  ${s4} bd memory tagged with ${bead}"$'\n'
     UNKNOWN_REPORT+="  ${s5} Substantive close --reason (≥200 chars + commit SHA or drawer ID)"$'\n\n'
-    UNKNOWN_REPORT+="  store: ${STORE_DSN}"$'\n'
-    UNKNOWN_REPORT+="  error: ${STORE_DETAIL}"$'\n\n'
-    UNKNOWN_REPORT+="Not blocking: the gate cannot prove capture is absent when it cannot"$'\n'
-    UNKNOWN_REPORT+="read the store. A ? is not a ✗ — nothing about your close reason is"$'\n'
-    UNKNOWN_REPORT+="wrong, so rewriting it will not help."$'\n\n'
-    UNKNOWN_REPORT+="To restore the gate, start the memory server"$'\n'
-    UNKNOWN_REPORT+="(memory-server/scripts/start-server.sh) or point the hook at it with"$'\n'
-    UNKNOWN_REPORT+="LOOM_MEMORY_HOST / LOOM_MEMORY_PORT / LOOM_MEMORY_DATABASE /"$'\n'
-    UNKNOWN_REPORT+="LOOM_MEMORY_USER / LOOM_MEMORY_PASSWORD."$'\n'
+    UNKNOWN_REPORT+="  palace: ${STORE_PATH}"$'\n'
+    UNKNOWN_REPORT+="${STORE_ERRORS}"$'\n'
+    UNKNOWN_REPORT+="Not blocking: the gate can't prove capture is absent when it can't"$'\n'
+    UNKNOWN_REPORT+="read the palace. A ? isn't a ✗. Nothing about your close reason is"$'\n'
+    UNKNOWN_REPORT+="wrong, so rewriting it won't help."$'\n\n'
+    UNKNOWN_REPORT+="To restore the gate, check that the MemPalace hub has written this"$'\n'
+    UNKNOWN_REPORT+="palace, or set palace_path in \$MEMPALACE_CONFIG_DIR/config.json"$'\n'
+    UNKNOWN_REPORT+="(default ~/.mempalace/config.json). LOOM_PALACE_PATH overrides both."$'\n'
   else
     ALL_PASS=0
     BLOCK_REPORT+=$'\n'"[bd-close-capture hook] No capture evidence found for ${bead}."$'\n\n'
@@ -714,6 +830,21 @@ while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
     BLOCK_REPORT+="      restart the session."$'\n'
   fi
 done <<<"$MATRIX"
+
+# A bead with no verdict row means the kernel died before judging it.
+# ALL_PASS starts at 1, so without this the close would go through with
+# nothing on stderr but the kernel's traceback (found in loom-gp78
+# review). No check ran, so it's UNVERIFIABLE, not a pass and not a block.
+for id in $BEAD_IDS; do
+  case "$SEEN_BEADS" in
+    *" ${id} "*) continue ;;
+  esac
+  UNKNOWN_REPORT+=$'\n'"[bd-close-capture hook] ${id}: capture UNVERIFIABLE. The matcher kernel failed, so no check ran."$'\n\n'
+  UNKNOWN_REPORT+="  kernel: python3 exited ${KERNEL_RC} with no verdict for ${id}. Its stderr is above."$'\n\n'
+  UNKNOWN_REPORT+="Not blocking: the gate can't prove capture is absent when its checks"$'\n'
+  UNKNOWN_REPORT+="didn't run. Nothing about your close reason is wrong, so rewriting it"$'\n'
+  UNKNOWN_REPORT+="won't help."$'\n'
+done
 
 if [ "$ALL_PASS" = "1" ]; then
   [ -n "$WARN_REPORT" ] && printf '%s\n' "$WARN_REPORT" >&2
