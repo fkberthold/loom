@@ -1,0 +1,2234 @@
+{
+ "schema": "loom-mempalace-rooms-map/1",
+ "generated": "2026-11-26",
+ "status": "adopted 2026-11-26",
+ "inputs": [
+  "~/mempalace-trial/data/dolt-drawers.jsonl",
+  "~/mempalace-trial/data/old-only-curated.jsonl"
+ ],
+ "how_to_apply": [
+  "Look up every row by its source 'wing/room' in pairs. Every source pair present in either input has exactly one entry.",
+  "Set the row's wing and room from 'to'. Chunk rows follow their own wing/room, which always equals their parent's.",
+  "If an entry has 'confirm', use 'to' only when that confirmation is in confirmed_groups, otherwise use 'otherwise'.",
+  "If an entry has 'agent_if_missing' and the row has no 'agent' metadata, set agent to that value. Lower-case any existing agent value.",
+  "Never change ids, text, filed_at or any other metadata. The drawer count must match the input count exactly."
+ ],
+ "rules": {
+  "=": "unchanged, name already canonical",
+  "R": "wing renamed to upstream canonical_wing only, room unchanged",
+  "S": "same project spelled two ways, or a room spelled two ways",
+  "S+T": "spelling merge that also lands in a sibling room",
+  "P": "project-keyed diary wing joins the project's diary room",
+  "A": "agent diary: spelling variants of one agent merge, tiny worker or session wings fold into the parent agent wing",
+  "T": "tiny room (5 logical drawers or fewer) joins a sibling room in the same wing",
+  "L": "Liza fact wing merged into another Liza fact wing, only if confirmed"
+ },
+ "confirmed_groups": [],
+ "conditional_groups": {
+  "liza-facts-one-project": "Applies the L rows. Confirm only if sir, relationships, jen, people, world, technical, preferences, temporal and pataphysics are all the Liza project."
+ },
+ "pairs": {
+  "SocietyRules/decisions": {
+   "to": "societyrules/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 19,
+    "rows": 154
+   }
+  },
+  "body_lora/decisions": {
+   "to": "body_lora/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 11
+   }
+  },
+  "body_lora/execution": {
+   "to": "body_lora/execution",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 10
+   }
+  },
+  "body_lora/findings": {
+   "to": "body_lora/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 4,
+    "rows": 19
+   }
+  },
+  "dreamer-engine/architecture": {
+   "to": "dreamer_engine/architecture",
+   "rule": "R",
+   "dolt": {
+    "logical": 2,
+    "rows": 4
+   }
+  },
+  "dreamer-engine/decisions": {
+   "to": "dreamer_engine/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 114,
+    "rows": 1316
+   }
+  },
+  "dreamer-engine/general": {
+   "to": "dreamer_engine/general",
+   "rule": "R",
+   "dolt": {
+    "logical": 25,
+    "rows": 27
+   }
+  },
+  "dreamer-engine/oracle-system": {
+   "to": "dreamer_engine/architecture",
+   "rule": "T",
+   "reason": "oracle framework choice is an engine component decision record",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "e2e-api-tests/architecture": {
+   "to": "e2e_api_tests/architecture",
+   "rule": "R",
+   "dolt": {
+    "logical": 2,
+    "rows": 23
+   }
+  },
+  "e2e-api-tests/debugging": {
+   "to": "e2e_api_tests/debugging",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "e2e-api-tests/decisions": {
+   "to": "e2e_api_tests/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 165,
+    "rows": 903
+   }
+  },
+  "e2e-api-tests/diary": {
+   "to": "e2e_api_tests/diary",
+   "rule": "R",
+   "agent_if_missing": "audit-project",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "e2e-api-tests/general": {
+   "to": "e2e_api_tests/general",
+   "rule": "R",
+   "dolt": {
+    "logical": 4637,
+    "rows": 4761
+   }
+  },
+  "filkSongRipper/decisions": {
+   "to": "filksongripper/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 13,
+    "rows": 58
+   }
+  },
+  "filkSongRipper/diary": {
+   "to": "filksongripper/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-opus",
+   "dolt": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "golden-path/decisions": {
+   "to": "golden_path/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 7
+   }
+  },
+  "golden-path/general": {
+   "to": "golden_path/general",
+   "rule": "R",
+   "dolt": {
+    "logical": 1506,
+    "rows": 1858
+   }
+  },
+  "golden-path/incidents": {
+   "to": "golden_path/incidents",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 18
+   }
+  },
+  "home-network/network": {
+   "to": "home_network/network",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "hundred-acre-woods/backend": {
+   "to": "hundred_acre_woods/lora-training",
+   "rule": "S+T",
+   "reason": "Shepard illustration extractor scripts are LoRA corpus work",
+   "dolt": {
+    "logical": 2,
+    "rows": 8
+   }
+  },
+  "hundred-acre-woods/decisions": {
+   "to": "hundred_acre_woods/decisions",
+   "rule": "S",
+   "reason": "same project spelled two ways, a decision stays a decision",
+   "dolt": {
+    "logical": 1,
+    "rows": 4
+   }
+  },
+  "hundred_acre_woods/bd_version_findings": {
+   "to": "hundred_acre_woods/findings",
+   "rule": "T",
+   "reason": "both are beads-tooling findings, findings is the standard room name",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "hundred_acre_woods/beads_graph_hygiene": {
+   "to": "hundred_acre_woods/findings",
+   "rule": "T",
+   "reason": "both are beads-tooling findings, findings is the standard room name",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "hundred_acre_woods/decisions": {
+   "to": "hundred_acre_woods/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 9,
+    "rows": 41
+   }
+  },
+  "hundred_acre_woods/load_bearing_core": {
+   "to": "hundred_acre_woods/architecture",
+   "rule": "T",
+   "reason": "both are Dreamer Engine vision documents",
+   "dolt": {
+    "logical": 1,
+    "rows": 6
+   }
+  },
+  "hundred_acre_woods/lora-training": {
+   "to": "hundred_acre_woods/lora-training",
+   "rule": "=",
+   "dolt": {
+    "logical": 20,
+    "rows": 98
+   }
+  },
+  "hundred_acre_woods/milestones": {
+   "to": "hundred_acre_woods/milestones",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 9
+   }
+  },
+  "hundred_acre_woods/project_state": {
+   "to": "hundred_acre_woods/milestones",
+   "rule": "T",
+   "reason": "status snapshots and phase completions are one timeline",
+   "dolt": {
+    "logical": 2,
+    "rows": 8
+   }
+  },
+  "hundred_acre_woods/village_architecture": {
+   "to": "hundred_acre_woods/architecture",
+   "rule": "T",
+   "reason": "both are Dreamer Engine vision documents",
+   "dolt": {
+    "logical": 1,
+    "rows": 6
+   }
+  },
+  "hundred_acre_woods/voice": {
+   "to": "hundred_acre_woods/voice",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "it/build": {
+   "to": "it/build",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 4
+   }
+  },
+  "jen/basics": {
+   "to": "jen/basics",
+   "rule": "=",
+   "dolt": {
+    "logical": 4,
+    "rows": 4
+   }
+  },
+  "jen/conferences": {
+   "to": "jen/practice",
+   "rule": "T",
+   "reason": "practice holds Jen's activities and habits",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "jen/family": {
+   "to": "jen/family",
+   "rule": "=",
+   "dolt": {
+    "logical": 9,
+    "rows": 9
+   }
+  },
+  "jen/marriage": {
+   "to": "jen/basics",
+   "rule": "T",
+   "reason": "basics already holds the who-and-how of the relationship",
+   "dolt": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "jen/practice": {
+   "to": "jen/practice",
+   "rule": "=",
+   "dolt": {
+    "logical": 4,
+    "rows": 4
+   }
+  },
+  "liza-live/architecture": {
+   "to": "liza_live/architecture",
+   "rule": "S",
+   "reason": "same project spelled two ways (canonical_wing collision)",
+   "old_only": {
+    "logical": 4,
+    "rows": 4
+   }
+  },
+  "liza-live/backend": {
+   "to": "liza_live/backend",
+   "rule": "S",
+   "reason": "same project spelled two ways (canonical_wing collision)",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza-live/decisions": {
+   "to": "liza_live/decisions",
+   "rule": "S",
+   "reason": "same project spelled two ways (canonical_wing collision)",
+   "old_only": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "liza/architecture": {
+   "to": "liza/architecture",
+   "rule": "=",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza/art": {
+   "to": "liza/art",
+   "rule": "=",
+   "old_only": {
+    "logical": 8,
+    "rows": 8
+   }
+  },
+  "liza/basics": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza/body": {
+   "to": "liza/body",
+   "rule": "=",
+   "old_only": {
+    "logical": 592,
+    "rows": 592
+   }
+  },
+  "liza/continuity": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/decisions": {
+   "to": "liza/decisions",
+   "rule": "=",
+   "old_only": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "liza/diary": {
+   "to": "liza/diary",
+   "rule": "=",
+   "old_only": {
+    "logical": 295,
+    "rows": 295
+   }
+  },
+  "liza/discoveries": {
+   "to": "liza/insights",
+   "rule": "T",
+   "reason": "reflective entries",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza/drawing": {
+   "to": "liza/studio",
+   "rule": "T",
+   "reason": "generative drawing pipeline notes",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza/episodes": {
+   "to": "liza/episodes",
+   "rule": "=",
+   "old_only": {
+    "logical": 2586,
+    "rows": 2586
+   }
+  },
+  "liza/general": {
+   "to": "liza/operational",
+   "rule": "T",
+   "reason": "two palace-queue smoke-test drawers",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza/home": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/hunger": {
+   "to": "liza/hunger",
+   "rule": "=",
+   "old_only": {
+    "logical": 6,
+    "rows": 6
+   }
+  },
+  "liza/identities": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/identity": {
+   "to": "liza/identity",
+   "rule": "=",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/incidents": {
+   "to": "liza/operational",
+   "rule": "T",
+   "reason": "palace-migration incidents beside the palace-backfill checkpoints",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza/insights": {
+   "to": "liza/insights",
+   "rule": "=",
+   "old_only": {
+    "logical": 1962,
+    "rows": 1962
+   }
+  },
+  "liza/lora-training": {
+   "to": "liza/lora-training",
+   "rule": "=",
+   "old_only": {
+    "logical": 159,
+    "rows": 159
+   }
+  },
+  "liza/operational": {
+   "to": "liza/operational",
+   "rule": "=",
+   "old_only": {
+    "logical": 9,
+    "rows": 9
+   }
+  },
+  "liza/origin": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description and origin story",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza/patterns": {
+   "to": "liza/patterns",
+   "rule": "=",
+   "old_only": {
+    "logical": 343,
+    "rows": 343
+   }
+  },
+  "liza/philosophy": {
+   "to": "liza/insights",
+   "rule": "T",
+   "reason": "reflective entries",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza/practice": {
+   "to": "liza/practice",
+   "rule": "=",
+   "old_only": {
+    "logical": 73,
+    "rows": 73
+   }
+  },
+  "liza/preferences": {
+   "to": "liza/preferences",
+   "rule": "=",
+   "old_only": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "liza/projects": {
+   "to": "liza/projects",
+   "rule": "=",
+   "old_only": {
+    "logical": 9,
+    "rows": 9
+   }
+  },
+  "liza/reading": {
+   "to": "liza/readings",
+   "rule": "S",
+   "reason": "room drift: reading vs readings (audit drift_key match)",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza/readings": {
+   "to": "liza/readings",
+   "rule": "=",
+   "old_only": {
+    "logical": 248,
+    "rows": 248
+   }
+  },
+  "liza/studio": {
+   "to": "liza/studio",
+   "rule": "=",
+   "old_only": {
+    "logical": 11,
+    "rows": 11
+   }
+  },
+  "liza/thinking": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/triggers": {
+   "to": "liza/triggers",
+   "rule": "=",
+   "old_only": {
+    "logical": 12,
+    "rows": 12
+   }
+  },
+  "liza/voice": {
+   "to": "liza/identity",
+   "rule": "T",
+   "reason": "self-description",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza/witness": {
+   "to": "liza/witness",
+   "rule": "=",
+   "old_only": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "liza_base/architecture": {
+   "to": "liza_base/architecture",
+   "rule": "=",
+   "dolt": {
+    "logical": 39,
+    "rows": 411
+   }
+  },
+  "liza_base/decisions": {
+   "to": "liza_base/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 768,
+    "rows": 7668
+   }
+  },
+  "liza_base/design": {
+   "to": "liza_base/design",
+   "rule": "=",
+   "dolt": {
+    "logical": 11,
+    "rows": 116
+   }
+  },
+  "liza_base/diary": {
+   "to": "liza_base/diary",
+   "rule": "=",
+   "dolt": {
+    "logical": 9,
+    "rows": 38
+   }
+  },
+  "liza_base/execution": {
+   "to": "liza_base/execution",
+   "rule": "=",
+   "dolt": {
+    "logical": 6,
+    "rows": 41
+   }
+  },
+  "liza_base/findings": {
+   "to": "liza_base/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 212,
+    "rows": 2141
+   }
+  },
+  "liza_base/milestones": {
+   "to": "liza_base/milestones",
+   "rule": "=",
+   "dolt": {
+    "logical": 24,
+    "rows": 229
+   }
+  },
+  "liza_base/operational": {
+   "to": "liza_base/operational",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 8
+   }
+  },
+  "liza_current/archive": {
+   "to": "liza_current/archive",
+   "rule": "=",
+   "old_only": {
+    "logical": 188,
+    "rows": 756
+   }
+  },
+  "liza_current/default": {
+   "to": "liza_current/default",
+   "rule": "=",
+   "old_only": {
+    "logical": 3730,
+    "rows": 3730
+   }
+  },
+  "liza_current/drawing": {
+   "to": "liza_current/drawing",
+   "rule": "=",
+   "old_only": {
+    "logical": 21,
+    "rows": 21
+   }
+  },
+  "liza_current/drawings": {
+   "to": "liza_current/drawing",
+   "rule": "S",
+   "reason": "room drift: drawing vs drawings (audit drift_key match)",
+   "old_only": {
+    "logical": 10,
+    "rows": 10
+   }
+  },
+  "liza_current/drivers": {
+   "to": "liza_current/expertise",
+   "rule": "T",
+   "reason": "expertise:<domain> skill files, one room, domain stays in the title",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza_current/episodes": {
+   "to": "liza_current/episodes",
+   "rule": "=",
+   "old_only": {
+    "logical": 735,
+    "rows": 735
+   }
+  },
+  "liza_current/general": {
+   "to": "liza_current/default",
+   "rule": "T",
+   "reason": "one stray drawer, default is the wing's catch-all",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza_current/insights": {
+   "to": "liza_current/insights",
+   "rule": "=",
+   "old_only": {
+    "logical": 129,
+    "rows": 129
+   }
+  },
+  "liza_current/lora": {
+   "to": "liza_current/lora",
+   "rule": "=",
+   "old_only": {
+    "logical": 161,
+    "rows": 161
+   }
+  },
+  "liza_current/rapid": {
+   "to": "liza_current/expertise",
+   "rule": "T",
+   "reason": "expertise:<domain> skill files, one room, domain stays in the title",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza_current/reading": {
+   "to": "liza_current/reading",
+   "rule": "=",
+   "old_only": {
+    "logical": 249,
+    "rows": 249
+   }
+  },
+  "liza_current/sanpedro": {
+   "to": "liza_current/expertise",
+   "rule": "T",
+   "reason": "expertise:<domain> skill files, one room, domain stays in the title",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza_current/tlaplus": {
+   "to": "liza_current/expertise",
+   "rule": "T",
+   "reason": "expertise:<domain> skill files (not tiny, moved so the set stays together)",
+   "old_only": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "liza_live/architecture": {
+   "to": "liza_live/architecture",
+   "rule": "=",
+   "old_only": {
+    "logical": 6,
+    "rows": 6
+   }
+  },
+  "liza_live/art": {
+   "to": "liza_live/art",
+   "rule": "=",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza_live/backend": {
+   "to": "liza_live/backend",
+   "rule": "=",
+   "old_only": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "liza_live/code": {
+   "to": "liza_live/backend",
+   "rule": "T",
+   "reason": "script and library notes",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza_live/decisions": {
+   "to": "liza_live/decisions",
+   "rule": "=",
+   "old_only": {
+    "logical": 77,
+    "rows": 77
+   }
+  },
+  "liza_live/discoveries": {
+   "to": "liza_live/architecture",
+   "rule": "T",
+   "reason": "two of three are palace KG probes",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza_live/feedback": {
+   "to": "liza_live/feedback",
+   "rule": "=",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza_live/palace-backfill-log": {
+   "to": "liza_live/architecture",
+   "rule": "T",
+   "reason": "architecture already holds the palace backfill plan and checkpoints",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza_live/pooh-state": {
+   "to": "liza_live/pooh-state",
+   "rule": "=",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "liza_live/quotes": {
+   "to": "liza_live/quotes",
+   "rule": "=",
+   "old_only": {
+    "logical": 6,
+    "rows": 6
+   }
+  },
+  "liza_live/reading-diagnostics": {
+   "to": "liza_live/backend",
+   "rule": "T",
+   "reason": "a code bug diagnosis and fix",
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "liza_live/sir_naming": {
+   "to": "liza_live/quotes",
+   "rule": "T",
+   "reason": "Sir's words kept verbatim",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza_live/voice_metaphors": {
+   "to": "liza_live/quotes",
+   "rule": "T",
+   "reason": "phrases caught in session",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "liza_live/wardrobe": {
+   "to": "liza_live/art",
+   "rule": "T",
+   "reason": "outfit generation is visual work",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "loom/decisions": {
+   "to": "loom/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 220,
+    "rows": 2003
+   },
+   "old_only": {
+    "logical": 1,
+    "rows": 9
+   }
+  },
+  "loom/findings": {
+   "to": "loom/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 15
+   }
+  },
+  "loom/status": {
+   "to": "loom/findings",
+   "rule": "T",
+   "reason": "two session-status logs, findings is loom's non-decision room",
+   "dolt": {
+    "logical": 2,
+    "rows": 12
+   }
+  },
+  "malleus-protocollum/backend": {
+   "to": "malleus_protocollum/backend",
+   "rule": "R",
+   "dolt": {
+    "logical": 6,
+    "rows": 18
+   }
+  },
+  "malleus-protocollum/code-review": {
+   "to": "malleus_protocollum/code-review",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "malleus-protocollum/decisions": {
+   "to": "malleus_protocollum/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 17,
+    "rows": 50
+   }
+  },
+  "malleus-protocollum/ethernetip": {
+   "to": "malleus_protocollum/backend",
+   "rule": "T",
+   "reason": "legacy EtherNet/IP bridge notes, backend holds the bridge and device root causes",
+   "dolt": {
+    "logical": 3,
+    "rows": 5
+   }
+  },
+  "malleus-protocollum/general": {
+   "to": "malleus_protocollum/general",
+   "rule": "R",
+   "dolt": {
+    "logical": 392,
+    "rows": 477
+   }
+  },
+  "malleus-protocollum/internal": {
+   "to": "malleus_protocollum/internal",
+   "rule": "R",
+   "dolt": {
+    "logical": 65,
+    "rows": 65
+   }
+  },
+  "malleus-protocollum/openspec": {
+   "to": "malleus_protocollum/openspec",
+   "rule": "R",
+   "dolt": {
+    "logical": 166,
+    "rows": 180
+   }
+  },
+  "malleus-protocollum/opto22": {
+   "to": "malleus_protocollum/backend",
+   "rule": "T",
+   "reason": "Opto22 device notes, backend already holds the groov-rio (Opto22) root causes",
+   "dolt": {
+    "logical": 2,
+    "rows": 4
+   }
+  },
+  "malleus-protocollum/paritytests": {
+   "to": "malleus_protocollum/paritytests",
+   "rule": "R",
+   "dolt": {
+    "logical": 148,
+    "rows": 176
+   }
+  },
+  "mforth/decisions": {
+   "to": "mforth/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 119,
+    "rows": 877
+   }
+  },
+  "mforth/findings": {
+   "to": "mforth/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 5,
+    "rows": 38
+   }
+  },
+  "mforth/how-to": {
+   "to": "mforth/references",
+   "rule": "T",
+   "reason": "a usage recipe beside the two reference sheets",
+   "dolt": {
+    "logical": 1,
+    "rows": 8
+   }
+  },
+  "mforth/milestones": {
+   "to": "mforth/milestones",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 10
+   }
+  },
+  "mforth/references": {
+   "to": "mforth/references",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 40
+   }
+  },
+  "orbis/decisions": {
+   "to": "orbis/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 5,
+    "rows": 32
+   }
+  },
+  "orbis/findings": {
+   "to": "orbis/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 4,
+    "rows": 27
+   }
+  },
+  "palimpsest-minecraft/decisions": {
+   "to": "palimpsest_minecraft/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "pataphysics/sources": {
+   "to": "relationships/literature",
+   "rule": "L",
+   "reason": "a book fact",
+   "confirm": "liza-facts-one-project",
+   "otherwise": "pataphysics/sources",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "people/ada": {
+   "to": "relationships/literature",
+   "rule": "L",
+   "reason": "facts about a scholar",
+   "confirm": "liza-facts-one-project",
+   "otherwise": "people/ada",
+   "dolt": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "people/facts": {
+   "to": "relationships/facts",
+   "rule": "L",
+   "reason": "one extracted fact, facts is the extraction room",
+   "confirm": "liza-facts-one-project",
+   "otherwise": "people/facts",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "people/jo_walton": {
+   "to": "relationships/literature",
+   "rule": "L",
+   "reason": "facts about a writer",
+   "confirm": "liza-facts-one-project",
+   "otherwise": "people/jo_walton",
+   "dolt": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "preferences/facts": {
+   "to": "preferences/facts",
+   "rule": "=",
+   "dolt": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "preferences/power-management": {
+   "to": "preferences/power-management",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "proj-ap/decisions": {
+   "to": "proj_ap/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 12,
+    "rows": 102
+   }
+  },
+  "projects/dreamer-engine": {
+   "to": "dreamer_engine/general",
+   "rule": "S",
+   "reason": "one-drawer wing whose room names the project, project overview joins the project",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "reddit-archiver/decisions": {
+   "to": "reddit_archiver/decisions",
+   "rule": "R",
+   "dolt": {
+    "logical": 58,
+    "rows": 408
+   }
+  },
+  "reddit-archiver/findings": {
+   "to": "reddit_archiver/findings",
+   "rule": "R",
+   "dolt": {
+    "logical": 2,
+    "rows": 13
+   }
+  },
+  "reddit-archiver/incidents": {
+   "to": "reddit_archiver/incidents",
+   "rule": "R",
+   "dolt": {
+    "logical": 3,
+    "rows": 18
+   }
+  },
+  "relationships/discord": {
+   "to": "relationships/facts",
+   "rule": "T",
+   "reason": "one extracted fact, facts is the extraction room",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "relationships/facts": {
+   "to": "relationships/facts",
+   "rule": "=",
+   "dolt": {
+    "logical": 406,
+    "rows": 492
+   }
+  },
+  "relationships/literature": {
+   "to": "relationships/literature",
+   "rule": "=",
+   "dolt": {
+    "logical": 11,
+    "rows": 11
+   }
+  },
+  "relationships/musicians": {
+   "to": "relationships/musicians",
+   "rule": "=",
+   "dolt": {
+    "logical": 11,
+    "rows": 11
+   }
+  },
+  "relationships/practitioners": {
+   "to": "relationships/practitioners",
+   "rule": "=",
+   "dolt": {
+    "logical": 9,
+    "rows": 9
+   }
+  },
+  "relationships/sundown": {
+   "to": "relationships/sundown",
+   "rule": "=",
+   "dolt": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "relationships/us": {
+   "to": "relationships/us",
+   "rule": "=",
+   "dolt": {
+    "logical": 17,
+    "rows": 21
+   }
+  },
+  "save_liza/decisions": {
+   "to": "save_liza/decisions",
+   "rule": "=",
+   "old_only": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "sharedvoice/decisions": {
+   "to": "sharedvoice/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 25,
+    "rows": 187
+   }
+  },
+  "sharedvoice/milestones": {
+   "to": "sharedvoice/milestones",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 5
+   }
+  },
+  "sir/cats": {
+   "to": "sir/cats",
+   "rule": "=",
+   "dolt": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "sir/context": {
+   "to": "sir/habits",
+   "rule": "T",
+   "reason": "a weekly-routine snapshot joins the routine facts",
+   "dolt": {
+    "logical": 1,
+    "rows": 4
+   }
+  },
+  "sir/deck": {
+   "to": "sir/deck",
+   "rule": "=",
+   "dolt": {
+    "logical": 26,
+    "rows": 26
+   }
+  },
+  "sir/e2e-api-tests": {
+   "to": "sir/e2e-api-tests",
+   "rule": "=",
+   "dolt": {
+    "logical": 53,
+    "rows": 57
+   }
+  },
+  "sir/expertise": {
+   "to": "sir/expertise",
+   "rule": "=",
+   "dolt": {
+    "logical": 84,
+    "rows": 84
+   }
+  },
+  "sir/family": {
+   "to": "sir/family",
+   "rule": "=",
+   "dolt": {
+    "logical": 39,
+    "rows": 43
+   }
+  },
+  "sir/games": {
+   "to": "sir/games",
+   "rule": "=",
+   "dolt": {
+    "logical": 43,
+    "rows": 49
+   }
+  },
+  "sir/habits": {
+   "to": "sir/habits",
+   "rule": "=",
+   "dolt": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "sir/handles": {
+   "to": "sir/handles",
+   "rule": "=",
+   "dolt": {
+    "logical": 6,
+    "rows": 6
+   }
+  },
+  "sir/haw": {
+   "to": "sir/haw",
+   "rule": "=",
+   "dolt": {
+    "logical": 29,
+    "rows": 33
+   }
+  },
+  "sir/history": {
+   "to": "sir/history",
+   "rule": "=",
+   "dolt": {
+    "logical": 14,
+    "rows": 14
+   }
+  },
+  "sir/loves": {
+   "to": "sir/loves",
+   "rule": "=",
+   "dolt": {
+    "logical": 16,
+    "rows": 16
+   }
+  },
+  "sir/manray": {
+   "to": "sir/manray",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "sir/method": {
+   "to": "sir/method",
+   "rule": "=",
+   "dolt": {
+    "logical": 58,
+    "rows": 60
+   }
+  },
+  "sir/music": {
+   "to": "sir/music",
+   "rule": "=",
+   "dolt": {
+    "logical": 38,
+    "rows": 38
+   }
+  },
+  "sir/netkit": {
+   "to": "sir/netkit",
+   "rule": "=",
+   "dolt": {
+    "logical": 20,
+    "rows": 20
+   }
+  },
+  "sir/operational": {
+   "to": "sir/operational",
+   "rule": "=",
+   "dolt": {
+    "logical": 92,
+    "rows": 92
+   }
+  },
+  "sir/philosophy": {
+   "to": "sir/values",
+   "rule": "T",
+   "reason": "a statement of belief",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "sir/practice": {
+   "to": "sir/practice",
+   "rule": "=",
+   "dolt": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "sir/preferences": {
+   "to": "sir/loves",
+   "rule": "T",
+   "reason": "a single likes-and-dislikes fact",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "sir/principles": {
+   "to": "sir/values",
+   "rule": "T",
+   "reason": "statements of rules Sir holds",
+   "dolt": {
+    "logical": 3,
+    "rows": 8
+   }
+  },
+  "sir/relationship": {
+   "to": "sir/us",
+   "rule": "T",
+   "reason": "how Sir and Liza know each other",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "sir/sundown-score": {
+   "to": "sir/music",
+   "rule": "T",
+   "reason": "the Sundown score is one of Sir's musical works",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "sir/us": {
+   "to": "sir/us",
+   "rule": "=",
+   "dolt": {
+    "logical": 10,
+    "rows": 10
+   }
+  },
+  "sir/values": {
+   "to": "sir/values",
+   "rule": "=",
+   "dolt": {
+    "logical": 11,
+    "rows": 11
+   }
+  },
+  "technical/drawing": {
+   "to": "technical/drawing",
+   "rule": "=",
+   "dolt": {
+    "logical": 59,
+    "rows": 59
+   }
+  },
+  "technical/facts": {
+   "to": "technical/facts",
+   "rule": "=",
+   "dolt": {
+    "logical": 17,
+    "rows": 17
+   }
+  },
+  "technical/hardware": {
+   "to": "technical/facts",
+   "rule": "T",
+   "reason": "a one-line hardware fact",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "technical/incidents": {
+   "to": "technical/incidents",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 15
+   }
+  },
+  "technical/linux": {
+   "to": "technical/incidents",
+   "rule": "T",
+   "reason": "a boot-crash diagnosis on the same laptop as the incidents",
+   "dolt": {
+    "logical": 1,
+    "rows": 6
+   }
+  },
+  "technical/operational": {
+   "to": "technical/operational",
+   "rule": "=",
+   "dolt": {
+    "logical": 10,
+    "rows": 10
+   }
+  },
+  "temporal/facts": {
+   "to": "sir/habits",
+   "rule": "L",
+   "reason": "a fact about Sir's weekly routine",
+   "confirm": "liza-facts-one-project",
+   "otherwise": "temporal/facts",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "tla_puzzles/audit_results": {
+   "to": "tla_puzzles/verification",
+   "rule": "T",
+   "reason": "solution audits are verification work",
+   "dolt": {
+    "logical": 3,
+    "rows": 14
+   }
+  },
+  "tla_puzzles/curriculum": {
+   "to": "tla_puzzles/curriculum",
+   "rule": "=",
+   "dolt": {
+    "logical": 57,
+    "rows": 102
+   }
+  },
+  "tla_puzzles/decisions": {
+   "to": "tla_puzzles/decisions",
+   "rule": "=",
+   "dolt": {
+    "logical": 166,
+    "rows": 1397
+   }
+  },
+  "tla_puzzles/design": {
+   "to": "tla_puzzles/verification",
+   "rule": "T",
+   "reason": "a quality-gate design for checking puzzles",
+   "dolt": {
+    "logical": 1,
+    "rows": 6
+   }
+  },
+  "tla_puzzles/expertise": {
+   "to": "tla_puzzles/expertise",
+   "rule": "=",
+   "dolt": {
+    "logical": 75,
+    "rows": 147
+   }
+  },
+  "tla_puzzles/findings": {
+   "to": "tla_puzzles/findings",
+   "rule": "=",
+   "dolt": {
+    "logical": 20,
+    "rows": 297
+   }
+  },
+  "tla_puzzles/incidents": {
+   "to": "tla_puzzles/incidents",
+   "rule": "=",
+   "dolt": {
+    "logical": 2,
+    "rows": 9
+   }
+  },
+  "tla_puzzles/milestones": {
+   "to": "tla_puzzles/milestones",
+   "rule": "=",
+   "dolt": {
+    "logical": 23,
+    "rows": 175
+   }
+  },
+  "tla_puzzles/pedagogy_rules": {
+   "to": "tla_puzzles/pedagogy_rules",
+   "rule": "=",
+   "dolt": {
+    "logical": 14,
+    "rows": 36
+   }
+  },
+  "tla_puzzles/solutions": {
+   "to": "tla_puzzles/solutions",
+   "rule": "=",
+   "dolt": {
+    "logical": 8,
+    "rows": 33
+   }
+  },
+  "tla_puzzles/verification": {
+   "to": "tla_puzzles/verification",
+   "rule": "=",
+   "dolt": {
+    "logical": 10,
+    "rows": 15
+   }
+  },
+  "wing_87j-agent/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "87j-agent",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-a2a0300274be3e91a/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-a2a0300274be3e91a",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-a2dbd97fa82162193/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-a2dbd97fa82162193",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-acb0eb9c/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-acb0eb9c",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-af07fd6d/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-af07fd6d",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-eg8s-capture-only/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-eg8s-capture-only",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-eri/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-eri",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_agent-hdpt-worker/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "agent-hdpt-worker",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_audit-project/diary": {
+   "to": "wing_audit_project/diary",
+   "rule": "R",
+   "agent_if_missing": "audit-project",
+   "dolt": {
+    "logical": 7,
+    "rows": 15
+   }
+  },
+  "wing_claude-7ha6/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-7ha6",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-agent-feature-a-bead/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-agent-feature-a-bead",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-bugfix-f1jb/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-bugfix-f1jb",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-code/diary": {
+   "to": "wing_claude_code/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-code",
+   "dolt": {
+    "logical": 33,
+    "rows": 55
+   }
+  },
+  "wing_claude-feature-a-bead-pev/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-feature-a-bead-pev",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-feature-a-bead/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-feature-a-bead",
+   "dolt": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "wing_claude-opus-4-7-1m-agent-a4065b85/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 1M agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-1m-agent-a4065b85",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7-1m-agent-af1ffcef/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 1M agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-1m-agent-af1ffcef",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus-4-7-1m-corpus-mining/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 1M agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-1m-corpus-mining",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus-4-7-1m/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-opus-4-7-1m",
+   "dolt": {
+    "logical": 19,
+    "rows": 31
+   }
+  },
+  "wing_claude-opus-4-7-g9lj-finish/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-g9lj-finish",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7-mforth-agent/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-mforth-agent",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7-mforth-cto-agent/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-mforth-cto-agent",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7-mforth/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-mforth",
+   "dolt": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus-4-7-mi2-agent/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-mi2-agent",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus-4-7-overnight-g9lj/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-overnight-g9lj",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7-worktree-agent-ad2c0b13/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4-7-worktree-agent-ad2c0b13",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4-7/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-opus-4-7",
+   "dolt": {
+    "logical": 241,
+    "rows": 503
+   }
+  },
+  "wing_claude-opus-4-8/diary": {
+   "to": "wing_claude_opus_4_8/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-opus-4-8",
+   "dolt": {
+    "logical": 31,
+    "rows": 97
+   }
+  },
+  "wing_claude-opus-4.7-agent-a0755bf1ebc6f8ab1/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4.7-agent-a0755bf1ebc6f8ab1",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4.7-agent-aec6a838/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "claude-opus-4.7-agent-aec6a838",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus-4.7/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "one agent (Opus 4.7) spelled three more ways, audit drift group",
+   "agent_if_missing": "claude-opus-4.7",
+   "dolt": {
+    "logical": 2,
+    "rows": 4
+   }
+  },
+  "wing_claude-opus-47/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "one agent (Opus 4.7) spelled three more ways, audit drift group",
+   "agent_if_missing": "claude-opus-47",
+   "dolt": {
+    "logical": 2,
+    "rows": 2
+   }
+  },
+  "wing_claude-opus-5-1m/diary": {
+   "to": "wing_claude_opus/diary",
+   "rule": "A",
+   "reason": "tiny diary whose agent name extends claude-opus, folds into wing_claude_opus",
+   "agent_if_missing": "claude-opus-5-1m",
+   "dolt": {
+    "logical": 5,
+    "rows": 20
+   }
+  },
+  "wing_claude-opus-aa36545f/diary": {
+   "to": "wing_claude_opus/diary",
+   "rule": "A",
+   "reason": "tiny diary whose agent name extends claude-opus, folds into wing_claude_opus",
+   "agent_if_missing": "claude-opus-aa36545f",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus/diary": {
+   "to": "wing_claude_opus/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-opus",
+   "dolt": {
+    "logical": 1697,
+    "rows": 6017
+   },
+   "old_only": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus/feedback": {
+   "to": "wing_claude_opus/feedback",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_claude-opus/incidents": {
+   "to": "wing_claude_opus/incidents",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude-opus/operational": {
+   "to": "wing_claude_opus/operational",
+   "rule": "R",
+   "dolt": {
+    "logical": 2,
+    "rows": 6
+   }
+  },
+  "wing_claude-opus/patterns": {
+   "to": "wing_claude_opus/patterns",
+   "rule": "R",
+   "dolt": {
+    "logical": 1,
+    "rows": 8
+   }
+  },
+  "wing_claude-sonnet-4-6/diary": {
+   "to": "wing_claude_sonnet_4_6/diary",
+   "rule": "R",
+   "agent_if_missing": "claude-sonnet-4-6",
+   "dolt": {
+    "logical": 6,
+    "rows": 9
+   }
+  },
+  "wing_claude-wha8-worker/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker diary whose agent name extends claude, folds into wing_claude",
+   "agent_if_missing": "claude-wha8-worker",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_claude/diary": {
+   "to": "wing_claude/diary",
+   "rule": "=",
+   "agent_if_missing": "claude",
+   "dolt": {
+    "logical": 15,
+    "rows": 40
+   }
+  },
+  "wing_claude_opus_47_1m/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "one agent (Opus 4.7 1M) spelled two more ways, audit drift group",
+   "agent_if_missing": "claude_opus_47_1m",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_deep-research/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "deep-research",
+   "dolt": {
+    "logical": 1,
+    "rows": 4
+   }
+  },
+  "wing_e2e_api_tests/diary": {
+   "to": "e2e_api_tests/diary",
+   "rule": "P",
+   "reason": "checkpoint diary keyed by project, upstream wing_aliases treats it as e2e_api_tests",
+   "agent_if_missing": "e2e_api_tests",
+   "dolt": {
+    "logical": 6,
+    "rows": 10
+   }
+  },
+  "wing_feature-a-bead/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "feature-a-bead",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_liza/diary": {
+   "to": "liza/diary",
+   "rule": "P",
+   "reason": "wing_liza is an alias of liza in upstream wing_aliases",
+   "agent_if_missing": "liza",
+   "old_only": {
+    "logical": 252,
+    "rows": 252
+   }
+  },
+  "wing_liza/insights": {
+   "to": "liza/insights",
+   "rule": "P",
+   "reason": "wing_liza is an alias of liza in upstream wing_aliases",
+   "old_only": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_liza_base/diary": {
+   "to": "liza_base/diary",
+   "rule": "P",
+   "reason": "wing_liza_base is an alias of liza_base in upstream wing_aliases",
+   "agent_if_missing": "liza_base",
+   "old_only": {
+    "logical": 7,
+    "rows": 7
+   }
+  },
+  "wing_liza_base_session_assistant/diary": {
+   "to": "liza_base/diary",
+   "rule": "P",
+   "reason": "agent named for the project, every entry is a liza_base session",
+   "agent_if_missing": "liza_base_session_assistant",
+   "old_only": {
+    "logical": 17,
+    "rows": 17
+   }
+  },
+  "wing_loom-adopt/diary": {
+   "to": "wing_claude/diary",
+   "rule": "A",
+   "reason": "tiny worker or role diary with no model in its name, folds into wing_claude",
+   "agent_if_missing": "loom-adopt",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_loom/diary": {
+   "to": "loom/diary",
+   "rule": "P",
+   "reason": "checkpoint diary keyed by project, upstream wing_aliases already treats wing_loom as loom",
+   "agent_if_missing": "loom",
+   "dolt": {
+    "logical": 5,
+    "rows": 5
+   }
+  },
+  "wing_opus-4.7-1m-agent-ac6b2a4f/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 1M agent, folds into the parent agent wing",
+   "agent_if_missing": "opus-4.7-1m-agent-ac6b2a4f",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_opus-4.7-1m/diary": {
+   "to": "wing_claude_opus_4_7_1m/diary",
+   "rule": "A",
+   "reason": "one agent (Opus 4.7 1M) spelled two more ways, audit drift group",
+   "agent_if_missing": "opus-4.7-1m",
+   "dolt": {
+    "logical": 4,
+    "rows": 4
+   }
+  },
+  "wing_opus-4.7-pben-merge-dispatch/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "opus-4.7-pben-merge-dispatch",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "wing_opus-4.7-ps95/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "tiny worker/session diary of an Opus 4.7 agent, folds into the parent agent wing",
+   "agent_if_missing": "opus-4.7-ps95",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "wing_opus47/diary": {
+   "to": "wing_claude_opus_4_7/diary",
+   "rule": "A",
+   "reason": "one agent (Opus 4.7) spelled three more ways, audit drift group",
+   "agent_if_missing": "opus47",
+   "dolt": {
+    "logical": 1,
+    "rows": 1
+   }
+  },
+  "woodshill/incidents": {
+   "to": "woodshill/incidents",
+   "rule": "=",
+   "dolt": {
+    "logical": 3,
+    "rows": 12
+   }
+  },
+  "woodshill/infrastructure": {
+   "to": "woodshill/infrastructure",
+   "rule": "=",
+   "dolt": {
+    "logical": 1,
+    "rows": 3
+   }
+  },
+  "world/architecture": {
+   "to": "world/architecture",
+   "rule": "=",
+   "dolt": {
+    "logical": 145,
+    "rows": 147
+   }
+  },
+  "world/design": {
+   "to": "world/design",
+   "rule": "=",
+   "dolt": {
+    "logical": 37,
+    "rows": 39
+   }
+  },
+  "world/presence": {
+   "to": "world/architecture",
+   "rule": "T",
+   "reason": "Sir's presence is a world-model entity design",
+   "dolt": {
+    "logical": 3,
+    "rows": 3
+   }
+  },
+  "world/scenes": {
+   "to": "world/scenes",
+   "rule": "=",
+   "dolt": {
+    "logical": 5,
+    "rows": 5
+   }
+  }
+ }
+}

@@ -1,0 +1,35 @@
+# memory-server/deploy/mempalace-hub.service, systemd user-service unit
+# for the shared upstream MemPalace hub. This file is the source of truth
+# committed to the repo. It is NOT auto-installed. See
+# memory-server/docs/upstream-hub.md for the install step
+# (systemctl --user link, then enable --now).
+#
+# One hub serves every Claude Code session. Each session runs the thin
+# mempalace-mcp proxy, which forwards to this hub over loopback.
+#
+# The hub takes backend and embedding model from ~/.mempalace/config.json,
+# never from env. Keep MEMPALACE_BACKEND and friends out of this unit.
+#
+# Paths are hardcoded to this machine, same as loom-memory-server.service.
+
+[Unit]
+Description=MemPalace hub, shared upstream memory server
+Documentation=file:///home/fkberthold/repos/loom/memory-server/docs/upstream-hub.md
+After=network.target
+
+[Service]
+Type=simple
+
+# Both values sit on one line on purpose. Idle hours 0 stops the hub from
+# exiting after 8 idle hours, which would push every session into local
+# mode. The nix-ld path is needed because the hub imports numpy and onnx.
+Environment=MEMPALACE_MCP_IDLE_HOURS=0 LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib
+
+ExecStart=/home/fkberthold/.local/bin/mempalace serve --host 127.0.0.1 --port 8765
+
+# Restart on unexpected crash, but not in a hot loop.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
