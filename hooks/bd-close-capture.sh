@@ -42,11 +42,15 @@
 # After the hub cutover the Dolt port was closed, so the hook reported
 # UNVERIFIABLE and allowed every close. The gate was off.
 #
-# The palace directory resolves in two rungs:
+# The palace directory resolves in this order. Rungs 2 to 4 are
+# upstream's own lookup (mempalace/config.py), minus its XDG config dir.
 #   1. LOOM_PALACE_PATH in this hook's own environment. Tests set it so
 #      they never read a real palace.
-#   2. palace_path in config.json under $MEMPALACE_CONFIG_DIR, or under
+#   2. MEMPALACE_PALACE_PATH, then MEMPALACE_PALACE, then
+#      MEMPAL_PALACE_PATH.
+#   3. palace_path in config.json under $MEMPALACE_CONFIG_DIR, or under
 #      ~/.mempalace when that's unset. It's the file the hub reads.
+#   4. <config_dir>/palace.
 #
 # Inside it, sqlite_exact.sqlite3 holds the drawer collection (check 1,
 # and check 3 since a diary entry is a drawer in room "diary") and
@@ -72,8 +76,12 @@
 # posture the other loom hooks take. Check 5 stays an independent signal
 # either way.
 #
+# The kernel runs under `python3 -I`, so a module file in the project dir
+# can't shadow the stdlib. Any bead it returns no verdict for, whatever
+# the reason, gets the UNVERIFIABLE report rather than a silent allow.
+#
 # Test injection points:
-#   LOOM_PALACE_PATH      the palace directory, wins over config.json
+#   LOOM_PALACE_PATH      the palace directory, wins over everything
 #   MEMPALACE_CONFIG_DIR  where config.json lives (default ~/.mempalace)
 #   BD_BIN                bd binary (default: bd)
 #
@@ -131,7 +139,7 @@ CMD=$(json_get_py '.tool_input.command' 'd.get("tool_input",{}).get("command",""
 # cannot prove a close invocation, so fail OPEN (treat as no-op) rather than
 # abort a command we can't parse.
 
-PARSE_OUT=$(printf '%s' "$CMD" | python3 -c '
+PARSE_OUT=$(printf '%s' "$CMD" | python3 -I -c '
 import re, shlex, sys
 cmd = sys.stdin.read()
 try:
@@ -291,7 +299,7 @@ for id in $BEAD_IDS; do
 done
 
 # Extract --reason text once (handles --reason="..." and --reason "...").
-REASON_TEXT=$(printf '%s' "$CMD" | python3 -c '
+REASON_TEXT=$(printf '%s' "$CMD" | python3 -I -c '
 import shlex, sys
 cmd = sys.stdin.read()
 try:
@@ -325,7 +333,7 @@ MATRIX=$(BEAD_IDS="$BEAD_IDS" \
          REASON_TEXT="$REASON_TEXT" \
          BEAD_WING_MAP="$BEAD_WING_MAP" \
          REPO_WING="$REPO_WING" \
-         python3 - <<'PY'
+         python3 -I - <<'PY'
 import json, os, re, sqlite3, unicodedata
 from pathlib import Path
 
@@ -425,27 +433,51 @@ class PalaceError(Exception):
     pass
 
 
+# Upstream's palace env vars, in upstream's order (mempalace/config.py,
+# MempalaceConfig.palace_path).
+UPSTREAM_PALACE_ENV = ("MEMPALACE_PALACE_PATH", "MEMPALACE_PALACE", "MEMPAL_PALACE_PATH")
+
+
 def resolve_palace():
-    """(palace dir, drawer collection name, error). Error is "" on success."""
+    """(palace dir, drawer collection name, error). Error is "" on success.
+
+    Order: LOOM_PALACE_PATH, upstream's env vars, palace_path in
+    config.json, then <config_dir>/palace. The last three follow upstream.
+    A config.json that exists but can't be parsed is an error rather than
+    a fallthrough to <config_dir>/palace, since its palace_path may point
+    somewhere else. An env var still outranks it.
+    """
     override = os.environ.get("LOOM_PALACE_PATH", "").strip()
     if override:
         return os.path.expanduser(override), DEFAULT_COLLECTION, ""
-    cfg_dir = os.environ.get("MEMPALACE_CONFIG_DIR", "").strip() or "~/.mempalace"
-    cfg = os.path.join(os.path.expanduser(cfg_dir), "config.json")
+    cfg_dir = os.path.expanduser(
+        os.environ.get("MEMPALACE_CONFIG_DIR", "").strip() or "~/.mempalace"
+    )
+    cfg = os.path.join(cfg_dir, "config.json")
+    data, cfg_err = {}, ""
     try:
         with open(cfg) as fh:
             data = json.load(fh)
     except FileNotFoundError:
-        return "", "", f"no MemPalace config at {cfg}"
+        pass
     except (OSError, ValueError) as exc:
-        return "", "", f"can't read {cfg}: {exc}"
-    palace = data.get("palace_path") if isinstance(data, dict) else None
-    if not isinstance(palace, str) or not palace.strip():
-        return "", "", f"no palace_path in {cfg}"
+        cfg_err = f"can't read {cfg}: {exc}"
+    if not isinstance(data, dict):
+        data, cfg_err = {}, f"{cfg} isn't a JSON object"
     coll = data.get("collection_name")
     if not isinstance(coll, str) or not coll.strip():
         coll = DEFAULT_COLLECTION
-    return os.path.expanduser(palace.strip()), coll.strip(), ""
+    coll = coll.strip()
+    for var in UPSTREAM_PALACE_ENV:
+        val = os.environ.get(var)
+        if val:
+            return os.path.abspath(os.path.expanduser(val)), coll, ""
+    if cfg_err:
+        return "", "", cfg_err
+    palace = data.get("palace_path")
+    if isinstance(palace, str) and palace.strip():
+        return os.path.expanduser(palace.strip()), coll, ""
+    return os.path.join(cfg_dir, "palace"), coll, ""
 
 
 def open_ro(path):
@@ -711,6 +743,7 @@ for bead in bead_ids:
     print(f"{bead}|{wing}|{others}|{m1}|{m2}|{m3}|{m4}|{m5}")
 PY
 )
+KERNEL_RC=$?
 
 # --- Decide + report ------------------------------------------------------
 
@@ -720,6 +753,7 @@ WARN_REPORT=""
 UNKNOWN_REPORT=""
 STORE_PATH=""
 STORE_ERRORS=""
+SEEN_BEADS=" "
 
 while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
   [ -n "$bead" ] || continue
@@ -732,6 +766,7 @@ while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
     STORE_ERRORS+="  error: ${wing}"$'\n'
     continue
   fi
+  SEEN_BEADS+="${bead} "
 
   evidence_count=0
   for v in "$m1" "$m2" "$m3" "$m4" "$m5"; do
@@ -795,6 +830,21 @@ while IFS='|' read -r bead wing others m1 m2 m3 m4 m5; do
     BLOCK_REPORT+="      restart the session."$'\n'
   fi
 done <<<"$MATRIX"
+
+# A bead with no verdict row means the kernel died before judging it.
+# ALL_PASS starts at 1, so without this the close would go through with
+# nothing on stderr but the kernel's traceback (found in loom-gp78
+# review). No check ran, so it's UNVERIFIABLE, not a pass and not a block.
+for id in $BEAD_IDS; do
+  case "$SEEN_BEADS" in
+    *" ${id} "*) continue ;;
+  esac
+  UNKNOWN_REPORT+=$'\n'"[bd-close-capture hook] ${id}: capture UNVERIFIABLE. The matcher kernel failed, so no check ran."$'\n\n'
+  UNKNOWN_REPORT+="  kernel: python3 exited ${KERNEL_RC} with no verdict for ${id}. Its stderr is above."$'\n\n'
+  UNKNOWN_REPORT+="Not blocking: the gate can't prove capture is absent when its checks"$'\n'
+  UNKNOWN_REPORT+="didn't run. Nothing about your close reason is wrong, so rewriting it"$'\n'
+  UNKNOWN_REPORT+="won't help."$'\n'
+done
 
 if [ "$ALL_PASS" = "1" ]; then
   [ -n "$WARN_REPORT" ] && printf '%s\n' "$WARN_REPORT" >&2

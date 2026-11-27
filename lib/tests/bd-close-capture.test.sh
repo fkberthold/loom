@@ -52,9 +52,10 @@ MISSING_PALACE="$TMP_ROOT/no-such-palace"
 FIX="$TMP_ROOT/palace_fixture.py"
 HOLD_PID=""
 
-# No hook call in this file may fall through to the real config.
+# No hook call in this file may fall through to the real config, or to a
+# palace named in the caller's environment.
 export MEMPALACE_CONFIG_DIR="$TMP_ROOT/no-config"
-unset LOOM_PALACE_PATH
+unset LOOM_PALACE_PATH MEMPALACE_PALACE_PATH MEMPALACE_PALACE MEMPAL_PALACE_PATH
 
 # ---------------------------------------------------------------------------
 # Fixture palace
@@ -283,6 +284,13 @@ palace_reset() {
   rm -rf "$PALACE"
   python3 -I "$FIX" init "$PALACE"
 }
+# A second fixture palace at any path, holding one loom-8vb drawer.
+palace_at_with_evidence() {
+  rm -rf "$1"
+  python3 -I "$FIX" init "$1"
+  python3 -I "$FIX" drawer "$1" "drawer_loom_decisions_9090909090909090abcd9090" \
+    loom decisions "gate" "loom-8vb captured."
+}
 palace_add_drawer() { python3 -I "$FIX" drawer "$PALACE" "$@"; }      # id wing room title text [collection]
 palace_add_triple() { python3 -I "$FIX" triple "$PALACE" "$@"; }      # subject predicate object [source_closet] [source_drawer_id]
 palace_add_triple_raw() { python3 -I "$FIX" triple-raw "$PALACE" "$@"; }  # subject_id predicate object_id
@@ -384,6 +392,13 @@ run_hook_cfg() {  # cfgdir proj cmd
   local payload; payload=$(_payload "$cmd")
   (cd "$proj" && MEMPALACE_CONFIG_DIR="$cfg" BD_BIN="$NULL_BD" \
     bash "$HOOK" <<<"$payload" 2>&1)
+}
+
+# Run with arbitrary VAR=value assignments, for the palace-lookup rungs.
+run_hook_env() {  # proj cmd VAR=value...
+  local proj="$1" cmd="$2"; shift 2
+  local payload; payload=$(_payload "$cmd")
+  (cd "$proj" && env BD_BIN="$NULL_BD" "$@" bash "$HOOK" <<<"$payload" 2>&1)
 }
 
 # ===========================================================================
@@ -651,23 +666,24 @@ else
   fail "check 5 did not stand alone under a missing palace (exit=$rc)" "$out"
 fi
 
-# No config.json at all: UNVERIFIABLE, naming the config file it read.
+# No config.json and no <config_dir>/palace: UNVERIFIABLE, naming the
+# fallback palace path it tried.
 EMPTY_CFG="$TMP_ROOT/cfg-empty"; mkdir -p "$EMPTY_CFG"
 out=$(run_hook_cfg "$EMPTY_CFG" "$PROJ" 'bd close loom-8vb'); rc=$?
 if [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'UNVERIFIABLE' \
-   && echo "$out" | grep -qF "$EMPTY_CFG/config.json"; then
-  pass "missing config.json → UNVERIFIABLE, names the config path"
+   && echo "$out" | grep -qF "$EMPTY_CFG/palace"; then
+  pass "no config.json and no fallback palace → UNVERIFIABLE, names <config_dir>/palace"
 else
-  fail "missing config.json was not UNVERIFIABLE with its path (exit=$rc)" "$out"
+  fail "missing config and palace was not UNVERIFIABLE with the fallback path (exit=$rc)" "$out"
 fi
 
-# A config.json with no palace_path: same verdict.
+# A config.json with no palace_path and no fallback palace: same verdict.
 NOPATH_CFG="$TMP_ROOT/cfg-nopath"; mkdir -p "$NOPATH_CFG"
 echo '{"backend": "sqlite_exact"}' > "$NOPATH_CFG/config.json"
 out=$(run_hook_cfg "$NOPATH_CFG" "$PROJ" 'bd close loom-8vb'); rc=$?
 if [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'UNVERIFIABLE' \
-   && echo "$out" | grep -qF 'palace_path'; then
-  pass "config.json without palace_path → UNVERIFIABLE"
+   && echo "$out" | grep -qF "$NOPATH_CFG/palace"; then
+  pass "config.json without palace_path and no fallback palace → UNVERIFIABLE"
 else
   fail "config.json without palace_path was not UNVERIFIABLE (exit=$rc)" "$out"
 fi
@@ -1242,6 +1258,80 @@ else
   fail "LOOM_PALACE_PATH did not override config.json (exit=$rc)" "$out"
 fi
 
+# The full lookup order: LOOM_PALACE_PATH, then upstream's env vars in
+# upstream's order (mempalace/config.py palace_path), then config.json
+# palace_path, then <config_dir>/palace. Each case points the rung under
+# test at a palace holding evidence and every rung below it at a palace
+# that doesn't exist, so a pass proves the rung is read AND outranks the
+# rest.
+RUNG_CFG="$TMP_ROOT/cfg-rung"; mkdir -p "$RUNG_CFG"
+printf '{"palace_path": "%s"}\n' "$MISSING_PALACE" > "$RUNG_CFG/config.json"
+palace_reset
+palace_add_drawer "drawer_loom_decisions_8181818181818181abcd8181" loom decisions \
+  "gate" "loom-8vb captured."
+
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$RUNG_CFG" \
+  LOOM_PALACE_PATH="$MISSING_PALACE" MEMPALACE_PALACE_PATH="$PALACE"); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -qF "palace: $MISSING_PALACE"; then
+  pass "rung 1: LOOM_PALACE_PATH outranks MEMPALACE_PALACE_PATH"
+else
+  fail "LOOM_PALACE_PATH did not outrank MEMPALACE_PALACE_PATH (exit=$rc)" "$out"
+fi
+
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$RUNG_CFG" \
+  MEMPALACE_PALACE_PATH="$PALACE" MEMPALACE_PALACE="$MISSING_PALACE" \
+  MEMPAL_PALACE_PATH="$MISSING_PALACE"); rc=$?
+if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "rung 2: MEMPALACE_PALACE_PATH is read and outranks the rungs below"
+else
+  fail "MEMPALACE_PALACE_PATH rung wrong (exit=$rc)" "$out"
+fi
+
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$RUNG_CFG" \
+  MEMPALACE_PALACE="$PALACE" MEMPAL_PALACE_PATH="$MISSING_PALACE"); rc=$?
+if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "rung 3: MEMPALACE_PALACE is read and outranks the rungs below"
+else
+  fail "MEMPALACE_PALACE rung wrong (exit=$rc)" "$out"
+fi
+
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$RUNG_CFG" \
+  MEMPAL_PALACE_PATH="$PALACE"); rc=$?
+if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "rung 4: MEMPAL_PALACE_PATH is read and outranks config.json"
+else
+  fail "MEMPAL_PALACE_PATH rung wrong (exit=$rc)" "$out"
+fi
+
+# Rung 5 (config.json palace_path) outranks rung 6 (<config_dir>/palace).
+palace_at_with_evidence "$RUNG_CFG/palace"
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$RUNG_CFG"); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -qF "palace: $MISSING_PALACE"; then
+  pass "rung 5: config.json palace_path outranks <config_dir>/palace"
+else
+  fail "config.json palace_path did not outrank the fallback (exit=$rc)" "$out"
+fi
+
+# Rung 6: <config_dir>/palace, with no palace_path in the config and with
+# no config.json at all.
+FALLBACK_CFG="$TMP_ROOT/cfg-fallback"; mkdir -p "$FALLBACK_CFG"
+echo '{"backend": "sqlite_exact"}' > "$FALLBACK_CFG/config.json"
+palace_at_with_evidence "$FALLBACK_CFG/palace"
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$FALLBACK_CFG"); rc=$?
+if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "rung 6: <config_dir>/palace is read when config.json has no palace_path"
+else
+  fail "fallback palace not read with a palace_path-less config (exit=$rc)" "$out"
+fi
+
+rm -f "$FALLBACK_CFG/config.json"
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb' MEMPALACE_CONFIG_DIR="$FALLBACK_CFG"); rc=$?
+if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "rung 6: <config_dir>/palace is read when there's no config.json"
+else
+  fail "fallback palace not read without a config.json (exit=$rc)" "$out"
+fi
+
 # ---------------------------------------------------------------------------
 # 17. Partly unreadable palace (loom-gp78)
 # ---------------------------------------------------------------------------
@@ -1394,6 +1484,65 @@ fi
 touch "$STOP"
 wait "$HOLD_PID" 2>/dev/null || true
 HOLD_PID=""
+
+# ---------------------------------------------------------------------------
+# 19. A kernel that fails is UNVERIFIABLE, never a silent allow (loom-gp78)
+# ---------------------------------------------------------------------------
+#
+# THE DEFECT (found in review). The matcher kernel ran as `python3 -`, so
+# a module file in the project dir shadowed the stdlib. A planted
+# sqlite3.py crashed it, MATRIX came back empty, and the hook exited 0
+# with nothing but a traceback. ALL_PASS starts at 1 and only a bead row
+# could clear it.
+#
+# THE CONTRACT. The kernel runs isolated (python3 -I), so a plant can't
+# reach it. And any bead the kernel returned no row for gets the
+# UNVERIFIABLE report, so a kernel that fails for any other reason still
+# says so.
+echo "==> 19. Kernel failure is UNVERIFIABLE, not a silent allow (loom-gp78)"
+
+PLANT_PROJ=$(mk_proj_full)
+printf 'raise ImportError("planted sqlite3 shadow")\n' > "$PLANT_PROJ/sqlite3.py"
+palace_reset
+out=$(run_hook "$PLANT_PROJ" 'bd close loom-8vb'); rc=$?
+if [ "$rc" -ne 0 ] || echo "$out" | grep -qF 'UNVERIFIABLE'; then
+  pass "planted sqlite3.py in the project dir: no silent allow"
+else
+  fail "planted sqlite3.py produced a silent allow (exit=$rc)" "$out"
+fi
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF 'No capture evidence found for loom-8vb' \
+   && ! echo "$out" | grep -qF 'planted sqlite3 shadow'; then
+  pass "planted sqlite3.py is ignored, the kernel reads the palace (python3 -I)"
+else
+  fail "planted sqlite3.py reached the kernel (exit=$rc)" "$out"
+fi
+rm -rf "$PLANT_PROJ"
+
+# Any other kernel failure: an interpreter that dies on the stdin script
+# and passes every other python3 call through to the real one.
+BADPY="$TMP_ROOT/badpy"; mkdir -p "$BADPY"
+REAL_PY=$(command -v python3)
+cat > "$BADPY/python3" <<EOF
+#!/usr/bin/env bash
+for last in "\$@"; do :; done
+if [ "\$last" = "-" ]; then
+  cat >/dev/null
+  echo "Traceback (most recent call last): planted kernel failure" >&2
+  exit 1
+fi
+exec "$REAL_PY" "\$@"
+EOF
+chmod +x "$BADPY/python3"
+palace_reset
+out=$(run_hook_env "$PROJ" 'bd close loom-8vb loom-2xh' PATH="$BADPY:$PATH" \
+  LOOM_PALACE_PATH="$PALACE"); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -qF 'loom-8vb: capture UNVERIFIABLE' \
+   && echo "$out" | grep -qF 'loom-2xh: capture UNVERIFIABLE' \
+   && echo "$out" | grep -qF 'matcher kernel failed'; then
+  pass "failed kernel → every bead gets UNVERIFIABLE (matcher kernel failed)"
+else
+  fail "failed kernel did not report UNVERIFIABLE per bead (exit=$rc)" "$out"
+fi
 
 # ---------------------------------------------------------------------------
 # Summary
