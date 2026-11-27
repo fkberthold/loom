@@ -110,12 +110,13 @@ two commands and return to step 7. Do not swap the entry.
 If step 20 prints nothing, swap the MCP entry. Keep the name `mempalace` so
 tool names do not change. A running Claude Code session can write its
 cached copy of `~/.claude.json` back over a hand edit, so steps 23 and 24
-go through Claude Code's own writer. Step 24 reads the entry from
-`deploy/claude-mcp-entry.json` on stdin. Step 25 deletes the duplicate from
+go through Claude Code's own writer. Step 24 passes the entry from
+`deploy/claude-mcp-entry.json` as an argument. Inside a Claude Code session
+`add-json` refuses to read JSON from stdin. Step 25 deletes the duplicate from
 `~/.claude/settings.json` and leaves every other key alone.
 
 23. `claude mcp remove -s user mempalace`
-24. `claude mcp add-json -s user mempalace - < /home/fkberthold/repos/loom/memory-server/deploy/claude-mcp-entry.json`
+24. `claude mcp add-json -s user mempalace "$(cat /home/fkberthold/repos/loom/memory-server/deploy/claude-mcp-entry.json)"`
 25. `python3 -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');c=json.load(open(p));c.get('mcpServers',{}).pop('mempalace',None);json.dump(c,open(p,'w'),indent=2)"`
 26. `python3 -c "import json;print(json.load(open('/home/fkberthold/.claude.json'))['mcpServers']['mempalace'])"`
 
