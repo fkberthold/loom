@@ -571,7 +571,7 @@ exit 0
     9. If `~/.local/bin/loom` is missing or dangling, link it to this script's realpath.
     10. Print `Loom: adopted. Commit .claude/ (and .beads/ if it's new) to share it.`
   - **`loom off [--remove-tracked]`**:
-    - **Off:** runs `githooks_remove` first, so leftover Loom shims go even when the config vanished. Then it prints `Loom is already off here.` and exits 0.
+    - **Off:** runs `githooks_remove` and `exclude_remove` first, so a leftover shim or exclude block goes even when the config vanished or a guest run failed partway. Then it prints `Loom is already off here.` and exits 0.
     - **Guest:**
       - Remove the three ids from `.claude/settings.local.json`.
       - Remove the guest block from `.claude/workflow.json` and the rules file.
@@ -641,7 +641,7 @@ exit 0
   1. In an Adopted repo, refuse with `This repo commits Loom's state, so Guest mode can't hide it. Run loom off --remove-tracked first.` and exit 1.
   2. Pick the beads mode: the flag, else the recorded mode on a re-run. Otherwise print the choices and exit 2. The choices are personal (`~/.loom/guests/<key>/.beads`), host (offered only when `.beads/` exists) and none.
   3. All files go to `main_root` from `state.py`, even when run from a worktree. In `<main_root>/.claude/workflow.json`, set `guest` to `{"active": true, "bd_mode", "repo_key", "bd_prefix"}`. `bd_prefix` is `guest-<repo_key>` for personal, else null.
-  4. Run `exclude_add` with `.claude/workflow.json`, `.claude/settings.local.json`, `.claude/rules/loom-process.md`, `docs/superpowers/`, `.superpowers/`, `.claude/requirements.yaml` and `.claude/rules/requirements.md`.
+  4. Refuse (exit 1, naming the path, removing any block this run added) when `.claude/workflow.json`, `.claude/settings.local.json` or `.claude/rules/loom-process.md` is tracked (`git ls-files`) or can't be ignored (`git check-ignore` returns 1 after the block is added), since exclude can't hide those (ruled after the Task 11 review). Run `exclude_add` with `.claude/workflow.json`, `.claude/settings.local.json`, `.claude/rules/loom-process.md`, `docs/superpowers/`, `.superpowers/`, `.claude/requirements.yaml` and `.claude/rules/requirements.md`.
   5. Do adopt's steps 2 and 3. Then set the three plugin ids true in `<main_root>/.claude/settings.local.json`.
   6. Write the rules file at `<main_root>/.claude/rules/loom-process.md`.
   7. For personal beads, make `~/.loom/guests/<key>/`, then run `BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix guest-<key>` inside it. That's how `scripts/loom-guest` does it today.
