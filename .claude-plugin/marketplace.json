@@ -1,0 +1,7 @@
+{
+  "name": "loom",
+  "owner": {"name": "Frank Berthold"},
+  "plugins": [
+    {"name": "loom", "source": "./plugin", "description": "Loom workflow discipline for repos that opt in."}
+  ]
+}

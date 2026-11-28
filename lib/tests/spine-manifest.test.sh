@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Checks the Loom plugin manifests and hooks.json (loom-4xuv).
+set -uo pipefail
+LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export LOOM_ROOT
+python3 -I - <<'PY'
+import json, os, sys
+root = os.environ["LOOM_ROOT"]
+def load(p):
+    with open(os.path.join(root, p)) as f:
+        return json.load(f)
+fails = []
+def check(cond, msg):
+    if not cond:
+        fails.append(msg)
+try:
+    pj = load("plugin/.claude-plugin/plugin.json")
+    check(pj.get("name") == "loom", "plugin.json name")
+    check(pj.get("defaultEnabled") is False, "plugin.json defaultEnabled")
+    mk = load(".claude-plugin/marketplace.json")
+    check(mk.get("name") == "loom", "marketplace name")
+    pl = mk.get("plugins", [])
+    check(len(pl) == 1 and pl[0].get("name") == "loom" and pl[0].get("source") == "./plugin", "marketplace plugin entry")
+    hooks = load("plugin/hooks/hooks.json")["hooks"]
+    check(sorted(hooks) == ["PostToolUse", "PreToolUse", "SessionStart"], "hook events")
+    want = {"PreToolUse": "*", "PostToolUse": "*", "SessionStart": "startup|resume|clear|compact"}
+    for ev, matcher in want.items():
+        groups = hooks.get(ev, [])
+        check(len(groups) == 1 and groups[0].get("matcher") == matcher, ev + " matcher")
+        cmds = groups[0].get("hooks", []) if groups else []
+        check(len(cmds) == 1, ev + " one command")
+        if cmds:
+            c = cmds[0]
+            check(c.get("type") == "command", ev + " type")
+            check(c.get("command") == 'python3 -I "${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py" ' + ev, ev + " command")
+            check(c.get("timeout") == 60, ev + " timeout")
+except Exception as e:
+    fails.append("exception: %r" % (e,))
+for d in ("skills", "commands", "agents"):
+    check(not os.path.exists(os.path.join(root, "plugin", d)), "plugin/%s must not exist" % d)
+for f in fails:
+    print("FAIL:", f)
+print("FAIL" if fails else "PASS")
+sys.exit(1 if fails else 0)
+PY
+exit $?
