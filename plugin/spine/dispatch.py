@@ -13,6 +13,7 @@ from collections import namedtuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import exceptions  # noqa: E402
 import log  # noqa: E402
 import owner  # noqa: E402
 import registry  # noqa: E402
@@ -26,8 +27,8 @@ CONTEXT_CAP = 9000
 DENY_MAIN = (
     "Loom check {name} blocked this. {line}\n"
     "If you think the check is wrong here, ask the owner. Name the check and "
-    "say why. If they agree, run `loom exception {name} --last-deny --quote "
-    "'<their words>'` and retry once.")
+    "say why. If they agree, they type `loom allow {name}`. Then run "
+    "`loom exception {name} --last-deny` and retry once.")
 DENY_WORKER = (
     "Loom check {name} blocked this. {line}\n"
     "You're a worker, so don't ask the owner yourself. Report this block to "
@@ -106,6 +107,18 @@ def _emit_context(event, text):
         "hookEventName": event, "additionalContext": text}})
 
 
+def _granted(st, payload, name):
+    """True when the owner granted this exact call. Runs before the deny is logged."""
+    try:
+        transcript = owner.main_transcript(
+            payload.get("transcript_path"), payload.get("session_id"))
+        return exceptions.grant(st.repo_key, name, registry.target(payload),
+                                transcript, payload.get("session_id")) is not None
+    except Exception as e:
+        _err(st.repo_key, name, "exception grant failed: %s" % e)
+        return False
+
+
 def run_tool_event(event, payload, st):
     checks, _errors = registry.load(checks_dir(), event)
     todo = [c for c in checks if registry.matches(c, payload, st.root)]
@@ -120,11 +133,16 @@ def run_tool_event(event, payload, st):
             outcome, text = res.kind, res.text
         except Exception as e:
             outcome, text = "error", "%s: %s" % (type(e).__name__, e)
+        if outcome == "deny" and event == "PreToolUse" and _granted(
+                st, payload, c.name):
+            outcome = "exception"
         rec = dict(base, kind="check", check=c.name, outcome=outcome,
                    ms=_now_ms() - t0)
-        if outcome == "deny":
+        if outcome in ("deny", "exception"):
             rec["target"] = registry.target(payload)[:200]
         _safe_log(st.repo_key, rec)
+        if outcome == "exception":
+            continue
         if outcome == "error":
             had_error = True
             _err(st.repo_key, c.name, text)

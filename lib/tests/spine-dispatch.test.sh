@@ -89,7 +89,7 @@ run PreToolUse "$(payload Bash command 'echo loom-fixture-deny')"
 check "exit 2" '[ "$RC" = 2 ]'
 check "names fixture-deny" 'echo "$ERR" | grep -q "Loom check fixture-deny blocked this. Use echo loom-fixture-ok instead."'
 check "does not name deny-two" '! echo "$ERR" | grep -q fixture-deny-two'
-check "main deny text" 'echo "$ERR" | grep -q "If you think the check is wrong here, ask the owner. Name the check and say why. If they agree, run \`loom exception fixture-deny --last-deny --quote '"'"'<their words>'"'"'\` and retry once."'
+check "main deny text" 'echo "$ERR" | grep -q "If you think the check is wrong here, ask the owner. Name the check and say why. If they agree, they type \`loom allow fixture-deny\`. Then run \`loom exception fixture-deny --last-deny\` and retry once."'
 check "one deny record" '[ "$(logcount kind=check outcome=deny)" = 1 ]'
 check "no deny-two record" '[ "$(logcount check=fixture-deny-two)" = 0 ]'
 check "call record deny" '[ "$(logcount kind=call outcome=deny)" = 1 ]'
@@ -251,6 +251,54 @@ check "post block json" 'printf "%s" "$OUT" | python3 -I -c "
 import json,sys
 o=json.load(sys.stdin)
 assert o[\"decision\"]==\"block\" and o[\"reason\"]==\"Too noisy.\", o"'
+
+echo "exception_allows_once"
+setup exc adopted 10
+EXC_TR="$T/s1.jsonl"
+printf '%s\n' '{"type":"user","origin":{"kind":"human"},"promptSource":"typed","timestamp":"2000-01-01T00:00:00.000Z","message":{"role":"user","content":"hello"}}' > "$EXC_TR"
+EXC_P="$(payload Bash command 'echo loom-fixture-deny' "{\"transcript_path\":\"$EXC_TR\"}")"
+run PreToolUse "$EXC_P"
+check "first try denied" '[ "$RC" = 2 ]'
+OUTCLI="$(python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny)"
+check "cli prints recorded" '[ "$OUTCLI" = "Recorded. Retry the call once." ]'
+sleep 0.05
+python3 -I - "$EXC_TR" >> "$EXC_TR" <<'PY'
+import json, datetime
+t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+print(json.dumps({"type":"user","origin":{"kind":"human"},"promptSource":"typed","timestamp":t,"message":{"role":"user","content":"loom allow fixture-deny"}}))
+PY
+run PreToolUse "$EXC_P"
+check "retry exits 0" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+check "exception record" '[ "$(logcount kind=check outcome=exception check=fixture-deny)" = 1 ]'
+run PreToolUse "$EXC_P"
+check "third try denied" '[ "$RC" = 2 ]'
+python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check no-such --last-deny 2> "$T/cliurr"; CRC=$?
+check "unknown check exits 2" '[ "$CRC" = 2 ] && grep -qx "No Loom check named no-such." "$T/cliurr"'
+
+echo "worker_exception_uses_main_transcript"
+setup wex adopted 10
+mkdir -p "$T/tr/s1/subagents"
+MAIN_TR="$T/tr/s1.jsonl"
+WTR="$T/tr/s1/subagents/agent-x.jsonl"
+printf '%s\n' '{"type":"user","origin":{"kind":"human"},"promptSource":"typed","timestamp":"2000-01-01T00:00:00.000Z","message":{"role":"user","content":"hello"}}' > "$MAIN_TR"
+: > "$WTR"
+WP="$(payload Bash command 'echo loom-fixture-deny' "{\"agent_id\":\"a1\",\"transcript_path\":\"$WTR\"}")"
+run PreToolUse "$WP"
+check "worker denied" '[ "$RC" = 2 ]'
+python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny > /dev/null
+sleep 0.05
+python3 -I - >> "$MAIN_TR" <<'PY'
+import json, datetime
+t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+print(json.dumps({"type":"user","origin":{"kind":"human"},"promptSource":"typed","timestamp":t,"message":{"role":"user","content":"loom allow fixture-deny"}}))
+PY
+run PreToolUse "$WP"
+check "worker retry exits 0" '[ "$RC" = 0 ]'
+
+echo "env_skip_ignored"
+setup envskip adopted 10
+LOOM_EDIT_WRITE_GUARD_SKIP=1 LOOM_FIXTURE_DENY_SKIP=1 run PreToolUse "$(payload Bash command 'echo loom-fixture-deny')"
+check "still denied" '[ "$RC" = 2 ]'
 
 echo "never_allow_decision"
 check "no permissionDecision in any stdout" '! grep -q permissionDecision "$ALL_STDOUT"'
