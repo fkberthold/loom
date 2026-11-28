@@ -472,7 +472,7 @@ In a project with a `.beads` directory, run `beadpowers:create-beads` on the sav
     - An existing Loom shim gets rewritten.
     - Any other existing hook moves to `<name>.loom-chained`.
     - Then it writes the shim below and makes it executable.
-    - It returns 1 with a message, writing nothing, when the hooks dir is inside the work tree, tracked or not (ruled after the Task 9 review: husky v9's in-tree folder is git-ignored, and a renamed husky stub stops running).
+    - It returns 1 with a message, writing nothing, unless the hooks dir is inside the repo's own common git dir (ruled after the Task 9 reviews: an in-tree folder breaks husky v9, and a global or shared `core.hooksPath` spreads Guest shims to unrelated repos). In Guest it also refuses a bare common dir (a bare repo with worktrees), since Guest config needs a main checkout.
   - **`githooks_remove`** deletes Loom shims and moves each `<name>.loom-chained` back to `<name>`.
   - **`githooks_status <state>`** prints `<name> ok` or `<name> missing` for each expected hook, and returns 1 when any is missing.
     - Adopted expects pre-commit.
@@ -571,7 +571,7 @@ exit 0
     9. If `~/.local/bin/loom` is missing or dangling, link it to this script's realpath.
     10. Print `Loom: adopted. Commit .claude/ (and .beads/ if it's new) to share it.`
   - **`loom off [--remove-tracked]`**:
-    - **Off:** prints `Loom is already off here.` and exits 0.
+    - **Off:** runs `githooks_remove` first, so leftover Loom shims go even when the config vanished. Then it prints `Loom is already off here.` and exits 0.
     - **Guest:**
       - Remove the three ids from `.claude/settings.local.json`.
       - Remove the guest block from `.claude/workflow.json` and the rules file.
