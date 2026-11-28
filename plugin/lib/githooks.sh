@@ -41,10 +41,21 @@ SHIM
 _githooks_outside_common() {
   local dir="$1" common
   common="$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" || return 0
-  common="$(realpath -m "$common")"
-  dir="$(realpath -m "$dir")"
+  # Fail closed: an empty resolution is never a match, since "/" fits "/*".
+  common="$(_githooks_realpath "$common")" || return 0
+  dir="$(_githooks_realpath "$dir")" || return 0
   case "$dir/" in "$common"/*) return 1 ;; esac
   return 0
+}
+
+# _githooks_realpath PATH prints PATH resolved through symlinks. It fails when
+# python3 can't resolve it or prints nothing. python3 is already required, and
+# realpath -m isn't portable (BSD and busybox lack it).
+_githooks_realpath() {
+  local out
+  out="$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2> /dev/null)" || return 1
+  [ -n "$out" ] || return 1
+  printf '%s\n' "$out"
 }
 
 githooks_install() {

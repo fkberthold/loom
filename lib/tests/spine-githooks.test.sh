@@ -388,6 +388,24 @@ mkdir -p secret && echo x > secret/n.md && git add -f secret/n.md
 GIT_CONFIG_GLOBAL="$TMP/tmpl.gitconfig" git commit -q -m "Leak" > /dev/null 2> "$TMP/t.err"
 check "exclude path refused with an info-less init template" '[ $? -ne 0 ] && grep -q "secret/n.md" "$TMP/t.err"'
 
+echo "==> fix round 3"
+mkdir -p "$TMP/fakebin-rp" "$TMP/fakebin-py"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/fakebin-rp/realpath"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/fakebin-py/python3"
+chmod +x "$TMP/fakebin-rp/realpath" "$TMP/fakebin-py/python3"
+newrepo rp guest
+PATH="$TMP/fakebin-rp:$PATH" GIT_CONFIG_GLOBAL="$GCFG" githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > "$TMP/rp.out" 2> "$TMP/rp.err"
+RC=$?
+check "failing realpath: global hooksPath still refused" '[ $RC -eq 1 ] && [ ! -e "$TMP/globalhooks" ] && ! grep -q changed "$TMP/rp.out"'
+PATH="$TMP/fakebin-py:$PATH" GIT_CONFIG_GLOBAL="$GCFG" githooks_install guest "$LOOM_BIN" pre-commit > "$TMP/py.out" 2> "$TMP/py.err"
+RC=$?
+check "failing python: global hooksPath refused" '[ $RC -eq 1 ] && [ -s "$TMP/py.err" ] && [ ! -e "$TMP/globalhooks" ] && ! grep -q changed "$TMP/py.out"'
+PATH="$TMP/fakebin-py:$PATH" githooks_install guest "$LOOM_BIN" pre-commit > "$TMP/py2.out" 2> "$TMP/py2.err"
+RC=$?
+check "failing python: even the normal hooks dir is refused, nothing written" '[ $RC -eq 1 ] && [ ! -e .git/hooks/pre-commit ]'
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null 2>&1
+check "normal install still works afterwards" '[ $? -eq 0 ] && grep -q loom-shim .git/hooks/pre-commit'
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
