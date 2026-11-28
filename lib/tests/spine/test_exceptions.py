@@ -175,8 +175,8 @@ class ExceptionsTest(unittest.TestCase):
         old = exc.add(KEY, "c1", TARGET, "s1")
         self.assertIsNotNone(self.grant())
         with open(os.path.join(log.state_dir(KEY), "exceptions.jsonl"), "a") as f:
-            f.write(json.dumps({"kind": "used", "id": old["id"],
-                                "ts": "2000-01-01T00:00:00.000Z"}) + "\n")
+            f.write(json.dumps({"kind": "used", "id": old["id"], "check": "c1",
+                                "session": "s1", "ts": "2000-01-01T00:00:00.000Z"}) + "\n")
         time.sleep(0.01)
         exc.add(KEY, "c1", TARGET, "s1")
         self.assertIsNone(self.grant())
@@ -190,6 +190,33 @@ class ExceptionsTest(unittest.TestCase):
         time.sleep(0.01)
         exc.add(KEY, "c1", TARGET)
         self.assertIsNone(self.grant())
+
+    def test_cross_session_one_phrase_one_grant(self):
+        self.deny(session="s1")
+        self.deny(session="s2")
+        time.sleep(0.01)
+        self.say(("loom allow c1", log.now()))
+        wins = 0
+        for _ in range(5):
+            exc.add_from_last_deny(KEY, "c1")
+            if self.grant(session="s1"):
+                wins += 1
+            time.sleep(0.01)
+        self.assertEqual(wins, 1)
+
+    def test_unparseable_deny_ts_no_grant(self):
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.say(("loom allow c1", "2001-01-01T00:00:00.000Z"))
+        os.makedirs(os.path.dirname(log.log_path(KEY)), exist_ok=True)
+        with open(log.log_path(KEY), "w") as f:
+            f.write(json.dumps({"kind": "check", "check": "c1", "outcome": "deny",
+                                "session": "s1", "target": TARGET,
+                                "target_sha": exc.target_sha(TARGET),
+                                "ts": "garbage"}) + "\n")
+        self.assertIsNone(self.grant())
+
+    def test_surrogate_targets_hash_apart(self):
+        self.assertNotEqual(exc.target_sha("rm ?"), exc.target_sha("rm \ud800"))
 
     def test_padded_prefix_not_granted(self):
         pad = "echo " + "x" * 195

@@ -33,7 +33,7 @@ def _lock_path(repo_key):
 
 
 def target_sha(target):
-    return hashlib.sha256(str(target).encode("utf-8", "replace")).hexdigest()
+    return hashlib.sha256(str(target).encode("utf-8", "surrogatepass")).hexdigest()
 
 
 def _denies(repo_key, check):
@@ -107,18 +107,16 @@ def grant(repo_key, check, target, transcript, session):
         if not pending:
             return None
         req = pending[-1]
-        prev = [d for d in _denies(repo_key, check)
-                if d.get("session") == session and d.get("target_sha") == sha]
+        prev = [d.get("ts") for d in _denies(repo_key, check)
+                if d.get("session") == session and d.get("target_sha") == sha
+                and owner.parse_ts(d.get("ts")) is not None]
         if not prev:
             return None
-        by_id = {r.get("id"): r for r in recs if r.get("kind") == "request"}
-        stamps = [prev[-1].get("ts")]
-        for u in recs:
-            if u.get("kind") != "used":
-                continue
-            r = by_id.get(u.get("id"))
-            if r and r.get("check") == check and r.get("session") in (session, None):
-                stamps.append(u.get("ts"))
+        # The owner's phrase must postdate the newest block and the newest
+        # grant this session spent on this check, so one phrase buys one grant.
+        stamps = prev + [u.get("ts") for u in recs
+                         if u.get("kind") == "used" and u.get("check") == check
+                         and u.get("session") == session]
         after = _newest(*stamps)
         if not owner.format_ok(transcript):
             _safe_error(repo_key, check,
@@ -126,7 +124,8 @@ def grant(repo_key, check, target, transcript, session):
             return None
         if not owner.owner_said(transcript, "loom allow %s" % check, after):
             return None
-        log.append(repo_key, {"kind": "used", "id": req["id"]}, path=path)
+        log.append(repo_key, {"kind": "used", "id": req["id"], "check": check,
+                            "session": session}, path=path)
         return req
     finally:
         os.close(fd)
