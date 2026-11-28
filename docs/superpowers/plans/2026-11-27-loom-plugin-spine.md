@@ -564,7 +564,7 @@ exit 0
     2. If `~/.claude/plugins/known_marketplaces.json` lacks `loom`, run `claude plugin marketplace add fkberthold/loom`.
     3. If `~/.claude/plugins/installed_plugins.json` lacks `loom@loom`, run `claude plugin install loom@loom --scope user`. Install writes `false` at user scope, which is right: the plugin stays off until a repo says `true` (probe Q2, Q5). If `~/.claude/settings.json` has `loom@loom: true`, set it to `false`.
     4. In `<root>/.claude/settings.json`, set `enabledPlugins` true for the three plugin ids. Set `extraKnownMarketplaces` `loom` to GitHub `fkberthold/loom` and `beadpowers-dev` to GitHub `fkberthold/beadpowers`.
-    5. In `<root>/.claude/workflow.json`, set `state` to `"adopted"`.
+    5. In `<root>/.claude/workflow.json`, set `state` to `"adopted"`, and record under `loom_added` exactly which `enabledPlugins` and `extraKnownMarketplaces` keys step 4 added (keys already present with the same value aren't recorded). `loom off` removes only recorded keys (ruled after the Task 10 review: off stripped a companion key the repo had before Loom).
     6. Write `<root>/.claude/rules/loom-process.md` from `rules.py assemble`.
     7. If `.beads/` exists, report ok. If `bd` is on PATH, run `bd init --non-interactive`. Otherwise report `skipped: bd not found`.
     8. Run `githooks_install adopted <realpath of this script> pre-commit`, after beads so bd's own hooks get chained.
