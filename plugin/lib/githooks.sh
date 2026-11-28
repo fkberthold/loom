@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Loom's git hook shims: install, chain, remove, status, run (loom-4xuv).
+# Sourced, never run.
+
+_GITHOOKS_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=guards.sh
+. "$_GITHOOKS_DIR/guards.sh"
+
+GITHOOKS_ALL="pre-commit commit-msg pre-push"
+
+githooks_dir() {
+  git rev-parse --path-format=absolute --git-path hooks
+}
+
+_githooks_is_shim() {
+  [ -f "$1" ] && grep -q 'loom-shim v1' "$1"
+}
+
+# _githooks_shim STATE LOOM_BIN NAME prints the shim text.
+_githooks_shim() {
+  cat <<SHIM
+#!/usr/bin/env bash
+# loom-shim v1. Loom manages this file. \`loom off\` removes it.
+LOOM_BIN='$2'
+LOOM_STATE_AT_INSTALL='$1'
+if [ -x "\$LOOM_BIN" ]; then exec "\$LOOM_BIN" git-hook $3 "\$@"; fi
+echo "Loom's CLI is missing at \$LOOM_BIN." >&2
+if [ "\$LOOM_STATE_AT_INSTALL" = guest ]; then
+  echo "Guest guards can't run, so this is refused. Restore the CLI or delete \$0." >&2
+  exit 1
+fi
+[ -x "\$0.loom-chained" ] && exec "\$0.loom-chained" "\$@"
+exit 0
+SHIM
+}
+
+# _githooks_tracked_dir DIR succeeds when DIR is in the work tree and git tracks files in it.
+_githooks_tracked_dir() {
+  local dir="$1" top
+  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
+  case "$dir/" in "$top"/*) ;; *) return 1 ;; esac
+  [ -n "$(git ls-files -- "$dir" | head -1)" ]
+}
+
+githooks_install() {
+  local state="$1" bin="$2" dir name want hook
+  shift 2
+  dir="$(githooks_dir)" || return 1
+  if _githooks_tracked_dir "$dir"; then
+    echo "The hooks folder $dir is tracked by git, so Loom won't write into it. The guards stay missing here." >&2
+    return 1
+  fi
+  mkdir -p "$dir"
+  for name in "$@"; do
+    hook="$dir/$name"
+    want="$(_githooks_shim "$state" "$bin" "$name")"
+    if _githooks_is_shim "$hook"; then
+      if [ "$(cat "$hook")" = "$want" ] && [ -x "$hook" ]; then
+        echo "ok: $name"
+        continue
+      fi
+    elif [ -e "$hook" ]; then
+      if [ -e "$hook.loom-chained" ]; then
+        echo "Both $name and $name.loom-chained exist in $dir. Loom won't overwrite either." >&2
+        return 1
+      fi
+      mv "$hook" "$hook.loom-chained"
+    fi
+    printf '%s\n' "$want" > "$hook"
+    chmod +x "$hook"
+    echo "changed: $name"
+  done
+}
+
+githooks_remove() {
+  local dir name hook
+  dir="$(githooks_dir)" || return 1
+  for name in $GITHOOKS_ALL; do
+    hook="$dir/$name"
+    if _githooks_is_shim "$hook"; then
+      rm -f "$hook"
+    fi
+    if [ ! -e "$hook" ] && [ -e "$hook.loom-chained" ]; then
+      mv "$hook.loom-chained" "$hook"
+    fi
+  done
+}
+
+githooks_status() {
+  local state="$1" dir name rc=0 expected
+  case "$state" in
+    guest) expected="$GITHOOKS_ALL" ;;
+    adopted) expected="pre-commit" ;;
+    *) return 0 ;;
+  esac
+  dir="$(githooks_dir)" || return 1
+  for name in $expected; do
+    if _githooks_is_shim "$dir/$name"; then
+      echo "$name ok"
+    else
+      echo "$name missing"
+      rc=1
+    fi
+  done
+  return $rc
+}
+
+# githooks_run NAME [args]: the chained hook first, then the state's guard.
+githooks_run() {
+  local name="$1" dir chained input="" rc state fn
+  shift
+  dir="$(githooks_dir)" || return 0
+  chained="$dir/$name.loom-chained"
+  if [ "$name" = pre-push ]; then
+    input="$(mktemp)"
+    cat > "$input"
+  fi
+  if [ -x "$chained" ]; then
+    if [ -n "$input" ]; then "$chained" "$@" < "$input"; else "$chained" "$@"; fi
+    rc=$?
+    if [ $rc -ne 0 ]; then
+      [ -n "$input" ] && rm -f "$input"
+      return $rc
+    fi
+  fi
+  LOOM_STATE_JSON="$(python3 -I "$_GITHOOKS_DIR/../spine/state.py" "$PWD" 2> /dev/null)"
+  export LOOM_STATE_JSON
+  state="$(printf '%s' "$LOOM_STATE_JSON" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))' 2> /dev/null)"
+  rc=0
+  if [ "$state" = guest ]; then
+    fn="guard_${name//-/_}"
+    if [ -n "$input" ]; then "$fn" "$@" < "$input"; else "$fn" "$@"; fi
+    rc=$?
+  fi
+  [ -n "$input" ] && rm -f "$input"
+  return $rc
+}

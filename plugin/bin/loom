@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The Loom CLI (loom-4xuv). Subcommands are added task by task.
+HERE="$(dirname "$(readlink -f "$0")")"
+LIB="$HERE/../lib"
+
+usage() {
+  echo "Usage: loom git-hook <name> [args]" >&2
+}
+
+case "${1:-}" in
+  git-hook)
+    shift
+    [ $# -ge 1 ] || { usage; exit 2; }
+    # shellcheck source=../lib/githooks.sh
+    . "$LIB/githooks.sh"
+    githooks_run "$@"
+    exit $?
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac

@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034  # check bodies are eval strings, vars are read inside them
+# Tests Loom's git hook shims, Guest guards and exclude block (loom-4xuv).
+set -uo pipefail
+LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+LOOM_BIN="$LOOM_ROOT/plugin/bin/loom"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+PASS=0
+FAIL=0
+
+ok() { PASS=$((PASS + 1)); echo "  PASS: $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "  FAIL: $1"; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+
+export HOME="$TMP/home"
+mkdir -p "$HOME"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
+export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+
+for lib in githooks guards exclude; do
+  # shellcheck disable=SC1090
+  [ -f "$LOOM_ROOT/plugin/lib/$lib.sh" ] && . "$LOOM_ROOT/plugin/lib/$lib.sh"
+done
+
+KEY="proj-ab12cd34"
+PREFIX="guest-$KEY"
+
+# newrepo NAME [guest|adopted] [bd_mode] -> sets R, with one commit
+newrepo() {
+  R="$TMP/$1"
+  mkdir -p "$R"
+  git -C "$R" init -q -b main
+  git -C "$R" commit -q --allow-empty -m init
+  mkdir -p "$R/.claude"
+  case "${2:-}" in
+    guest)
+      printf '{"guest":{"active":true,"bd_mode":"%s","repo_key":"%s","bd_prefix":"%s"}}\n' \
+        "${3:-none}" "$KEY" "$PREFIX" > "$R/.claude/workflow.json" ;;
+    adopted) echo '{"state":"adopted"}' > "$R/.claude/workflow.json" ;;
+  esac
+  cd "$R" || exit 1
+}
+
+commit_rc() { # commit_rc MSG... -> rc, ERR
+  git commit -q "$@" > "$TMP/co" 2> "$TMP/ce"
+  RC=$?
+  ERR="$(cat "$TMP/ce")"
+}
+
+echo "==> install_chains_existing"
+newrepo chain guest
+printf '#!/bin/sh\ntouch "%s/marker"\nexit 0\n' "$TMP" > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > "$TMP/inst.out"
+check "chained file exists" '[ -x .git/hooks/pre-commit.loom-chained ]'
+check "shim in place" 'grep -q "loom-shim v1" .git/hooks/pre-commit'
+rm -f "$TMP/marker"
+echo ok > plain.txt && git add plain.txt
+commit_rc -m "Add plain"
+check "chained hook ran on commit" '[ -f "$TMP/marker" ]'
+check "clean commit passes" '[ $RC -eq 0 ]'
+rm -f "$TMP/marker"
+mkdir -p .beads && echo x > .beads/a.jsonl && git add -f .beads/a.jsonl
+commit_rc -m "Add beads"
+check "guard runs after chained hook" '[ -f "$TMP/marker" ] && [ $RC -ne 0 ]'
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > "$TMP/inst2.out"
+check "second install reports ok" 'grep -q "^ok: pre-commit" "$TMP/inst2.out" && ! grep -q "^changed" "$TMP/inst2.out"'
+check "first install reported changed" 'grep -q "^changed: pre-commit" "$TMP/inst.out"'
+
+echo "==> bd_style_hook_survives"
+newrepo bd guest
+cat > .git/hooks/pre-commit <<'HOOK'
+#!/bin/sh
+echo generated > generated.jsonl
+git add generated.jsonl
+HOOK
+chmod +x .git/hooks/pre-commit
+cp .git/hooks/pre-commit "$TMP/orig-hook"
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null
+echo a > a.txt && git add a.txt
+commit_rc -m "Add a"
+check "commit ok" '[ $RC -eq 0 ]'
+check "generated file got committed" 'git ls-tree -r HEAD --name-only | grep -qx generated.jsonl'
+githooks_remove
+check "original restored byte-identical" 'cmp -s .git/hooks/pre-commit "$TMP/orig-hook" && [ -x .git/hooks/pre-commit ]'
+check "no chained file left" '[ ! -e .git/hooks/pre-commit.loom-chained ]'
+
+echo "==> guest_refuses_staged_loom_files"
+newrepo guard guest
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+git add -f .claude/workflow.json
+commit_rc -m "Add config"
+check "commit refused" '[ $RC -ne 0 ]'
+check "message names file" 'echo "$ERR" | grep -q ".claude/workflow.json"'
+check "message has the restore advice" 'echo "$ERR" | grep -q "Guest mode keeps Loom.s files out of this repo. Unstage them with git restore --staged <file>."'
+git restore --staged .claude/workflow.json
+mkdir -p docs/superpowers .superpowers && echo x > docs/superpowers/p.md && echo x > .superpowers/q.md
+git add -f docs/superpowers/p.md .superpowers/q.md
+commit_rc -m "Add plans"
+check "superpowers paths refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "docs/superpowers/p.md"'
+git restore --staged docs .superpowers
+mkdir -p .claude/rules && echo x > .claude/rules/loom-process.md && git add -f .claude/rules/loom-process.md
+commit_rc -m "Add rules"
+check "rules file refused" '[ $RC -ne 0 ]'
+git restore --staged .claude/rules/loom-process.md
+
+echo "==> exclude patterns refused at commit"
+exclude_add 'secret-notes/' > /dev/null
+mkdir -p secret-notes && echo x > secret-notes/n.md && git add -f secret-notes/n.md
+commit_rc -m "Add notes"
+check "exclude block pattern refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "secret-notes/n.md"'
+git restore --staged secret-notes/n.md
+
+echo "==> host_beads_allowed"
+newrepo host guest host
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+mkdir -p .beads && echo x > .beads/issues.jsonl && git add -f .beads/issues.jsonl
+commit_rc -m "Track beads"
+check "host mode allows .beads" '[ $RC -eq 0 ]'
+
+echo "==> commit_msg_guard"
+newrepo msg guest personal
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+try_msg() { git commit -q --allow-empty "$@" > /dev/null 2> "$TMP/ce"; RC=$?; ERR="$(cat "$TMP/ce")"; }
+try_msg -m "Fix parser (loom-4xuv)"
+check "bead id refused" '[ $RC -ne 0 ]'
+try_msg -m "Fix parser (loom-4xuv.2)"
+check "child bead id refused" '[ $RC -ne 0 ]'
+try_msg -m "Weave the loom"
+check "word loom refused" '[ $RC -ne 0 ]'
+try_msg -m "Use superpowers here"
+check "superpowers refused" '[ $RC -ne 0 ]'
+try_msg -m "Fix parser ($PREFIX-abc1)"
+check "personal prefix id refused" '[ $RC -ne 0 ]'
+try_msg -m "Fix parser"
+check "plain message passes" '[ $RC -eq 0 ]'
+try_msg -m "Fix parser again" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+check "trailer lines ignored" '[ $RC -eq 0 ]'
+try_msg -m "Fix loomy parser"
+check "loomy is not loom" '[ $RC -eq 0 ]'
+
+echo "==> pre_push_guard"
+newrepo push guest personal
+git init -q --bare "$TMP/remote.git"
+git remote add origin "$TMP/remote.git"
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+git push -q origin "HEAD:refs/heads/fix/guest-$KEY-abc1" > /dev/null 2> "$TMP/pe"
+RC=$?
+check "personal prefix branch refused" '[ $RC -ne 0 ] && ! git -C "$TMP/remote.git" rev-parse -q --verify "refs/heads/fix/guest-$KEY-abc1" > /dev/null'
+git push -q origin "HEAD:refs/heads/loom-4xuv" > /dev/null 2>&1
+check "bead id branch refused" '[ $? -ne 0 ]'
+git push -q origin "HEAD:refs/heads/fix/parser" > /dev/null 2>&1
+check "ordinary branch passes" '[ $? -eq 0 ] && git -C "$TMP/remote.git" rev-parse -q --verify refs/heads/fix/parser > /dev/null'
+
+echo "==> worktree_shares_hooks"
+newrepo wt guest
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+git worktree add -q "$TMP/wt-linked" -b side
+cd "$TMP/wt-linked" || exit 1
+mkdir -p .beads && echo x > .beads/a.jsonl && git add -f .beads/a.jsonl
+commit_rc -m "From worktree"
+check "linked worktree commit hits the guard" '[ $RC -ne 0 ] && echo "$ERR" | grep -q ".beads/a.jsonl"'
+check "githooks_dir is the common dir's" '[ "$(githooks_dir)" = "$TMP/wt/.git/hooks" ]'
+cd "$TMP/wt" || exit 1
+
+echo "==> tracked_hooks_dir_refused"
+newrepo husky guest
+mkdir -p .husky && printf '#!/bin/sh\nexit 0\n' > .husky/pre-commit && chmod +x .husky/pre-commit
+git add .husky/pre-commit && git commit -q -m "Add husky"
+git config core.hooksPath .husky
+before="$(git status --porcelain)"
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > "$TMP/h.out" 2> "$TMP/h.err"
+RC=$?
+check "install returns 1" '[ $RC -eq 1 ]'
+check "says why" '[ -s "$TMP/h.err" ] || [ -s "$TMP/h.out" ]'
+check "nothing written" '[ "$(git status --porcelain)" = "$before" ] && [ ! -e .husky/pre-commit.loom-chained ] && ! grep -q loom-shim .husky/pre-commit'
+githooks_status guest > "$TMP/hs.out"
+check "status reports missing" '[ $? -ne 0 ] || grep -q missing "$TMP/hs.out"'
+
+echo "==> githooks_status"
+newrepo status guest
+githooks_status guest > "$TMP/s1.out"; RC=$?
+check "missing -> rc 1" '[ $RC -eq 1 ] && grep -q "^pre-commit missing" "$TMP/s1.out"'
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+githooks_status guest > "$TMP/s2.out"; RC=$?
+check "installed -> rc 0" '[ $RC -eq 0 ] && grep -q "^pre-push ok" "$TMP/s2.out"'
+newrepo status2 adopted
+githooks_install adopted "$LOOM_BIN" pre-commit > /dev/null
+githooks_status adopted > "$TMP/s3.out"; RC=$?
+check "adopted expects only pre-commit" '[ $RC -eq 0 ] && [ "$(wc -l < "$TMP/s3.out")" -eq 1 ]'
+echo y > y.txt && git add y.txt
+commit_rc -m "Adopted commit"
+check "adopted shim passes" '[ $RC -eq 0 ]'
+
+echo "==> missing_cli_guest_fails_closed"
+newrepo nocli guest
+githooks_install guest "$TMP/no/such/loom" pre-commit > /dev/null
+echo z > z.txt && git add z.txt
+commit_rc -m "Add z"
+check "guest commit refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "missing"'
+newrepo nocli2 adopted
+githooks_install adopted "$TMP/no/such/loom" pre-commit > /dev/null
+echo z > z.txt && git add z.txt
+commit_rc -m "Add z"
+check "adopted commit allowed" '[ $RC -eq 0 ]'
+
+echo "==> exclude_block_round_trip"
+newrepo excl guest
+printf '# mine\nlocal-thing\n' > .git/info/exclude
+cp .git/info/exclude "$TMP/exclude-orig"
+git worktree add -q "$TMP/excl-linked" -b side2
+cd "$TMP/excl-linked" || exit 1
+exclude_add '.claude/workflow.json' 'notes/' > /dev/null
+exclude_add 'notes/' 'other/' > /dev/null
+check "block in common dir" 'grep -q "^# BEGIN LOOM (Loom guest mode manages this block)" "$R/.git/info/exclude" && grep -q "^# END LOOM" "$R/.git/info/exclude"'
+check "patterns deduped" '[ "$(grep -c "^notes/$" "$R/.git/info/exclude")" -eq 1 ] && [ "$(exclude_patterns | wc -l)" -eq 3 ]'
+check "earlier lines intact" 'grep -q "^local-thing$" "$R/.git/info/exclude"'
+check "exclude_path is common dir's" '[ "$(exclude_path)" = "$R/.git/info/exclude" ]'
+exclude_remove
+check "remove restores original" 'cmp -s "$R/.git/info/exclude" "$TMP/exclude-orig"'
+printf '# BEGIN LOOM old style\nold/\n# END LOOM\n' >> "$R/.git/info/exclude"
+exclude_add 'new/' > /dev/null
+check "old block merged not duplicated" '[ "$(grep -c "^# BEGIN LOOM" "$R/.git/info/exclude")" -eq 1 ] && exclude_patterns | grep -qx "old/" && exclude_patterns | grep -qx "new/"'
+cd "$R" || exit 1
+
+echo "==> loom CLI"
+"$LOOM_BIN" bogus > /dev/null 2> "$TMP/ue"; RC=$?
+check "unknown subcommand exits 2" '[ $RC -eq 2 ] && [ -s "$TMP/ue" ]'
+mkdir -p "$TMP/bin" && ln -sf "$LOOM_BIN" "$TMP/bin/loom"
+newrepo viasym guest
+githooks_install guest "$TMP/bin/loom" pre-commit > /dev/null
+mkdir -p .beads && echo x > .beads/a.jsonl && git add -f .beads/a.jsonl
+commit_rc -m "Via symlink"
+check "works through a symlink" '[ $RC -ne 0 ] && echo "$ERR" | grep -q ".beads/a.jsonl"'
+
+echo "==> sessionstart_names_missing_hooks"
+newrepo ss adopted
+mkdir -p "$TMP/plug/checks"
+export CLAUDE_PLUGIN_ROOT="$TMP/plug"
+unset CLAUDE_ENV_FILE
+printf '{"cwd":"%s","session_id":"s1"}' "$R" | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > "$TMP/ss.out" 2>/dev/null
+check "adopted without shim says loom adopt" 'grep -q "git hooks aren.t installed here. Ask the owner to run loom adopt" "$TMP/ss.out"'
+githooks_install adopted "$LOOM_BIN" pre-commit > /dev/null
+printf '{"cwd":"%s","session_id":"s1"}' "$R" | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > "$TMP/ss2.out" 2>/dev/null
+check "with shim the issue is gone" '! grep -q "git hooks aren.t installed" "$TMP/ss2.out"'
+newrepo ss2 guest
+printf '{"cwd":"%s","session_id":"s1"}' "$R" | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > "$TMP/ss3.out" 2>/dev/null
+check "guest says loom guest" 'grep -q "Ask the owner to run loom guest" "$TMP/ss3.out" && grep -q "git hooks aren.t installed" "$TMP/ss3.out"'
+
+echo
+echo "Results: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
