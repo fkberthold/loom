@@ -85,6 +85,14 @@ Guest installs three git hooks, each chained with any hook already there.
 
 An Adopted repo's committed settings name the `loom` marketplace, so a fresh clone can find the plugin. Git never carries hooks, so after a clone one `loom adopt` installs them and confirms the plugin is installed and loaded. Loom changes reach other machines automatically after a push, because the committed `loom` marketplace entry sets `autoUpdate`. The plugin manifest carries no `version`, so installs track the commit SHA.
 
+A machine that has never run Loom needs a one-time bootstrap. The first session in a fresh clone has no plugin loaded, so run these in a terminal:
+
+1. `claude plugin marketplace add fkberthold/loom`
+2. `claude plugin install loom@loom --scope user`
+3. `~/.claude/plugins/marketplaces/loom/plugin/bin/loom adopt`
+
+The last step links `loom` into `~/.local/bin` and installs the git hooks. After that `loom` is on PATH.
+
 ## The dispatcher
 
 `plugin/hooks/hooks.json` registers one command each for PreToolUse, PostToolUse and SessionStart. On each call the dispatcher:

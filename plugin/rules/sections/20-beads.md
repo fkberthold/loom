@@ -19,12 +19,6 @@ When a bead comes from a design decision that can be tested, add a single line b
 
 The implementer starts from that text and doesn't re-derive the acceptance criterion. The line is optional. A decision with nothing testable to say leaves it out, and that's expected. Forcing one onto every bead brings back the mismatch between design and build that the line exists to remove.
 
-### Mark beads that must not be auto-dispatched
-
-Put a line beginning `AUTOFAN-EXCLUDE: <reason>` at the top of a bead that needs a person to decide or attend to it. Examples are upstream work, a pending decision or design work. It tells any tool that picks beads to run in parallel to skip this one.
-
-The marker counts only as a whole line, matching `^\s*AUTOFAN-EXCLUDE:`. Mentioning the string mid-sentence marks nothing. The reason is free text.
-
 ### Split beads by independence
 
 When you file two or more candidate items, ask whether they're independent, meaning no shared files and no sequential dependency.

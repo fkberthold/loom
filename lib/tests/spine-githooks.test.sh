@@ -406,6 +406,17 @@ check "failing python: even the normal hooks dir is refused, nothing written" '[
 githooks_install guest "$LOOM_BIN" pre-commit > /dev/null 2>&1
 check "normal install still works afterwards" '[ $? -eq 0 ] && grep -q loom-shim .git/hooks/pre-commit'
 
+echo "==> shim_falls_back_to_local_bin"
+newrepo fallback guest
+githooks_install guest "$TMP/no/such/loom" pre-commit > /dev/null
+mkdir -p "$HOME/.local/bin"
+printf '#!/bin/sh\necho "ran $*" > "%s/fallback.ran"\nexit 1\n' "$TMP" > "$HOME/.local/bin/loom"
+chmod +x "$HOME/.local/bin/loom"
+echo z > z.txt && git add z.txt
+commit_rc -m "Add z"
+check "shim ran ~/.local/bin/loom when LOOM_BIN is gone" '[ $RC -ne 0 ] && grep -q "ran git-hook pre-commit" "$TMP/fallback.ran" && ! echo "$ERR" | grep -q "missing"'
+rm -f "$HOME/.local/bin/loom"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

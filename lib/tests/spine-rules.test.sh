@@ -17,6 +17,8 @@ echo "check_gate"
 python3 -I "$RULES" check > "$TMP/out" 2> "$TMP/err"; RC=$?
 check "check exits 0 on shipped sections" '[ "$RC" = 0 ]'
 python3 -I "$RULES" assemble > "$TMP/asm"; RC=$?
+check "assembled rules teach no marker only a missing detector reads" '! grep -q AUTOFAN "$TMP/asm"'
+check "header names the bootstrap page" 'grep -q "loom-plugin.md#adopted-repos-travel" "$TMP/asm"'
 check "assemble prints the header" '[ "$RC" = 0 ] && head -1 "$TMP/asm" | grep -qx "# Loom process rules"'
 mkdir -p "$TMP/bad/rules/sections"
 printf '<!-- piece: x -->\nRun /explore and scripts/loom-fanout-detect.\n' > "$TMP/bad/rules/sections/10-x.md"

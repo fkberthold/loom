@@ -11,7 +11,9 @@ HEADER = (
     "> Loom writes this file. `loom adopt` or `loom guest` rewrites it, so edits here get lost.\n"
     ">\n"
     "> Each Loom session starts with a status line that begins \"Loom:\". "
-    "If you don't see one, the Loom plugin isn't loaded here. Tell the user to run `loom status`.\n"
+    "If you don't see one, the Loom plugin isn't loaded here. Tell the user to run `loom status`. "
+    "On a machine without Loom, point them at "
+    "https://github.com/fkberthold/loom/blob/main/docs/reference/loom-plugin.md#adopted-repos-travel.\n"
 )
 BUILTINS = {"compact", "clear", "context", "help", "config", "plugin"}
 _DIR = os.path.dirname(os.path.abspath(__file__))

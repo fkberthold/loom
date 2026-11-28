@@ -24,6 +24,7 @@ _githooks_shim() {
 LOOM_BIN='$2'
 export LOOM_STATE_AT_INSTALL='$1'
 if [ -x "\$LOOM_BIN" ]; then exec "\$LOOM_BIN" git-hook $3 "\$@"; fi
+if [ -x "\$HOME/.local/bin/loom" ]; then exec "\$HOME/.local/bin/loom" git-hook $3 "\$@"; fi
 echo "Loom's CLI is missing at \$LOOM_BIN." >&2
 if [ "\$LOOM_STATE_AT_INSTALL" = guest ]; then
   echo "Guest guards can't run, so this is refused. Restore the CLI or delete \$0." >&2

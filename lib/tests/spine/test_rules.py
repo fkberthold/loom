@@ -28,7 +28,9 @@ class RulesTest(unittest.TestCase):
         a = rules.assemble(SECTIONS)
         self.assertEqual(a, rules.assemble(SECTIONS))
         self.assertTrue(a.startswith("# Loom process rules\n\n> Loom writes this file."))
-        self.assertIn("Tell the user to run `loom status`.\n\n<!-- piece: planning -->", a)
+        self.assertIn("Tell the user to run `loom status`. On a machine without Loom, "
+                      "point them at https://github.com/fkberthold/loom/blob/main/docs/"
+                      "reference/loom-plugin.md#adopted-repos-travel.\n\n<!-- piece: planning -->", a)
         self.assertLess(a.index("piece: planning"), a.index("piece: beads"))
         self.assertTrue(a.endswith("\n") and not a.endswith("\n\n"))
 

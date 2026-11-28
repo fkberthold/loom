@@ -215,6 +215,26 @@ printf '{"session_id":"s1","cwd":"%s","hook_event_name":"SessionStart"}' "$R" \
 OUT="$("$LOOM_BIN" status 2>&1)"
 check "session start shows a timestamp" 'printf "%s\n" "$OUT" | grep -q "last session seen.*20[0-9][0-9]-" && ! printf "%s\n" "$OUT" | grep -q "last session seen.*never"'
 
+echo "==> stable_cli_path"
+newrepo stable
+CLONE="$TMP/clone-stable"
+mkdir -p "$CLONE"
+cp -r "$LOOM_ROOT/plugin" "$CLONE/plugin"
+CACHED="$HOME/.claude/plugins/cache/loom/loom/abc123"
+mkdir -p "$CACHED" "$HOME/.claude/plugins"
+cp -r "$LOOM_ROOT/plugin/." "$CACHED/"
+printf '{"loom":{"installLocation":"%s"}}\n' "$CLONE" > "$HOME/.claude/plugins/known_marketplaces.json"
+"$CACHED/bin/loom" adopt > /dev/null 2>&1
+check "link targets the marketplace clone" '[ "$(readlink -f "$HOME/.local/bin/loom")" = "$CLONE/plugin/bin/loom" ]'
+check "shim bakes the marketplace clone" 'grep -q "^LOOM_BIN=.$CLONE/plugin/bin/loom.$" .git/hooks/pre-commit'
+rm -f "$HOME/.local/bin/loom"
+ln -s "$CACHED/bin/loom" "$HOME/.local/bin/loom"
+"$CACHED/bin/loom" adopt > /dev/null 2>&1
+check "stale cache link is relinked" '[ "$(readlink -f "$HOME/.local/bin/loom")" = "$CLONE/plugin/bin/loom" ]'
+rm -f "$HOME/.claude/plugins/known_marketplaces.json" "$HOME/.local/bin/loom" .git/hooks/pre-commit
+"$CACHED/bin/loom" adopt > /dev/null 2>&1
+check "no known_marketplaces falls back to SELF" '[ "$(readlink -f "$HOME/.local/bin/loom")" = "$(readlink -f "$CACHED/bin/loom")" ]'
+
 echo "==> status_fresh_clone"
 newrepo origin
 "$LOOM_BIN" adopt > /dev/null 2>&1

@@ -31,6 +31,29 @@ print("" if v is None else (v if isinstance(v, str) else json.dumps(v)))
 ' "$@"
 }
 
+# _under_plugin_cache PATH succeeds when PATH is inside ~/.claude/plugins/cache.
+_under_plugin_cache() {
+  local cache
+  cache="$(readlink -f "$HOME/.claude/plugins/cache" 2> /dev/null)" || return 1
+  [ -n "$cache" ] || return 1
+  case "$1" in "$cache"/*) return 0 ;; esac
+  return 1
+}
+
+# _loom_stable_bin prints a CLI path that survives plugin updates. A cached
+# copy is deleted after an update, so prefer the marketplace clone.
+_loom_stable_bin() {
+  local loc
+  if _under_plugin_cache "$SELF"; then
+    loc="$(_jget "$HOME/.claude/plugins/known_marketplaces.json" loom installLocation)"
+    if [ -n "$loc" ] && [ -x "$loc/plugin/bin/loom" ]; then
+      printf '%s\n' "$loc/plugin/bin/loom"
+      return 0
+    fi
+  fi
+  printf '%s\n' "$SELF"
+}
+
 _state_field() { # _state_field JSON NAME
   printf '%s' "$1" | python3 -I -c '
 import json, sys
@@ -131,10 +154,15 @@ _install_plugins() {
 
 # _link_cli HOME links the CLI onto PATH. Returns 1 on a failure.
 _link_cli() {
-  local home="$1"
-  if [ -e "$home/.local/bin/loom" ]; then
+  local home="$1" stable cur
+  stable="$(_loom_stable_bin)"
+  cur="$(readlink -f "$home/.local/bin/loom" 2> /dev/null)"
+  if [ -L "$home/.local/bin/loom" ] && [ -n "$cur" ] && [ "$cur" != "$stable" ] \
+    && _under_plugin_cache "$cur" && ln -sfn "$stable" "$home/.local/bin/loom"; then
+    echo "changed: ~/.local/bin/loom relinked"
+  elif [ -e "$home/.local/bin/loom" ]; then
     echo "ok: ~/.local/bin/loom"
-  elif mkdir -p "$home/.local/bin" && ln -sfn "$SELF" "$home/.local/bin/loom"; then
+  elif mkdir -p "$home/.local/bin" && ln -sfn "$stable" "$home/.local/bin/loom"; then
     echo "changed: ~/.local/bin/loom linked"
   else
     echo "failed: couldn't link ~/.local/bin/loom"
@@ -233,7 +261,7 @@ cmd_adopt() {
 
   # 8. git hooks, after beads so bd's own hooks get chained
   errf="$(mktemp)"
-  if ! out="$(cd "$root" && githooks_install adopted "$SELF" pre-commit 2> "$errf" < /dev/null)"; then
+  if ! out="$(cd "$root" && githooks_install adopted "$(_loom_stable_bin)" pre-commit 2> "$errf" < /dev/null)"; then
     hookmsg="$(cat "$errf")"
   fi
   [ -n "$out" ] && printf '%s\n' "$out"
@@ -350,7 +378,7 @@ print(json.dumps({"active": True, "bd_mode": mode, "repo_key": key,
   fi
 
   errf="$(mktemp)"
-  if ! out="$(cd "$base" && githooks_install guest "$SELF" pre-commit commit-msg pre-push 2> "$errf" < /dev/null)"; then
+  if ! out="$(cd "$base" && githooks_install guest "$(_loom_stable_bin)" pre-commit commit-msg pre-push 2> "$errf" < /dev/null)"; then
     hookmsg="$(cat "$errf")"
   fi
   [ -n "$out" ] && printf '%s\n' "$out"
