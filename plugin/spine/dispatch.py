@@ -109,6 +109,7 @@ def run_tool_event(event, payload, st):
     todo = [c for c in checks if registry.matches(c, payload, st.root)]
     base = _base(payload, event)
     contexts, deny_line, deny_name, had_error = [], None, None, False
+    crashed = False
     env = check_env(st, payload) if todo else None
     for c in todo:
         t0 = _now_ms()
@@ -116,18 +117,19 @@ def run_tool_event(event, payload, st):
             res = run_check(c, payload, env)
             outcome, text = res.kind, res.text
         except Exception as e:
-            outcome, text = "exception", "%s: %s" % (type(e).__name__, e)
+            outcome, text = "error", "%s: %s" % (type(e).__name__, e)
         rec = dict(base, kind="check", check=c.name, outcome=outcome,
                    ms=_now_ms() - t0)
-        if outcome in ("deny", "exception"):
+        if outcome == "deny":
             rec["target"] = registry.target(payload)[:200]
-        log.append(st.repo_key, rec)
-        if outcome in ("error", "exception"):
+        _safe_log(st.repo_key, rec)
+        if outcome == "error":
             had_error = True
             _err(st.repo_key, c.name, text)
             if c.fail == "closed":
                 deny_line = CRASH_LINE.format(name=c.name)
                 deny_name = c.name
+                crashed = True
                 break
         elif outcome == "deny":
             deny_line, deny_name = text, c.name
@@ -135,23 +137,20 @@ def run_tool_event(event, payload, st):
         elif outcome == "context":
             contexts.append(text)
     if deny_name is not None:
-        crashed = deny_line == CRASH_LINE.format(name=deny_name)
         call = "deny"
     else:
         call = "error" if had_error else ("context" if contexts else "pass")
-    log.append(st.repo_key, dict(base, kind="call", outcome=call))
+    _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
     if deny_name is None:
         if contexts:
             return 0, _emit_context(event, "\n\n".join(contexts)[:CONTEXT_CAP]), ""
         return 0, "", ""
-    if crashed:
-        full = deny_line
-    elif payload.get("agent_id"):
+    if payload.get("agent_id"):
         full = DENY_WORKER.format(name=deny_name, line=deny_line)
     else:
         full = DENY_MAIN.format(name=deny_name, line=deny_line)
     if event == "PostToolUse":
-        return 0, json.dumps({"decision": "block", "reason": full}), ""
+        return 0, json.dumps({"decision": "block", "reason": deny_line}), ""
     return 2, "", full
 
 
@@ -186,25 +185,28 @@ def run_session_start(payload, st):
             res = run_check(c, payload, env)
             outcome, text = res.kind, res.text
         except Exception as e:
-            outcome, text = "exception", "%s: %s" % (type(e).__name__, e)
+            outcome, text = "error", "%s: %s" % (type(e).__name__, e)
         rec = dict(base, kind="check", check=c.name, outcome=outcome,
                    ms=_now_ms() - t0)
-        if outcome in ("deny", "exception"):
+        if outcome == "deny":
             rec["target"] = "SessionStart"
-        log.append(st.repo_key, rec)
-        if outcome in ("error", "exception"):
+        _safe_log(st.repo_key, rec)
+        if outcome == "error":
             _err(st.repo_key, c.name, text)
         elif outcome == "context":
             texts.append((c.name, text))
     sdir = os.path.join(log.state_dir(st.repo_key), "session-start")
     saved = {}
     if texts:
-        os.makedirs(sdir, exist_ok=True)
         for name, text in texts:
             p = os.path.join(sdir, name + ".txt")
-            with open(p, "w") as f:
-                f.write(text)
             saved[name] = p
+            try:
+                os.makedirs(sdir, exist_ok=True)
+                with open(p, "w") as f:
+                    f.write(text)
+            except OSError as e:
+                _err(st.repo_key, "_dispatcher", "cannot save %s: %s" % (p, e))
     parts = [status.line(st, len(all_checks))]
     used = len(parts[0])
     cut = False
@@ -224,13 +226,19 @@ def run_session_start(payload, st):
                 continue
         parts.append(piece)
         used += 2 + len(piece)
-    status.touch_marker(st)
+    try:
+        status.touch_marker(st)
+    except OSError as e:
+        _err(st.repo_key, "_dispatcher", "cannot write marker: %s" % e)
     if (st.name == "guest" and st.guest.get("bd_mode") == "personal"
             and os.environ.get("CLAUDE_ENV_FILE")):
         line = "export BEADS_DIR=%s\n" % os.path.join(
             log.loom_home(), "guests", st.repo_key, ".beads")
-        with open(os.environ["CLAUDE_ENV_FILE"], "a") as f:
-            f.write(line)
+        try:
+            with open(os.environ["CLAUDE_ENV_FILE"], "a") as f:
+                f.write(line)
+        except OSError as e:
+            _err(st.repo_key, "_dispatcher", "cannot write env file: %s" % e)
     return 0, _emit_context("SessionStart", "\n\n".join(parts)), ""
 
 
@@ -242,10 +250,19 @@ def main(argv):
             return 0
         try:
             payload = json.loads(sys.stdin.buffer.read() or b"{}")
+            problem = None if isinstance(payload, dict) else "stdin is not a JSON object"
         except ValueError as e:
-            raise ValueError("stdin is not JSON: %s" % e)
-        if not isinstance(payload, dict):
-            raise ValueError("stdin is not a JSON object")
+            problem = "stdin is not JSON: %s" % e
+        if problem:
+            # Off writes nothing, so resolve from the working directory first.
+            try:
+                bad = state_mod.resolve(os.getcwd())
+            except Exception:
+                bad = None
+            if bad is not None and bad.name == "off":
+                return 0
+            key = bad.repo_key if bad is not None else None
+            raise ValueError(problem)
         if not isinstance(payload.get("tool_input"), dict):
             payload["tool_input"] = {}
         if not isinstance(payload.get("tool_name"), str):

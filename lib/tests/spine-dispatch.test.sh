@@ -175,10 +175,38 @@ unset CLAUDE_ENV_FILE
 
 echo "non_json_stdin_fails_open"
 setup nonjson adopted 10
-run PreToolUse "nope"
-check "exit 0 silent" '[ "$RC" = 0 ] && [ -z "$OUT" ] && [ -z "$ERR" ]'
-LOG="$HOME/.loom/logs/_unknown/hooks.jsonl"
-check "one error under _unknown" '[ "$(logcount kind=error check=_dispatcher)" = 1 ]'
+(cd "$REPO" && printf 'nope' | python3 -I "$DISPATCH" PreToolUse > "$T/out" 2> "$T/err"); RC=$?
+check "exit 0 silent" '[ "$RC" = 0 ] && [ ! -s "$T/out" ] && [ ! -s "$T/err" ]'
+check "one error under the repo key" '[ "$(logcount kind=error check=_dispatcher)" = 1 ]'
+check "nothing under _unknown" '[ ! -e "$HOME/.loom/logs/_unknown" ]'
+setup nonjsonoff off 10
+mkdir -p "$T/plain"
+(cd "$T/plain" && printf 'nope' | python3 -I "$DISPATCH" PreToolUse > "$T/out" 2> "$T/err"); RC=$?
+check "off dir: exit 0 silent, writes nothing" '[ "$RC" = 0 ] && [ ! -s "$T/out" ] && [ ! -s "$T/err" ] && [ ! -e "$HOME/.loom" ]'
+
+echo "crash_closed_worker_text"
+setup crashw adopted 30
+run PreToolUse "$(payload Bash command 'echo loom-fixture-crash' '{"agent_id":"a1"}')"
+check "exit 2" '[ "$RC" = 2 ]'
+check "worker version and crashed" 'echo "$ERR" | grep -q "You'"'"'re a worker" && echo "$ERR" | grep -q "crashed"'
+
+echo "log_write_failure_keeps_deny"
+setup nolog adopted 10
+mkdir -p "$HOME/.loom/logs"
+: > "$HOME/.loom/logs/$KEY"
+run PreToolUse "$(payload Bash command 'echo loom-fixture-deny')"
+check "deny survives unwritable log" '[ "$RC" = 2 ] && echo "$ERR" | grep -q "Loom check fixture-deny blocked this."'
+setup nolog2 adopted 30
+mkdir -p "$HOME/.loom/logs"
+: > "$HOME/.loom/logs/$KEY"
+run PreToolUse "$(payload Bash command 'echo loom-fixture-crash')"
+check "crash deny survives unwritable log" '[ "$RC" = 2 ] && echo "$ERR" | grep -q "crashed"'
+setup nolog3 adopted 50
+mkdir -p "$HOME/.loom/logs" "$HOME/.loom/state"
+: > "$HOME/.loom/logs/$KEY"
+: > "$HOME/.loom/state/$KEY"
+run SessionStart "{\"cwd\":\"$REPO\",\"session_id\":\"s1\"}"
+check "status line survives unwritable log and state" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "Loom: adopted. Checks: 1."'
 
 echo "huge_payload"
 setup huge adopted 10
@@ -222,7 +250,7 @@ check "post exit 0" '[ "$RC" = 0 ]'
 check "post block json" 'printf "%s" "$OUT" | python3 -I -c "
 import json,sys
 o=json.load(sys.stdin)
-assert o[\"decision\"]==\"block\" and \"post-deny\" in o[\"reason\"] and \"Too noisy.\" in o[\"reason\"], o"'
+assert o[\"decision\"]==\"block\" and o[\"reason\"]==\"Too noisy.\", o"'
 
 echo "never_allow_decision"
 check "no permissionDecision in any stdout" '! grep -q permissionDecision "$ALL_STDOUT"'
