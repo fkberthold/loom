@@ -5,8 +5,10 @@ The agent records a request. The owner grants it by typing `loom allow
 """
 import argparse
 import fcntl
+import hashlib
 import os
 import sys
+import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -15,7 +17,7 @@ import log  # noqa: E402
 import owner  # noqa: E402
 import registry  # noqa: E402
 
-CUT = 200
+LOCK_WAIT = 2.0
 
 
 class NoDeny(Exception):
@@ -30,9 +32,8 @@ def _lock_path(repo_key):
     return os.path.join(log.state_dir(repo_key), "exceptions.lock")
 
 
-def _same_target(a, b):
-    # The deny log cuts targets to 200 chars, so compare that prefix.
-    return isinstance(a, str) and isinstance(b, str) and a[:CUT] == b[:CUT]
+def target_sha(target):
+    return hashlib.sha256(str(target).encode("utf-8", "replace")).hexdigest()
 
 
 def _denies(repo_key, check):
@@ -41,9 +42,10 @@ def _denies(repo_key, check):
             and r.get("check") == check]
 
 
-def add(repo_key, check, target, session=None):
+def add(repo_key, check, target, session=None, sha=None):
     rec = {"kind": "request", "id": uuid.uuid4().hex[:12], "check": check,
-           "target": target, "session": session}
+           "target": target, "target_sha": sha or target_sha(target),
+           "session": session}
     log.append(repo_key, rec, path=_path(repo_key))
     return rec
 
@@ -53,7 +55,8 @@ def add_from_last_deny(repo_key, check):
     if not denies:
         raise NoDeny(check)
     last = denies[-1]
-    return add(repo_key, check, last.get("target"), last.get("session"))
+    return add(repo_key, check, last.get("target"), last.get("session"),
+               sha=last.get("target_sha") or target_sha(last.get("target")))
 
 
 def _safe_error(repo_key, check, message):
@@ -63,28 +66,60 @@ def _safe_error(repo_key, check, message):
         pass
 
 
+def _lock(fd):
+    end = time.monotonic() + LOCK_WAIT
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.02)
+
+
+def _newest(*stamps):
+    """The latest of several ISO stamps, compared by parsed time."""
+    best, best_dt = None, None
+    for s in stamps:
+        dt = owner.parse_ts(s)
+        if dt is not None and (best_dt is None or dt > best_dt):
+            best, best_dt = s, dt
+    return best
+
+
 def grant(repo_key, check, target, transcript, session):
-    """Return the request this call may use, or None. Used at most once."""
+    """Return the request this call may use, or None. Each owner phrase buys one."""
     path = _path(repo_key)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd = os.open(_lock_path(repo_key), os.O_RDWR | os.O_CREAT, 0o644)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        if not _lock(fd):
+            _safe_error(repo_key, check, "exception lock busy, no grant")
+            return None
+        sha = target_sha(target)
         recs = list(log.read(repo_key, path=path))
         used = {r.get("id") for r in recs if r.get("kind") == "used"}
         pending = [r for r in recs
                    if r.get("kind") == "request" and r.get("check") == check
-                   and _same_target(r.get("target"), target)
+                   and r.get("target_sha") == sha
                    and r.get("id") not in used]
         if not pending:
             return None
         req = pending[-1]
         prev = [d for d in _denies(repo_key, check)
-                if d.get("session") == session
-                and _same_target(d.get("target"), target)]
+                if d.get("session") == session and d.get("target_sha") == sha]
         if not prev:
             return None
-        after = prev[-1].get("ts")
+        by_id = {r.get("id"): r for r in recs if r.get("kind") == "request"}
+        stamps = [prev[-1].get("ts")]
+        for u in recs:
+            if u.get("kind") != "used":
+                continue
+            r = by_id.get(u.get("id"))
+            if r and r.get("check") == check and r.get("session") == session:
+                stamps.append(u.get("ts"))
+        after = _newest(*stamps)
         if not owner.format_ok(transcript):
             _safe_error(repo_key, check,
                         "verify-format: transcript has no origin/promptSource fields")

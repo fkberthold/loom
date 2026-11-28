@@ -139,7 +139,9 @@ def run_tool_event(event, payload, st):
         rec = dict(base, kind="check", check=c.name, outcome=outcome,
                    ms=_now_ms() - t0)
         if outcome in ("deny", "exception"):
-            rec["target"] = registry.target(payload)[:200]
+            full = registry.target(payload)
+            rec["target"] = full[:200]
+            rec["target_sha"] = exceptions.target_sha(full)
         _safe_log(st.repo_key, rec)
         if outcome == "exception":
             continue

@@ -40,7 +40,8 @@ class ExceptionsTest(unittest.TestCase):
 
     def deny(self, target=TARGET, session="s1", check="c1"):
         log.append(KEY, {"kind": "check", "check": check, "outcome": "deny",
-                         "session": session, "target": target[:200]})
+                         "session": session, "target": target[:200],
+                         "target_sha": exc.target_sha(target)})
         self.deny_ts = list(log.read(KEY))[-1]["ts"]
 
     def transcript(self, *entries):
@@ -134,6 +135,79 @@ class ExceptionsTest(unittest.TestCase):
         open(go, "w").close()
         outs = sorted(p.communicate()[0].strip() for p in procs)
         self.assertEqual(outs, ["NONE", "WIN"])
+
+    def say(self, *phrases):
+        """Write a transcript whose phrases are (text, ts) pairs."""
+        self.transcript(human("hi", "2000-01-01T00:00:00.000Z"),
+                        *[human(t, ts) for t, ts in phrases])
+
+    def test_one_phrase_one_grant(self):
+        self.deny()
+        time.sleep(0.01)
+        p1 = log.now()
+        time.sleep(0.01)
+        self.say(("loom allow c1", p1))
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.assertIsNotNone(self.grant())
+        time.sleep(0.01)
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.assertIsNone(self.grant())
+        time.sleep(0.01)
+        p2 = log.now()
+        self.say(("loom allow c1", p1), ("loom allow c1", p2))
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.assertIsNotNone(self.grant())
+
+    def test_two_targets_one_phrase(self):
+        self.deny(target="echo a")
+        self.deny(target="echo b")
+        time.sleep(0.01)
+        self.say(("loom allow c1", log.now()))
+        exc.add(KEY, "c1", "echo a", "s1")
+        exc.add(KEY, "c1", "echo b", "s1")
+        self.assertIsNotNone(self.grant(target="echo a"))
+        self.assertIsNone(self.grant(target="echo b"))
+
+    def test_older_used_ts_does_not_move_after_back(self):
+        self.deny()
+        time.sleep(0.01)
+        self.say(("loom allow c1", log.now()))
+        old = exc.add(KEY, "c1", TARGET, "s1")
+        self.assertIsNotNone(self.grant())
+        with open(os.path.join(log.state_dir(KEY), "exceptions.jsonl"), "a") as f:
+            f.write(json.dumps({"kind": "used", "id": old["id"],
+                                "ts": "2000-01-01T00:00:00.000Z"}) + "\n")
+        time.sleep(0.01)
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.assertIsNone(self.grant())
+
+    def test_padded_prefix_not_granted(self):
+        pad = "echo " + "x" * 195
+        self.deny(target=pad + " harmless")
+        exc.add_from_last_deny(KEY, "c1")
+        self.owner_after()
+        self.deny(target=pad + " ; rm -rf ~")
+        self.assertIsNone(self.grant(target=pad + " ; rm -rf ~"))
+
+    def test_held_lock_gives_up(self):
+        self.deny()
+        exc.add(KEY, "c1", TARGET, "s1")
+        self.owner_after()
+        os.makedirs(log.state_dir(KEY), exist_ok=True)
+        code = ("import fcntl,os,sys,time\n"
+                "fd=os.open(%r, os.O_RDWR|os.O_CREAT)\n"
+                "fcntl.flock(fd, fcntl.LOCK_EX)\n"
+                "print('held', flush=True)\n"
+                "time.sleep(10)\n" % os.path.join(log.state_dir(KEY), "exceptions.lock"))
+        p = subprocess.Popen([sys.executable, "-I", "-c", code],
+                             stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.kill)
+        p.stdout.readline()
+        t0 = time.monotonic()
+        self.assertIsNone(self.grant())
+        self.assertLess(time.monotonic() - t0, 3)
+        errs = [r for r in log.read(KEY) if r.get("kind") == "error"]
+        self.assertEqual(len(errs), 1)
 
 
 if __name__ == "__main__":
