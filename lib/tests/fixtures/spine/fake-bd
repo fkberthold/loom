@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Test double for bd. Logs its args, and `init` creates .beads/ in the cwd.
+echo "$*" >> "$HOME/bd-calls.log"
+[ "$1" = init ] && mkdir -p .beads
+exit 0

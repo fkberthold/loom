@@ -125,3 +125,25 @@ def line(state, n_checks):
     if len(found) > MAX_ISSUES:
         parts.append("Run loom status for more.")
     return " ".join(parts)
+
+
+if __name__ == "__main__":
+    # Read-only queries for `loom status`. They never move the marker.
+    try:
+        import state as _state_mod
+        _st = _state_mod.resolve(sys.argv[2] if len(sys.argv) > 2 else os.getcwd())
+    except Exception:
+        sys.exit(1)
+    _cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if _cmd == "rules":
+        print(_rules_drift(_st) or "")
+    elif _cmd == "errors":
+        print(_error_count(_st) if _st.repo_key else 0)
+    elif _cmd == "last-session":
+        _last = ""
+        for _rec in log.read(_st.repo_key) if _st.repo_key else ():
+            if _rec.get("kind") == "call" and _rec.get("event") == "SessionStart":
+                _last = _rec.get("ts") or _last
+        print(_last or "never")
+    else:
+        sys.exit(2)

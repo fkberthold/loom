@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Test double for the claude CLI. Logs its args and writes the files the real
+# one writes (shapes measured in docs/reference/loom-plugin.md).
+echo "$*" >> "$HOME/claude-calls.log"
+PLUG="$HOME/.claude/plugins"
+case "$1 $2 $3" in
+  "plugin marketplace add")
+    mkdir -p "$PLUG"
+    python3 -I - "$PLUG/known_marketplaces.json" "$4" << 'PY'
+import json, os, sys
+path, repo = sys.argv[1:3]
+try:
+    data = json.load(open(path))
+except (OSError, ValueError):
+    data = {}
+data["loom"] = {"source": {"source": "github", "repo": repo},
+                "installLocation": "/fake/marketplaces/loom",
+                "lastUpdated": "2026-11-28T00:00:00.000Z"}
+json.dump(data, open(path, "w"), indent=2)
+PY
+    ;;
+  "plugin install "*)
+    mkdir -p "$PLUG"
+    python3 -I - "$PLUG/installed_plugins.json" "$HOME/.claude/settings.json" "$3" << 'PY'
+import json, os, sys
+path, settings, pid = sys.argv[1:4]
+try:
+    data = json.load(open(path))
+except (OSError, ValueError):
+    data = {"version": 2, "plugins": {}}
+data["plugins"][pid] = [{"scope": "user", "installPath": "/fake/cache/" + pid,
+                         "version": "0.1.0",
+                         "installedAt": "2026-11-28T00:00:00.000Z",
+                         "lastUpdated": "2026-11-28T00:00:00.000Z"}]
+json.dump(data, open(path, "w"), indent=2)
+try:
+    s = json.load(open(settings))
+except (OSError, ValueError):
+    s = {}
+s.setdefault("enabledPlugins", {})[pid] = False
+os.makedirs(os.path.dirname(settings), exist_ok=True)
+json.dump(s, open(settings, "w"), indent=2)
+PY
+    ;;
+esac
+exit 0
