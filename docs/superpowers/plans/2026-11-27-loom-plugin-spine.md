@@ -555,7 +555,7 @@ exit 0
   - **`loom adopt`** prints one `changed: ...` or `ok: ...` line per step:
     1. Refuse when not in a git repo, or in a Guest repo, with `This repo is in Guest mode. Run loom off first.` and exit 1.
     2. If `~/.claude/plugins/known_marketplaces.json` lacks `loom`, run `claude plugin marketplace add fkberthold/loom`.
-    3. If `~/.claude/plugins/installed_plugins.json` lacks `loom@loom`, run `claude plugin install loom@loom --scope project`. Then remove any `loom@loom` entry from `~/.claude/settings.json`.
+    3. If `~/.claude/plugins/installed_plugins.json` lacks `loom@loom`, run `claude plugin install loom@loom --scope user`. Install writes `false` at user scope, which is right: the plugin stays off until a repo says `true` (probe Q2, Q5). If `~/.claude/settings.json` has `loom@loom: true`, set it to `false`.
     4. In `<root>/.claude/settings.json`, set `enabledPlugins` true for the three plugin ids. Set `extraKnownMarketplaces` `loom` to GitHub `fkberthold/loom` and `beadpowers-dev` to GitHub `fkberthold/beadpowers`.
     5. In `<root>/.claude/workflow.json`, set `state` to `"adopted"`.
     6. Write `<root>/.claude/rules/loom-process.md` from `rules.py assemble`.
@@ -589,7 +589,7 @@ exit 0
     It exits 1 when any line is MISSING. Off prints `Loom is off here.` and exits 0.
   - **`loom exception <check> (--target T | --last-deny) --quote Q`** calls `exceptions.py add` with this repo's key.
   - Any unknown subcommand, or no args, prints usage and exits 2.
-- **`fake-claude`** appends its args to `$HOME/claude-calls.log`. For `plugin install loom@loom --scope <s>`, it writes `installed_plugins.json` in the shape Task 1 Q2 recorded. For `marketplace add`, it writes `known_marketplaces.json`.
+- **`fake-claude`** appends its args to `$HOME/claude-calls.log`. For `plugin install loom@loom --scope user`, it writes `installed_plugins.json` in the shape `docs/reference/loom-plugin.md` records and sets `enabledPlugins["loom@loom"] = false` in `$HOME/.claude/settings.json`. For `marketplace add`, it writes `known_marketplaces.json`.
 - **`fake-bd`** logs its args and, for `init`, creates `.beads/` in its cwd.
 - Tests put both first on `PATH`.
 
@@ -635,7 +635,7 @@ exit 0
   2. Pick the beads mode: the flag, else the recorded mode on a re-run. Otherwise print the choices and exit 2. The choices are personal (`~/.loom/guests/<key>/.beads`), host (offered only when `.beads/` exists) and none.
   3. All files go to `main_root` from `state.py`, even when run from a worktree. In `<main_root>/.claude/workflow.json`, set `guest` to `{"active": true, "bd_mode", "repo_key", "bd_prefix"}`. `bd_prefix` is `guest-<repo_key>` for personal, else null.
   4. Run `exclude_add` with `.claude/workflow.json`, `.claude/settings.local.json`, `.claude/rules/loom-process.md`, `docs/superpowers/`, `.superpowers/`, `.claude/requirements.yaml` and `.claude/rules/requirements.md`.
-  5. Do adopt's steps 2 and 3, with `--scope local`. Then set the three plugin ids true in `<main_root>/.claude/settings.local.json`.
+  5. Do adopt's steps 2 and 3. Then set the three plugin ids true in `<main_root>/.claude/settings.local.json`.
   6. Write the rules file at `<main_root>/.claude/rules/loom-process.md`.
   7. For personal beads, make `~/.loom/guests/<key>/`, then run `BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix guest-<key>` inside it. That's how `scripts/loom-guest` does it today.
   8. Run `githooks_install guest <bin> pre-commit commit-msg pre-push`. If it refuses, finish the other steps, then exit 1 with `Guest guards aren't installed: <reason>`.
