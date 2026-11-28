@@ -7,6 +7,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import log  # noqa: E402
+import report  # noqa: E402
 
 MAX_ISSUES = 3
 
@@ -49,6 +50,10 @@ def issues(state):
     n = _error_count(state)
     if n:
         out.append("%d hook errors since the last session. Run loom-hook-report." % n)
+    try:
+        out.extend(report.nudges(list(log.read(state.repo_key) or ()), time.time()))
+    except Exception:
+        pass
     return out
 
 
