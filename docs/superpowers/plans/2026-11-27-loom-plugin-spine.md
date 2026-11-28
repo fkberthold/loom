@@ -40,7 +40,7 @@
 
 ```
 .claude-plugin/marketplace.json     marketplace "loom", one plugin, source ./plugin
-plugin/.claude-plugin/plugin.json   name loom, version 0.1.0, defaultEnabled false
+plugin/.claude-plugin/plugin.json   name loom, no version (installs track the commit), defaultEnabled false
 plugin/hooks/hooks.json             PreToolUse, PostToolUse, SessionStart -> spine/dispatch.py <Event>
 plugin/checks/.gitkeep              the registry, empty in this project
 plugin/spine/state.py               repo discovery, repo key, state, JSON CLI
