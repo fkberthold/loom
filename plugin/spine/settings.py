@@ -9,13 +9,22 @@ import os
 import sys
 
 
+class BadFile(Exception):
+    pass
+
+
 def _load(path):
-    try:
-        with open(path) as f:
-            data = json.load(f)
-    except (OSError, ValueError):
+    """A missing file is {}. A file that isn't a JSON object is refused."""
+    if not os.path.exists(path):
         return {}
-    return data if isinstance(data, dict) else {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.loads(f.read())
+    except (OSError, ValueError):
+        raise BadFile(path)
+    if not isinstance(data, dict):
+        raise BadFile(path)
+    return data
 
 
 def _save(path, old, new):
@@ -28,8 +37,8 @@ def _save(path, old, new):
             pass
         return
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w") as f:
-        f.write(json.dumps(new, indent=2) + "\n")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(new, indent=2, ensure_ascii=False) + "\n")
 
 
 def _merge_map(path, key, changes):
@@ -72,11 +81,63 @@ def workflow_del(path, key):
     _save(path, old, new)
 
 
+PLUGIN_IDS = ("loom@loom", "superpowers@claude-plugins-official",
+              "beadpowers@beadpowers-dev")
+MARKETS = {
+    "loom": {"source": {"source": "github", "repo": "fkberthold/loom"}},
+    "beadpowers-dev": {"source": {"source": "github", "repo": "fkberthold/beadpowers"}},
+}
+
+
+def _sub(data, key):
+    v = data.get(key)
+    return v if isinstance(v, dict) else {}
+
+
+def adopt_project(settings_path, wf_path):
+    """Step 4 and 5 of adopt. Records in workflow.json which keys Loom added."""
+    sold, wold = _load(settings_path), _load(wf_path)
+    plug, mk = _sub(sold, "enabledPlugins"), _sub(sold, "extraKnownMarketplaces")
+    added_p = [i for i in PLUGIN_IDS if plug.get(i) is not True]
+    added_m = [k for k, v in MARKETS.items() if mk.get(k) != v]
+    rec = wold.get("loom_added") if isinstance(wold.get("loom_added"), dict) else {}
+    merged = {}
+    for key, added in (("enabledPlugins", added_p), ("extraKnownMarketplaces", added_m)):
+        prior = rec.get(key) if isinstance(rec.get(key), list) else []
+        merged[key] = prior + [a for a in added if a not in prior]
+    set_plugins(settings_path, {i: True for i in PLUGIN_IDS})
+    set_marketplaces(settings_path, MARKETS)
+    new = json.loads(json.dumps(wold))
+    new["state"] = "adopted"
+    new["loom_added"] = merged
+    _save(wf_path, wold, new)
+
+
+def unadopt_project(settings_path, wf_path):
+    """Remove what adopt added. With no record, remove all of Loom's keys."""
+    _load(settings_path)
+    wold = _load(wf_path)
+    rec = wold.get("loom_added")
+    if isinstance(rec, dict):
+        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
+        marks = [k for k in rec.get("extraKnownMarketplaces", []) if isinstance(k, str)]
+    else:
+        plugs, marks = list(PLUGIN_IDS), list(MARKETS)
+    set_plugins(settings_path, {k: None for k in plugs})
+    set_marketplaces(settings_path, {k: None for k in marks})
+    new = json.loads(json.dumps(wold))
+    new.pop("state", None)
+    new.pop("loom_added", None)
+    _save(wf_path, wold, new)
+
+
 def _usage():
     print("usage: settings.py plugins PATH id=true|false|none ...\n"
           "       settings.py marketplaces PATH name=github:owner/repo|none ...\n"
           "       settings.py workflow PATH set KEY JSON\n"
-          "       settings.py workflow PATH del KEY", file=sys.stderr)
+          "       settings.py workflow PATH del KEY\n"
+          "       settings.py adopt-project SETTINGS WORKFLOW\n"
+          "       settings.py unadopt-project SETTINGS WORKFLOW", file=sys.stderr)
     return 2
 
 
@@ -106,12 +167,23 @@ def main(argv):
                 else:
                     raise ValueError(v)
             set_marketplaces(path, changes)
+        elif cmd == "adopt-project" and len(rest) == 1:
+            adopt_project(path, rest[0])
+        elif cmd == "unadopt-project" and len(rest) == 1:
+            unadopt_project(path, rest[0])
         elif cmd == "workflow" and rest[:1] == ["set"] and len(rest) == 3:
             workflow_set(path, rest[1], json.loads(rest[2]))
         elif cmd == "workflow" and rest[:1] == ["del"] and len(rest) == 2:
             workflow_del(path, rest[1])
         else:
             return _usage()
+    except BadFile as e:
+        print("%s isn't a JSON object, so Loom left it alone. Fix or remove it, then run again."
+              % e.args[0], file=sys.stderr)
+        return 1
+    except OSError as e:
+        print("Loom couldn't write %s." % (e.filename or "a settings file"), file=sys.stderr)
+        return 1
     except (ValueError, KeyError):
         return _usage()
     return 0

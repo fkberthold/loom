@@ -56,8 +56,37 @@ _report() { # _report LABEL BEFORE AFTER
 
 _state_json() { python3 -I "$SPINE/state.py" "$PWD"; }
 
+# _in DIR LABEL CMD... runs CMD in DIR with no stdin. On failure it prints
+# "failed: LABEL. <stderr>" and returns the status. Stdout is discarded.
+_in() {
+  local dir="$1" label="$2" err rc
+  shift 2
+  err="$(cd "$dir" && "$@" 2>&1 > /dev/null < /dev/null)"
+  rc=$?
+  if [ $rc -ne 0 ]; then
+    echo "failed: $label${err:+. $err}"
+  fi
+  return $rc
+}
+
+# _user_scope ROOT succeeds when ROOT/.claude is the user's own ~/.claude.
+# Fails closed: when a path can't be resolved it counts as a clash.
+_user_scope() {
+  python3 -I -c '
+import os, sys
+a = os.path.realpath(os.path.join(sys.argv[1], ".claude"))
+b = os.path.realpath(os.path.join(os.environ["HOME"], ".claude"))
+sys.exit(0 if a == b else 1)
+' "$1" 2> /dev/null
+  [ $? -ne 1 ]
+}
+
+_user_scope_msg() {
+  echo "This repo's .claude folder is your user-level ~/.claude, so Loom won't write there. Run loom from a repo that isn't your home folder."
+}
+
 cmd_adopt() {
-  local sj name root home hard=0 before after out errf hookmsg="" id marks
+  local sj name root home hard=0 before after out errf hookmsg="" wf tmp
   home="${HOME:?}"
   sj="$(_state_json)" || { echo "Loom couldn't read this repo's state." >&2; return 1; }
   name="$(_state_field "$sj" name)"
@@ -70,8 +99,13 @@ cmd_adopt() {
     echo "Loom adopts git repos. Run git init first."
     return 1
   fi
+  if _user_scope "$root"; then
+    _user_scope_msg
+    return 1
+  fi
   # shellcheck source=../lib/githooks.sh
   . "$LIB/githooks.sh"
+  wf="$root/.claude/workflow.json"
 
   # 2. marketplace
   if [ -n "$(_jget "$home/.claude/plugins/known_marketplaces.json" loom)" ]; then
@@ -79,10 +113,9 @@ cmd_adopt() {
   elif ! command -v claude > /dev/null 2>&1; then
     echo "skipped: claude not found, marketplace loom not added"
     hard=1
-  elif (cd "$root" && claude plugin marketplace add fkberthold/loom > /dev/null 2>&1); then
+  elif _in "$root" "claude couldn't add the loom marketplace" claude plugin marketplace add fkberthold/loom; then
     echo "changed: marketplace loom added"
   else
-    echo "skipped: claude couldn't add the loom marketplace"
     hard=1
   fi
 
@@ -92,52 +125,52 @@ cmd_adopt() {
   elif ! command -v claude > /dev/null 2>&1; then
     echo "skipped: claude not found, loom@loom not installed"
     hard=1
-  elif (cd "$root" && claude plugin install loom@loom --scope user > /dev/null 2>&1); then
+  elif _in "$root" "claude couldn't install loom@loom" claude plugin install loom@loom --scope user; then
     echo "changed: plugin loom@loom installed"
   else
-    echo "skipped: claude couldn't install loom@loom"
     hard=1
   fi
   if [ "$(_jget "$home/.claude/settings.json" enabledPlugins loom@loom)" = true ]; then
-    python3 -I "$SPINE/settings.py" plugins "$home/.claude/settings.json" loom@loom=false
-    echo "changed: user scope loom@loom set to false"
+    if _in "$root" "couldn't set loom@loom to false in ~/.claude/settings.json" \
+      python3 -I "$SPINE/settings.py" plugins "$home/.claude/settings.json" loom@loom=false; then
+      echo "changed: user scope loom@loom set to false"
+    else
+      hard=1
+    fi
   else
     echo "ok: user scope keeps loom@loom off"
   fi
 
-  # 4. project settings
-  before="$(_sum "$root/.claude/settings.json")"
-  marks=""
-  for id in $LOOM_PLUGINS; do marks="$marks $id=true"; done
-  # shellcheck disable=SC2086  # marks is a word list on purpose
-  python3 -I "$SPINE/settings.py" plugins "$root/.claude/settings.json" $marks
-  python3 -I "$SPINE/settings.py" marketplaces "$root/.claude/settings.json" \
-    loom=github:fkberthold/loom beadpowers-dev=github:fkberthold/beadpowers
-  after="$(_sum "$root/.claude/settings.json")"
-  _report ".claude/settings.json plugins and marketplaces" "$before" "$after"
-
-  # 5. workflow.json
-  before="$(_sum "$root/.claude/workflow.json")"
-  python3 -I "$SPINE/settings.py" workflow "$root/.claude/workflow.json" set state '"adopted"'
-  after="$(_sum "$root/.claude/workflow.json")"
-  _report ".claude/workflow.json state" "$before" "$after"
+  # 4 and 5. project settings and workflow.json, in one atomic call
+  before="$(_sum "$root/.claude/settings.json") $(_sum "$wf")"
+  if ! _in "$root" "couldn't update .claude/settings.json and .claude/workflow.json" \
+    python3 -I "$SPINE/settings.py" adopt-project "$root/.claude/settings.json" "$wf"; then
+    return 1
+  fi
+  after="$(_sum "$root/.claude/settings.json") $(_sum "$wf")"
+  _report ".claude/settings.json and workflow.json" "$before" "$after"
 
   # 6. rules file
   before="$(_sum "$root/.claude/rules/loom-process.md")"
-  mkdir -p "$root/.claude/rules"
-  python3 -I "$SPINE/rules.py" assemble > "$root/.claude/rules/loom-process.md.tmp" &&
-    mv "$root/.claude/rules/loom-process.md.tmp" "$root/.claude/rules/loom-process.md"
-  after="$(_sum "$root/.claude/rules/loom-process.md")"
-  _report ".claude/rules/loom-process.md" "$before" "$after"
+  tmp="$root/.claude/rules/loom-process.md.tmp"
+  if mkdir -p "$root/.claude/rules" &&
+    python3 -I "$SPINE/rules.py" assemble > "$tmp" 2> /dev/null < /dev/null &&
+    mv "$tmp" "$root/.claude/rules/loom-process.md"; then
+    after="$(_sum "$root/.claude/rules/loom-process.md")"
+    _report ".claude/rules/loom-process.md" "$before" "$after"
+  else
+    rm -f "$tmp"
+    echo "failed: couldn't write .claude/rules/loom-process.md"
+    hard=1
+  fi
 
   # 7. beads
   if [ -d "$root/.beads" ]; then
     echo "ok: beads (.beads exists)"
   elif command -v bd > /dev/null 2>&1; then
-    if (cd "$root" && bd init --non-interactive > /dev/null 2>&1); then
+    if _in "$root" "bd init failed" bd init --non-interactive; then
       echo "changed: beads initialised"
     else
-      echo "skipped: bd init failed"
       hard=1
     fi
   else
@@ -146,7 +179,7 @@ cmd_adopt() {
 
   # 8. git hooks, after beads so bd's own hooks get chained
   errf="$(mktemp)"
-  if ! out="$(cd "$root" && githooks_install adopted "$SELF" pre-commit 2> "$errf")"; then
+  if ! out="$(cd "$root" && githooks_install adopted "$SELF" pre-commit 2> "$errf" < /dev/null)"; then
     hookmsg="$(cat "$errf")"
   fi
   [ -n "$out" ] && printf '%s\n' "$out"
@@ -155,10 +188,11 @@ cmd_adopt() {
   # 9. PATH link
   if [ -e "$home/.local/bin/loom" ]; then
     echo "ok: ~/.local/bin/loom"
-  else
-    mkdir -p "$home/.local/bin"
-    ln -sfn "$SELF" "$home/.local/bin/loom"
+  elif mkdir -p "$home/.local/bin" && ln -sfn "$SELF" "$home/.local/bin/loom"; then
     echo "changed: ~/.local/bin/loom linked"
+  else
+    echo "failed: couldn't link ~/.local/bin/loom"
+    hard=1
   fi
 
   if [ -n "$hookmsg" ]; then
@@ -169,8 +203,11 @@ cmd_adopt() {
   echo "Loom: adopted. Commit .claude/ (and .beads/ if it's new) to share it."
 }
 
+# shellcheck disable=SC2317  # called through _in
+_guest_cleanup() { exclude_remove && githooks_remove; }
+
 cmd_off() {
-  local remove=0 sj name root main base id marks mode list gkey
+  local remove=0 sj name root main base id marks mode gkey fail=0 list
   case "${1:-}" in
     "") ;;
     --remove-tracked) remove=1 ;;
@@ -190,24 +227,38 @@ cmd_off() {
   case "$name" in
     guest)
       base="$main"
+      if _user_scope "$base"; then
+        _user_scope_msg
+        return 1
+      fi
       # shellcheck disable=SC2086  # marks is a word list on purpose
-      python3 -I "$SPINE/settings.py" plugins "$base/.claude/settings.local.json" $marks
-      echo "changed: removed Loom from .claude/settings.local.json"
-      python3 -I "$SPINE/settings.py" workflow "$base/.claude/workflow.json" del guest
-      echo "changed: removed the guest block from .claude/workflow.json"
-      rm -f "$base/.claude/rules/loom-process.md"
-      echo "changed: removed .claude/rules/loom-process.md"
-      (cd "$base" && exclude_remove && githooks_remove)
-      echo "changed: removed Loom's exclude block and git hooks"
+      if _in "$base" "couldn't update .claude/settings.local.json" \
+        python3 -I "$SPINE/settings.py" plugins "$base/.claude/settings.local.json" $marks; then
+        echo "changed: removed Loom from .claude/settings.local.json"
+      else fail=1; fi
+      if _in "$base" "couldn't update .claude/workflow.json" \
+        python3 -I "$SPINE/settings.py" workflow "$base/.claude/workflow.json" del guest; then
+        echo "changed: removed the guest block from .claude/workflow.json"
+      else fail=1; fi
+      if rm -f "$base/.claude/rules/loom-process.md"; then
+        echo "changed: removed .claude/rules/loom-process.md"
+      else
+        echo "failed: couldn't remove .claude/rules/loom-process.md"
+        fail=1
+      fi
+      if _in "$base" "couldn't remove the exclude block or git hooks" _guest_cleanup; then
+        echo "changed: removed Loom's exclude block and git hooks"
+      else fail=1; fi
       mode="$(_guest_field "$sj" bd_mode)"
       if [ "$mode" = personal ]; then
         gkey="$(_guest_field "$sj" repo_key)"
         echo "Your personal beads stay at $HOME/.loom/guests/${gkey:-$(_state_field "$sj" repo_key)}/.beads"
       fi
+      [ $fail -eq 0 ] || return 1
       echo "Loom is off here."
       ;;
     adopted)
-      list="  .claude/settings.json: Loom's plugin keys and marketplaces
+      list="  .claude/settings.json: the plugin keys and marketplaces Loom added
   .claude/workflow.json: state
   .claude/rules/loom-process.md
   git hooks: Loom's shims"
@@ -216,20 +267,30 @@ cmd_off() {
         echo "This repo commits Loom's state. loom off --remove-tracked removes these from the working tree, then you commit that." >&2
         return 1
       fi
-      # shellcheck disable=SC2086  # marks is a word list on purpose
-      python3 -I "$SPINE/settings.py" plugins "$root/.claude/settings.json" $marks
-      python3 -I "$SPINE/settings.py" marketplaces "$root/.claude/settings.json" loom=none beadpowers-dev=none
-      echo "changed: removed Loom from .claude/settings.json"
-      python3 -I "$SPINE/settings.py" workflow "$root/.claude/workflow.json" del state
-      echo "changed: removed state from .claude/workflow.json"
-      rm -f "$root/.claude/rules/loom-process.md"
-      echo "changed: removed .claude/rules/loom-process.md"
-      (cd "$root" && githooks_remove)
-      echo "changed: removed Loom's git hooks"
+      if _user_scope "$root"; then
+        _user_scope_msg
+        return 1
+      fi
+      if _in "$root" "couldn't update .claude/settings.json and workflow.json" \
+        python3 -I "$SPINE/settings.py" unadopt-project "$root/.claude/settings.json" "$root/.claude/workflow.json"; then
+        echo "changed: removed Loom from .claude/settings.json and workflow.json"
+      else fail=1; fi
+      if rm -f "$root/.claude/rules/loom-process.md"; then
+        echo "changed: removed .claude/rules/loom-process.md"
+      else
+        echo "failed: couldn't remove .claude/rules/loom-process.md"
+        fail=1
+      fi
+      if _in "$root" "couldn't remove Loom's git hooks" githooks_remove; then
+        echo "changed: removed Loom's git hooks"
+      else fail=1; fi
+      [ $fail -eq 0 ] || return 1
       echo "Loom is off here. Commit the removal to share it. .beads/ stays."
       ;;
     *)
-      [ -n "$root" ] && (cd "$root" && githooks_remove)
+      if [ -n "$root" ]; then
+        _in "$root" "couldn't remove leftover git hooks" githooks_remove || return 1
+      fi
       echo "Loom is already off here."
       ;;
   esac
@@ -262,7 +323,7 @@ sys.exit(1)
 }
 
 cmd_status() {
-  local sj name root main key rc=0 home scope_file scope_label hooks drift errs last
+  local sj name root main key rc=0 home scope_file scope_label hooks drift errs last local_file eff scope_base
   home="${HOME:?}"
   sj="$(_state_json)" || return 1
   name="$(_state_field "$sj" name)"
@@ -275,6 +336,8 @@ cmd_status() {
   fi
   # shellcheck source=../lib/githooks.sh
   . "$LIB/githooks.sh"
+  scope_base="$root"
+  [ "$name" = guest ] && scope_base="$main"
   echo "State: $name"
   echo "Repo key: $key"
   _line() { # _line ok|MISSING TEXT
@@ -288,15 +351,20 @@ cmd_status() {
     _line MISSING "plugin installed. Run loom adopt, or claude plugin install loom@loom --scope user."
   fi
 
-  if [ "$name" = guest ]; then
-    scope_file="$main/.claude/settings.local.json"
-    scope_label="local"
-  else
+  # The effective value: a local setting beats the project file.
+  local_file="${scope_base}/.claude/settings.local.json"
+  eff="$(_jget "$local_file" enabledPlugins loom@loom)"
+  scope_file="$local_file"
+  scope_label="local"
+  if [ -z "$eff" ] && [ "$name" = adopted ]; then
+    eff="$(_jget "$root/.claude/settings.json" enabledPlugins loom@loom)"
     scope_file="$root/.claude/settings.json"
     scope_label="project"
   fi
-  if [ "$(_jget "$scope_file" enabledPlugins loom@loom)" = true ]; then
+  if [ "$eff" = true ]; then
     _line ok "enabled at $scope_label scope"
+  elif [ -n "$eff" ]; then
+    _line MISSING "enabled at $scope_label scope. $scope_file sets loom@loom to $eff."
   else
     _line MISSING "enabled at $scope_label scope. $scope_file doesn't set loom@loom to true."
   fi
@@ -319,21 +387,30 @@ cmd_status() {
     _line MISSING "git hooks ($(printf '%s' "$hooks" | tr '\n' ' ' | sed 's/ $//')). Run loom adopt."
   fi
 
-  drift="$(python3 -I "$SPINE/status.py" rules "$PWD" 2> /dev/null)"
-  if [ -z "$drift" ]; then
-    _line ok "rules file current"
+  if drift="$(python3 -I "$SPINE/status.py" rules "$PWD" 2>&1 < /dev/null)"; then
+    if [ -z "$drift" ]; then
+      _line ok "rules file current"
+    else
+      _line MISSING "rules file current. $drift"
+    fi
   else
-    _line MISSING "rules file current. $drift"
+    _line MISSING "rules file current. The status helper failed: $(printf '%s' "$drift" | tail -n 1)"
   fi
 
-  last="$(python3 -I "$SPINE/status.py" last-session "$PWD" 2> /dev/null)"
-  _line ok "last session seen: ${last:-never}"
-
-  errs="$(python3 -I "$SPINE/status.py" errors "$PWD" 2> /dev/null)"
-  if [ "${errs:-0}" -eq 0 ]; then
-    _line ok "no hook errors since the last session"
+  if last="$(python3 -I "$SPINE/status.py" last-session "$PWD" 2>&1 < /dev/null)" && [ -n "$last" ]; then
+    _line ok "last session seen: $last"
   else
-    _line MISSING "$errs hook errors since the last session. Run loom-hook-report."
+    _line MISSING "last session seen. The status helper failed: $(printf '%s' "$last" | tail -n 1)"
+  fi
+
+  if errs="$(python3 -I "$SPINE/status.py" errors "$PWD" 2>&1 < /dev/null)" && [ -n "$errs" ] && [ "$errs" -ge 0 ] 2> /dev/null; then
+    if [ "$errs" -eq 0 ]; then
+      _line ok "no hook errors since the last session"
+    else
+      _line MISSING "$errs hook errors since the last session. Run loom-hook-report."
+    fi
+  else
+    _line MISSING "hook errors since the last session. The status helper failed: $(printf '%s' "$errs" | tail -n 1)"
   fi
   return $rc
 }

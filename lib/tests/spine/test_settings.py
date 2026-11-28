@@ -70,5 +70,59 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(wf))
 
 
+class SafetyTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "settings.json")
+
+    def _raw(self, text):
+        with open(self.path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def _bytes(self):
+        with open(self.path, "rb") as f:
+            return f.read()
+
+    def test_unparseable_file_left_alone(self):
+        for text in ('{"a": 1,}\n', '[1, 2]\n', '\ufeff{"a": 1}\n', ''):
+            self._raw(text)
+            before = self._bytes()
+            with self.assertRaises(settings.BadFile):
+                settings.set_plugins(self.path, {"loom@loom": True})
+            with self.assertRaises(settings.BadFile):
+                settings.workflow_set(self.path, "state", "adopted")
+            self.assertEqual(self._bytes(), before)
+
+    def test_cli_names_the_bad_file_and_exits_1(self):
+        self._raw('{"a": 1,}\n')
+        before = self._bytes()
+        self.assertEqual(settings.main(["settings.py", "plugins", self.path, "x@y=true"]), 1)
+        self.assertEqual(self._bytes(), before)
+
+    def test_non_ascii_survives(self):
+        text = json.dumps({"permissions": {"allow": ["Bash(echo caf\u00e9)"]}},
+                          indent=2, ensure_ascii=False) + "\n"
+        self._raw(text)
+        before = self._bytes()
+        settings.set_plugins(self.path, {"loom@loom": True})
+        settings.set_plugins(self.path, {"loom@loom": None})
+        self.assertEqual(self._bytes(), before)
+
+    def test_adopt_records_only_added_keys(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        _write(self.path, {"enabledPlugins": {"superpowers@claude-plugins-official": True}})
+        settings.adopt_project(self.path, wf)
+        rec = _read(wf)["loom_added"]
+        self.assertNotIn("superpowers@claude-plugins-official", rec["enabledPlugins"])
+        self.assertIn("loom@loom", rec["enabledPlugins"])
+        before = (self._bytes(), open(wf, "rb").read())
+        settings.adopt_project(self.path, wf)
+        self.assertEqual((self._bytes(), open(wf, "rb").read()), before)
+        settings.unadopt_project(self.path, wf)
+        self.assertEqual(_read(self.path),
+                         {"enabledPlugins": {"superpowers@claude-plugins-official": True}})
+        self.assertFalse(os.path.exists(wf))
+
+
 if __name__ == "__main__":
     unittest.main()
