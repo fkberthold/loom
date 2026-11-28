@@ -200,6 +200,94 @@ mv "$TMP/bin/bd.keep" "$TMP/bin/bd"
 check "exit 1" '[ $RC -eq 1 ]'
 check "failed line" 'printf "%s" "$OUT" | grep -q "^failed: .*boom"'
 
+echo "==> guest_refuses_tracked_workflow"
+newrepo tracked
+mkdir -p .claude
+echo '{"state":"off"}' > .claude/workflow.json
+git add -f .claude/workflow.json
+git commit -q -m "old loom"
+git config core.hooksPath .husky
+EXBEFORE="$(cat .git/info/exclude 2> /dev/null; echo end)"
+SBEFORE="$(git status --porcelain)"
+OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "names the path and why" 'printf "%s" "$OUT" | grep -q ".claude/workflow.json" && printf "%s" "$OUT" | grep -qi "tracked"'
+check "exclude file unchanged" '[ "$(cat .git/info/exclude 2> /dev/null; echo end)" = "$EXBEFORE" ]'
+check "tree unchanged" '[ "$(git status --porcelain)" = "$SBEFORE" ]'
+check "workflow.json untouched" '[ "$(cat .claude/workflow.json)" = "{\"state\":\"off\"}" ]'
+check "nothing else written" '[ ! -e .claude/settings.local.json ] && [ ! -e .claude/rules/loom-process.md ]'
+check "state still off" '[ "$(state_field name)" = off ]'
+
+echo "==> guest_refuses_unignorable_local_settings"
+newrepo negate
+printf '.claude/**\n!.claude/*.local.json\n' > .gitignore
+git add .gitignore
+git commit -q -m ignore
+EXBEFORE="$(cat .git/info/exclude 2> /dev/null; echo end)"
+OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "names the path and why" 'printf "%s" "$OUT" | grep -q ".claude/settings.local.json" && printf "%s" "$OUT" | grep -qi "not ignored"'
+check "exclude file unchanged" '[ "$(cat .git/info/exclude 2> /dev/null; echo end)" = "$EXBEFORE" ]'
+check "no untracked files" '[ -z "$(git status --porcelain)" ]'
+check "nothing written" '[ ! -e .claude/settings.local.json ] && [ ! -e .claude/workflow.json ]'
+
+echo "==> off_clears_stray_exclude_block"
+newrepo stray
+mkdir -p .claude
+echo '[1]' > .claude/settings.local.json
+OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "guest fails on a malformed settings file" '[ $RC -eq 1 ]'
+check "state is off" '[ "$(state_field name)" = off ]'
+"$LOOM_BIN" off > /dev/null 2>&1
+check "off exits 0 and leaves no block" '[ $? -eq 0 ] && [ -z "$(exclude_patterns)" ] && ! grep -q "BEGIN LOOM" .git/info/exclude'
+
+echo "==> guest_refuses_symlinked_rules"
+newrepo rules
+mkdir -p "$HOME/.claude/rules"
+mkdir -p .claude
+ln -s "$HOME/.claude/rules" .claude/rules
+OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "user-level message" 'printf "%s" "$OUT" | grep -q "user-level ~/.claude"'
+check "nothing written into user rules" '[ -z "$(ls -A "$HOME/.claude/rules")" ]'
+rm -f .claude/rules
+newrepo arules
+mkdir -p "$HOME/.claude/rules" .claude
+ln -s "$HOME/.claude/rules" .claude/rules
+"$LOOM_BIN" adopt > /dev/null 2>&1
+check "adopt refuses the same way" '[ $? -eq 1 ] && [ -z "$(ls -A "$HOME/.claude/rules")" ]'
+
+echo "==> rules_temp_file_never_in_tree"
+newrepo tmpfile
+"$LOOM_BIN" guest --beads=none > /dev/null 2>&1
+check "guest leaves no tmp in the tree" '[ -z "$(find . -path ./.git -prune -o -name "loom-process.md.tmp" -print)" ]'
+check "guest leaves no tmp in the git dir" '[ -z "$(ls .git | grep -i "loom-rules")" ]'
+newrepo tmpadopt
+"$LOOM_BIN" adopt > /dev/null 2>&1
+check "adopt leaves no tmp in the tree" '[ -z "$(find . -path ./.git -prune -o -name "loom-process.md.tmp" -print)" ]'
+
+echo "==> guest_personal_needs_bd"
+newrepo nobd
+mkdir -p "$TMP/nobd"
+cp "$FIX/fake-claude" "$TMP/nobd/claude"
+chmod +x "$TMP/nobd/claude"
+NOBD_PATH="$TMP/nobd"
+IFS=: read -r -a DIRS <<< "$PATH"
+for d in "${DIRS[@]}"; do
+  [ -x "$d/bd" ] || [ "$d" = "$TMP/bin" ] || NOBD_PATH="$NOBD_PATH:$d"
+done
+OUT="$(PATH="$NOBD_PATH" "$LOOM_BIN" guest --beads=personal 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "failed line" 'printf "%s" "$OUT" | grep -q "^failed: .*bd"'
+newrepo nobdnone
+OUT="$(PATH="$NOBD_PATH" "$LOOM_BIN" guest --beads=none 2>&1)"
+check "none mode needs no bd" '[ $? -eq 0 ]'
+
 echo
 echo "Passed: $PASS  Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -142,8 +142,46 @@ _link_cli() {
   fi
 }
 
+# _write_rules ROOT assembles the rules file. The temp file lives in the git
+# common dir, so a crash never leaves a stray file in the work tree.
+_write_rules() {
+  local root="$1" dest tmp common before
+  dest="$root/.claude/rules/loom-process.md"
+  before="$(_sum "$dest")"
+  common="$(cd "$root" && git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" || common=""
+  if [ -n "$common" ] && mkdir -p "$root/.claude/rules" &&
+    tmp="$(mktemp "$common/loom-rules.XXXXXX")" &&
+    python3 -I "$SPINE/rules.py" assemble > "$tmp" 2> /dev/null < /dev/null &&
+    mv "$tmp" "$dest"; then
+    _report ".claude/rules/loom-process.md" "$before" "$(_sum "$dest")"
+  else
+    [ -n "${tmp:-}" ] && rm -f "$tmp"
+    echo "failed: couldn't write .claude/rules/loom-process.md"
+    return 1
+  fi
+}
+
+# _guest_leaks MAIN prints a line for each Loom path git would see, and
+# succeeds when it printed any.
+_guest_leaks() {
+  local main="$1" p found=1
+  for p in .claude/workflow.json .claude/settings.local.json .claude/rules/loom-process.md; do
+    if [ -n "$(cd "$main" && git ls-files -- "$p" 2> /dev/null)" ]; then
+      echo "  $p is tracked, so a commit would carry Loom's state."
+      found=0
+    else
+      (cd "$main" && git check-ignore -q -- "$p" > /dev/null 2>&1)
+      if [ $? -eq 1 ]; then
+        echo "  $p is not ignored, even with the exclude block."
+        found=0
+      fi
+    fi
+  done
+  return $found
+}
+
 cmd_adopt() {
-  local sj name root home hard=0 before after out errf hookmsg="" wf tmp
+  local sj name root home hard=0 before after out errf hookmsg="" wf
   home="${HOME:?}"
   sj="$(_state_json)" || { echo "Loom couldn't read this repo's state." >&2; return 1; }
   name="$(_state_field "$sj" name)"
@@ -156,7 +194,7 @@ cmd_adopt() {
     echo "Loom adopts git repos. Run git init first."
     return 1
   fi
-  if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json"; then
+  if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json" "$root/.claude/rules/loom-process.md"; then
     _user_scope_msg
     return 1
   fi
@@ -176,18 +214,7 @@ cmd_adopt() {
   _report ".claude/settings.json and workflow.json" "$before" "$after"
 
   # 6. rules file
-  before="$(_sum "$root/.claude/rules/loom-process.md")"
-  tmp="$root/.claude/rules/loom-process.md.tmp"
-  if mkdir -p "$root/.claude/rules" &&
-    python3 -I "$SPINE/rules.py" assemble > "$tmp" 2> /dev/null < /dev/null &&
-    mv "$tmp" "$root/.claude/rules/loom-process.md"; then
-    after="$(_sum "$root/.claude/rules/loom-process.md")"
-    _report ".claude/rules/loom-process.md" "$before" "$after"
-  else
-    rm -f "$tmp"
-    echo "failed: couldn't write .claude/rules/loom-process.md"
-    hard=1
-  fi
+  _write_rules "$root" || hard=1
 
   # 7. beads
   if [ -d "$root/.beads" ]; then
@@ -222,7 +249,7 @@ cmd_adopt() {
 }
 
 cmd_guest() {
-  local mode="" sj name root main key home="${HOME:?}" base wf sl before after hard=0 errf out hookmsg="" tmp gjson prefix bdir flag
+  local mode="" sj name root main key home="${HOME:?}" base wf sl before after hard=0 errf out hookmsg="" gjson exfile exsave exhad leaks prefix bdir flag
   for flag in "$@"; do
     case "$flag" in
       --beads=personal | --beads=host | --beads=none) mode="${flag#--beads=}" ;;
@@ -257,7 +284,7 @@ cmd_guest() {
   base="$main"
   wf="$base/.claude/workflow.json"
   sl="$base/.claude/settings.local.json"
-  if _user_scope "$base" "$sl" "$wf"; then
+  if _user_scope "$base" "$sl" "$wf" "$base/.claude/rules/loom-process.md"; then
     _user_scope_msg
     return 1
   fi
@@ -267,13 +294,26 @@ cmd_guest() {
   . "$LIB/exclude.sh"
 
   # Excludes go first, so nothing Loom writes is ever visible to git.
-  if _in "$base" "couldn't write the exclude block" exclude_add \
+  exfile="$(cd "$base" && exclude_path)" || return 1
+  exsave="$(mktemp)"
+  exhad=0
+  [ -f "$exfile" ] && { exhad=1; cat "$exfile" > "$exsave"; }
+  if ! _in "$base" "couldn't write the exclude block" exclude_add \
     .claude/workflow.json .claude/settings.local.json .claude/rules/loom-process.md \
     docs/superpowers/ .superpowers/ .claude/requirements.yaml .claude/rules/requirements.md; then
-    echo "ok: exclude block"
-  else
+    rm -f "$exsave"
     return 1
   fi
+  if leaks="$(_guest_leaks "$base")"; then
+    if [ $exhad -eq 1 ]; then cat "$exsave" > "$exfile"; else rm -f "$exfile"; fi
+    rm -f "$exsave"
+    echo "Guest mode can't hide these, so Loom wrote nothing:"
+    printf '%s\n' "$leaks"
+    echo "Run loom off --remove-tracked for tracked files, or fix the ignore rule, then run loom guest again."
+    return 1
+  fi
+  rm -f "$exsave"
+  echo "ok: exclude block"
 
   prefix=""
   [ "$mode" = personal ] && prefix="guest-$key"
@@ -292,22 +332,13 @@ print(json.dumps({"active": True, "bd_mode": mode, "repo_key": key,
 
   _install_plugins "$base" "$home" || hard=1
 
-  before="$(_sum "$base/.claude/rules/loom-process.md")"
-  tmp="$base/.claude/rules/loom-process.md.tmp"
-  if mkdir -p "$base/.claude/rules" &&
-    python3 -I "$SPINE/rules.py" assemble > "$tmp" 2> /dev/null < /dev/null &&
-    mv "$tmp" "$base/.claude/rules/loom-process.md"; then
-    _report ".claude/rules/loom-process.md" "$before" "$(_sum "$base/.claude/rules/loom-process.md")"
-  else
-    rm -f "$tmp"
-    echo "failed: couldn't write .claude/rules/loom-process.md"
-    hard=1
-  fi
+  _write_rules "$base" || hard=1
 
   if [ "$mode" = personal ]; then
     bdir="$home/.loom/guests/$key"
     if ! command -v bd > /dev/null 2>&1; then
-      echo "skipped: bd not found, personal beads not created"
+      echo "failed: bd not found, so the personal beads workspace wasn't created"
+      hard=1
     elif mkdir -p "$bdir" &&
       _in "$bdir" "bd init failed" env BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix "$prefix"; then
       echo "ok: personal beads at $bdir/.beads"
@@ -413,7 +444,7 @@ cmd_off() {
       ;;
     *)
       if [ -n "$root" ]; then
-        _in "$root" "couldn't remove leftover git hooks" githooks_remove || return 1
+        _in "$main" "couldn't remove leftover exclude block or git hooks" _guest_cleanup || return 1
       fi
       echo "Loom is already off here."
       ;;
