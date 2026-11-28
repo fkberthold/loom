@@ -34,25 +34,33 @@ exit 0
 SHIM
 }
 
-# _githooks_in_tree DIR succeeds when DIR is inside the work tree but outside
-# the git dir. Shims there are files a careless add commits, and husky-style
-# stubs there break when renamed.
-_githooks_in_tree() {
-  local dir="$1" top common
-  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
-  common="$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)"
+# _githooks_outside_common DIR succeeds when DIR isn't inside this repo's own
+# common git dir. A shared hooks folder (a global core.hooksPath, a folder in
+# the work tree, a sibling worktree's tree) would hold shims that fire in
+# checkouts that never went Guest or got committed by a careless add.
+_githooks_outside_common() {
+  local dir="$1" common
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" || return 0
+  common="$(realpath -m "$common")"
+  dir="$(realpath -m "$dir")"
   case "$dir/" in "$common"/*) return 1 ;; esac
-  case "$dir/" in "$top"/*) return 0 ;; esac
-  return 1
+  return 0
 }
 
 githooks_install() {
-  local state="$1" bin="$2" dir name want hook
+  local state="$1" bin="$2" dir name want hook common
   shift 2
   dir="$(githooks_dir)" || return 1
-  if _githooks_in_tree "$dir"; then
-    echo "The hooks folder $dir is inside the work tree, so Loom won't write into it. The guards stay missing here." >&2
+  if _githooks_outside_common "$dir"; then
+    echo "The hooks folder $dir is outside this repo's own git dir, so Loom won't write into it. The guards stay missing here." >&2
     return 1
+  fi
+  if [ "$state" = guest ]; then
+    common="$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)"
+    if [ "$(basename "$common")" != .git ]; then
+      echo "Guest mode needs a regular checkout, and $common isn't a .git folder. The guards stay missing here." >&2
+      return 1
+    fi
   fi
   mkdir -p "$dir"
   for name in "$@"; do
@@ -132,7 +140,7 @@ githooks_run() {
   state="$(printf '%s' "$LOOM_STATE_JSON" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))' 2> /dev/null)"
   rc=0
   if [ "${LOOM_STATE_AT_INSTALL:-}" = guest ] && [ "$state" != guest ]; then
-    echo "Loom can't confirm the repo state, and these guards were installed for Guest mode. Run loom guest or loom off." >&2
+    echo "Loom can't confirm the repo state, and the guard at $dir/$name was installed for Guest mode. Run loom off or delete that file." >&2
     [ -n "$input" ] && rm -f "$input"
     return 1
   fi

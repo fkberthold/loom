@@ -44,12 +44,17 @@ guard_pre_commit() {
   local -a hit=()
   mode="$(guard_field bd_mode)"
   tmp="$(mktemp -d)"
-  # The exclude block's patterns, matched by a throwaway repo that has only them.
+  # The exclude block's patterns go to a file that check-ignore reads as its only
+  # source. A throwaway repo gives check-ignore somewhere to run. Any failure
+  # here refuses the commit, since a check that can't run can't vouch for it.
   if [ -n "$(exclude_patterns 2> /dev/null)" ]; then
-    if _guard_tmp_git init -q "$tmp/m" 2> /dev/null; then
-      exclude_patterns > "$tmp/m/.git/info/exclude" 2> /dev/null
-      has_block=1
+    if ! exclude_patterns > "$tmp/block" 2> /dev/null ||
+      ! _guard_tmp_git init -q --template= "$tmp/m" > /dev/null 2>&1; then
+      rm -rf "$tmp"
+      echo "Loom refused this commit. It couldn't load the Guest exclude list to check your staged files." >&2
+      return 1
     fi
+    has_block=1
   fi
   while IFS= read -r -d '' f; do
     [ -n "$f" ] || continue
@@ -59,9 +64,13 @@ guard_pre_commit() {
         docs/superpowers | docs/superpowers/* | .superpowers | .superpowers/*)
         hit+=("$f"); continue ;;
     esac
-    if [ "$has_block" = 1 ] &&
-      _guard_tmp_git -C "$tmp/m" -c core.excludesFile=/dev/null check-ignore -q --no-index -- "$f" 2> /dev/null; then
-      hit+=("$f")
+    if [ "$has_block" = 1 ]; then
+      _guard_tmp_git -C "$tmp/m" -c core.excludesFile="$tmp/block" check-ignore -q --no-index -- "$f" 2> /dev/null
+      case $? in
+        0) hit+=("$f") ;;
+        1) ;;
+        *) hit+=("$f (the exclude check failed on it)") ;;
+      esac
     fi
   done < <(git diff --cached --name-only -z --diff-filter=ACMR)
   rm -rf "$tmp"

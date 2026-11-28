@@ -327,6 +327,8 @@ githooks_install guest "$TMP/brokenplug/bin/loom" pre-commit > /dev/null
 echo b > b.txt && git add b.txt
 commit_rc -m "Broken state"
 check "state.py failure refuses a guest commit" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "can.t confirm the repo state"'
+check "refusal names the shim path" 'echo "$ERR" | grep -qF "$R/.git/hooks/pre-commit"'
+check "refusal never mentions no-verify" '! echo "$ERR" | grep -q -- "--no-verify"'
 newrepo unreadable guest
 githooks_install guest "$LOOM_BIN" pre-commit > /dev/null
 echo b > b.txt && git add b.txt
@@ -339,6 +341,52 @@ githooks_install adopted "$TMP/brokenplug/bin/loom" pre-commit > /dev/null
 echo b > b.txt && git add b.txt
 commit_rc -m "Adopted broken state"
 check "adopted install still fails open" '[ $RC -eq 0 ]'
+
+echo "==> fix round 2"
+# 1a. a global core.hooksPath is refused and nothing is written
+GCFG="$TMP/global.gitconfig"
+printf '[core]\n\thooksPath = %s/globalhooks\n' "$TMP" > "$GCFG"
+newrepo glob guest
+GIT_CONFIG_GLOBAL="$GCFG" githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null 2> "$TMP/g.err"
+RC=$?
+check "global hooksPath refused" '[ $RC -eq 1 ] && [ -s "$TMP/g.err" ] && [ ! -e "$TMP/globalhooks" ]'
+newrepo other
+echo o > o.txt && git add o.txt
+GIT_CONFIG_GLOBAL="$GCFG" git commit -q -m "Other repo" > /dev/null 2>&1
+check "commit in an unrelated repo is unaffected" '[ $? -eq 0 ]'
+# 1b. an absolute hooksPath into the main checkout, installed from a linked worktree
+newrepo abspath guest
+git config core.hooksPath "$R/hk"
+git worktree add -q "$TMP/abspath-linked" -b abs
+before="$(git status --porcelain --ignored)"
+( cd "$TMP/abspath-linked" && githooks_install guest "$LOOM_BIN" pre-commit > /dev/null 2> "$TMP/a.err" )
+check "main-tree hooksPath from a worktree refused" '[ $? -eq 1 ] && [ ! -e "$R/hk" ] && [ "$(git status --porcelain --ignored)" = "$before" ]'
+# 1c. a folder inside the common git dir is fine
+newrepo inside guest
+git config core.hooksPath "$R/.git/myhooks"
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null 2> "$TMP/m.err"
+check ".git/myhooks allowed" '[ $? -eq 0 ] && grep -q "loom-shim v1" "$R/.git/myhooks/pre-commit"'
+mkdir -p .beads && echo x > .beads/a.jsonl && git add -f .beads/a.jsonl
+commit_rc -m "In myhooks"
+check "guard runs from .git/myhooks" '[ $RC -ne 0 ]'
+# 1d. a bare repo with worktrees is refused in Guest
+newrepo barefrom
+git clone -q --bare "$R" "$TMP/bare.git"
+git -C "$TMP/bare.git" worktree add -q "$TMP/bare-wt" main
+cd "$TMP/bare-wt" || exit 1
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null 2> "$TMP/b.err"
+check "bare repo refused in Guest" '[ $? -eq 1 ] && grep -qi "regular checkout" "$TMP/b.err" && [ ! -e "$TMP/bare.git/hooks/pre-commit" ]'
+cd "$R" || exit 1
+
+# 3. no info/ dir in the throwaway repo must not fail open
+newrepo tmpl guest
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+exclude_add 'secret/' > /dev/null
+mkdir -p "$TMP/tmpl-dir/hooks"
+printf '[init]\n\ttemplateDir = %s/tmpl-dir\n' "$TMP" > "$TMP/tmpl.gitconfig"
+mkdir -p secret && echo x > secret/n.md && git add -f secret/n.md
+GIT_CONFIG_GLOBAL="$TMP/tmpl.gitconfig" git commit -q -m "Leak" > /dev/null 2> "$TMP/t.err"
+check "exclude path refused with an info-less init template" '[ $? -ne 0 ] && grep -q "secret/n.md" "$TMP/t.err"'
 
 echo
 echo "Results: $PASS passed, $FAIL failed"
