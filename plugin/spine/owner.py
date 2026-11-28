@@ -5,11 +5,13 @@ reminders and notifications never do, even when they sit in user entries.
 """
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+TYPED_SOURCES = ("typed", "queued")
 SKIP_KEYS = ("isMeta", "isCompactSummary", "isSidechain", "toolUseResult")
 
 
@@ -77,6 +79,8 @@ def owner_entries(transcript_path):
         origin = e.get("origin")
         if not isinstance(origin, dict) or origin.get("kind") != "human":
             continue
+        if e.get("promptSource") not in TYPED_SOURCES:
+            continue
         if any(e.get(k) for k in SKIP_KEYS):
             continue
         msg = e.get("message")
@@ -89,21 +93,25 @@ def _norm(s):
 
 
 def owner_said(transcript_path, quote, after):
-    q = _norm(quote or "")
+    if not isinstance(quote, str):
+        return False
+    q = _norm(quote)
     if not q:
         return False
+    pat = re.compile(r"(?<![\w-])" + re.escape(q) + r"(?![\w-])")
     bound = parse_ts(after) if after is not None else None
     if after is not None and bound is None:
         return False
     for ts, text in owner_entries(transcript_path):
         if bound is not None and (ts is None or ts <= bound):
             continue
-        if q in _norm(text):
+        if pat.search(_norm(text)):
             return True
     return False
 
 
 def format_ok(transcript_path):
-    """True when at least one user entry carries an origin key."""
-    return any(e.get("type") == "user" and "origin" in e
-               for e in _read(transcript_path))
+    """True when user entries carry both origin and promptSource keys."""
+    users = [e for e in _read(transcript_path) if e.get("type") == "user"]
+    return (any("origin" in e for e in users)
+            and any("promptSource" in e for e in users))
