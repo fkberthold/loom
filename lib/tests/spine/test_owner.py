@@ -1,0 +1,126 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "plugin", "spine"))
+
+import owner  # noqa: E402
+
+
+def write_transcript(path, entries):
+    with open(path, "w") as f:
+        for e in entries:
+            f.write(json.dumps(e) + "\n")
+
+
+def human(text, ts="2026-11-27T10:10:00.000Z", **extra):
+    e = {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+         "timestamp": ts, "isSidechain": False,
+         "message": {"role": "user", "content": text}}
+    e.update(extra)
+    return e
+
+
+class OwnerTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_typed_prompt_counts(self):
+        write_transcript(self.p, [human("Yes, run it")])
+        self.assertTrue(owner.owner_said(self.p, "yes, run it", None))
+
+    def test_tool_result_does_not_count(self):
+        write_transcript(self.p, [{
+            "type": "user", "origin": {"kind": "human"},
+            "timestamp": "2026-11-27T10:10:00.000Z",
+            "toolUseResult": {"x": 1},
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "a",
+                                     "content": "yes, run it"}]}}])
+        self.assertFalse(owner.owner_said(self.p, "yes, run it", None))
+        write_transcript(self.p, [{
+            "type": "user", "origin": {"kind": "human"},
+            "timestamp": "2026-11-27T10:10:00.000Z",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "a",
+                                     "content": "yes, run it"}]}}])
+        self.assertFalse(owner.owner_said(self.p, "yes, run it", None))
+
+    def test_meta_reminders_notifications_do_not_count(self):
+        q = "approved"
+        cases = [
+            human(q, isMeta=True),
+            {"type": "user", "timestamp": "2026-11-27T10:10:00Z",
+             "message": {"content": "<system-reminder>approved</system-reminder>"}},
+            {"type": "user", "origin": {"kind": "task-notification"},
+             "promptSource": "system", "timestamp": "2026-11-27T10:10:00Z",
+             "message": {"content": "<task-notification>approved"}},
+            human(q, isSidechain=True),
+        ]
+        for c in cases:
+            write_transcript(self.p, [c])
+            self.assertFalse(owner.owner_said(self.p, q, None), c)
+
+    def test_compact_summary_does_not_count(self):
+        write_transcript(self.p, [human("approved", isCompactSummary=True)])
+        self.assertFalse(owner.owner_said(self.p, "approved", None))
+
+    def test_after_bound(self):
+        write_transcript(self.p, [human("go", ts="2026-11-27T10:00:00.000Z")])
+        self.assertFalse(owner.owner_said(self.p, "go", "2026-11-27T10:05:00Z"))
+        write_transcript(self.p, [human("go", ts="2026-11-27T10:10:00.000Z")])
+        self.assertTrue(owner.owner_said(self.p, "go", "2026-11-27T10:05:00Z"))
+
+    def test_after_with_bad_timestamp(self):
+        write_transcript(self.p, [human("go", ts="garbage")])
+        self.assertFalse(owner.owner_said(self.p, "go", "2026-11-27T10:05:00Z"))
+        self.assertTrue(owner.owner_said(self.p, "go", None))
+
+    def test_pasted_content_counts(self):
+        write_transcript(self.p, [human(
+            'x <pasted_content id="1">ship   it\nnow</pasted_content>')])
+        self.assertTrue(owner.owner_said(self.p, "ship it now", None))
+
+    def test_text_blocks_join(self):
+        write_transcript(self.p, [human([
+            {"type": "text", "text": "hello"},
+            {"type": "tool_result", "content": "secret"},
+            {"type": "text", "text": "world"}])])
+        self.assertTrue(owner.owner_said(self.p, "hello world", None))
+        self.assertFalse(owner.owner_said(self.p, "secret", None))
+
+    def test_main_transcript_from_worker_path(self):
+        self.assertEqual(
+            owner.main_transcript("/h/p/abc/subagents/agent-1.jsonl", "abc"),
+            "/h/p/abc.jsonl")
+
+    def test_main_transcript_main_path_unchanged(self):
+        self.assertEqual(owner.main_transcript("/h/p/abc.jsonl", "abc"),
+                         "/h/p/abc.jsonl")
+        self.assertEqual(owner.main_transcript("/h/p/abc/subagents/a.jsonl", "zzz"),
+                         "/h/p/abc/subagents/a.jsonl")
+
+    def test_format_drift(self):
+        write_transcript(self.p, [{
+            "type": "user", "timestamp": "2026-11-27T10:10:00Z",
+            "message": {"content": "approved"}}])
+        self.assertFalse(owner.format_ok(self.p))
+        self.assertFalse(owner.owner_said(self.p, "approved", None))
+        write_transcript(self.p, [human("approved")])
+        self.assertTrue(owner.format_ok(self.p))
+
+    def test_missing_file_and_bad_lines(self):
+        missing = os.path.join(self.tmp.name, "nope.jsonl")
+        self.assertFalse(owner.format_ok(missing))
+        self.assertEqual(list(owner.owner_entries(missing)), [])
+        with open(self.p, "w") as f:
+            f.write("not json\n")
+            f.write(json.dumps(human("ok")) + "\n")
+        self.assertTrue(owner.owner_said(self.p, "ok", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

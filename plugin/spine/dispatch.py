@@ -14,6 +14,7 @@ from collections import namedtuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import log  # noqa: E402
+import owner  # noqa: E402
 import registry  # noqa: E402
 import state as state_mod  # noqa: E402
 
@@ -47,7 +48,8 @@ def check_env(state, payload):
     env["LOOM_STATE"] = state.name or ""
     env["LOOM_REPO_ROOT"] = state.root or ""
     env["LOOM_REPO_KEY"] = state.repo_key or ""
-    env["LOOM_TRANSCRIPT"] = str(payload.get("transcript_path") or "")
+    env["LOOM_TRANSCRIPT"] = owner.main_transcript(
+        payload.get("transcript_path"), payload.get("session_id"))
     return env
 
 
