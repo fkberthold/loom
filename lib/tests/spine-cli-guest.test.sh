@@ -92,7 +92,7 @@ check "personal workspace exists" '[ -d "$HOME/.loom/guests/$KEY/.beads" ]'
 check "no .beads in the repo" '[ ! -e .beads ]'
 check "claude install logged" 'grep -q "plugin install loom@loom --scope user" "$HOME/claude-calls.log"'
 check "link resolves to the CLI" '[ "$(readlink -f "$HOME/.local/bin/loom")" = "$(readlink -f "$LOOM_BIN")" ]'
-check "final line" 'printf "%s" "$OUT" | grep -q "^Loom: guest. Nothing Loom writes here gets committed.$"'
+check "final line" 'printf "%s" "$OUT" | grep -q "^Loom: guest. Nothing Loom writes here gets committed. Loom loads at the next session start, or after /reload-plugins.$"'
 
 echo "==> guest_from_worktree_writes_main"
 newrepo wt
@@ -345,6 +345,13 @@ check "user exclude untouched" '[ "$(cat .git/info/exclude)" = mine ]'
 check "nothing written" '[ ! -e .claude/workflow.json ]'
 PATH="$TMP/badmk:$PATH" "$LOOM_BIN" off > /dev/null 2>&1
 check "off with a failing mktemp keeps the user exclude" '[ "$(cat .git/info/exclude)" = mine ]'
+
+echo "==> guest_status_missing_hooks_says_guest"
+newrepo gstat
+"$LOOM_BIN" guest --beads=none > /dev/null 2>&1
+rm -f .git/hooks/pre-commit .git/hooks/commit-msg .git/hooks/pre-push
+OUT="$("$LOOM_BIN" status 2>&1)"
+check "missing-hooks line says loom guest" 'printf "%s\n" "$OUT" | grep -q "^MISSING.*git hooks.*Run loom guest\."'
 
 echo
 echo "Passed: $PASS  Failed: $FAIL"

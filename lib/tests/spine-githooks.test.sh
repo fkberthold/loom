@@ -96,6 +96,12 @@ check "commit refused" '[ $RC -ne 0 ]'
 check "message names file" 'echo "$ERR" | grep -q ".claude/workflow.json"'
 check "message has the restore advice" 'echo "$ERR" | grep -q "Guest mode keeps Loom.s files out of this repo. Unstage them with git restore --staged <file>."'
 git restore --staged .claude/workflow.json
+: > .git/info/exclude
+echo '{}' > .claude/settings.local.json
+git add -f .claude/settings.local.json
+commit_rc -m "Add local settings"
+check "settings.local.json refused with no exclude block" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "settings.local.json"'
+git restore --staged .claude/settings.local.json
 mkdir -p docs/superpowers .superpowers && echo x > docs/superpowers/p.md && echo x > .superpowers/q.md
 git add -f docs/superpowers/p.md .superpowers/q.md
 commit_rc -m "Add plans"

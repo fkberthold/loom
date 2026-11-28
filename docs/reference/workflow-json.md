@@ -90,6 +90,7 @@ Shape:
 | `active` | bool | Whether guest mode is on. `workflow_config_guest_off` removes the whole block rather than setting this `false`, so a present block with `active: true` is the live state. |
 | `bd_mode` | `"host"` \| `"personal"` \| `"none"` | Where bead-tracked work lands: the host's own `.beads/`, an external personal workspace under `~/.loom/guests/<repo-key>/.beads/`, or no bd tracking. |
 | `repo_key` | string | `<basename>-<sha8>` identifier for the host repo; namespaces the personal bd workspace and guest state. |
+| `bd_prefix` | string \| `null` | The bead ID prefix for the personal workspace, `guest-<repo_key>` with `--beads=personal`. `null` for `host` and `none`. The pre-push guard refuses a branch whose name carries it. |
 
 Don't hand-edit this block — toggle it through the
 [`loom guest`](../how-to/guest-mode.md) and `loom off` CLI. Activating
@@ -99,6 +100,36 @@ invisible to the host's git. See [The Loom plugin](loom-plugin.md).
 
 See the how-to: [Use guest mode](../how-to/guest-mode.md). Lineage:
 guest mode was specified in `loom-4re`.
+
+### `.state`
+
+`"adopted"`, written by `loom adopt`. It marks a repo that commits Loom's
+state. `loom off` removes it, and an absent field means the repo is not
+Adopted. A Guest repo carries [`.guest`](#guest) instead.
+
+```json
+"state": "adopted"
+```
+
+### `.loom_added`
+
+The record of which keys `loom adopt` or `loom guest` added to the repo's
+settings file, so `loom off` removes only those and leaves the rest of the
+file alone. Adopt writes the record before it touches the settings.
+
+```json
+"loom_added": {
+  "enabledPlugins": ["loom@loom"],
+  "extraKnownMarketplaces": ["loom"]
+}
+```
+
+| Sub-field | Type | Meaning |
+|---|---|---|
+| `enabledPlugins` | list of strings | Plugin IDs Loom set to `true`. A plugin that was already `true` isn't listed. |
+| `extraKnownMarketplaces` | list of strings | Marketplace names Loom added. Guest writes only `enabledPlugins`. |
+
+With no record, `loom off` removes all of Loom's own keys. Don't hand-edit it.
 
 ### `.deploy`
 

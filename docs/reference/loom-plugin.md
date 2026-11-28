@@ -60,7 +60,7 @@ The `loom` CLI switches a repo between states. It never prompts, so every choice
 | `loom status` | Reports the state, whether the plugin is installed and enabled at the right scope, and what's missing. |
 | `loom exception <check> (--target T \| --last-deny)` | Records an exception request. See [Exceptions](#exceptions). |
 
-Each state command is safe to run twice. Adopt records what it added under `loom_added` in `.claude/workflow.json`. `loom off --remove-tracked` takes out only those entries, so other content in `.claude/settings.json` stays and the file ends byte-for-byte equal to how it started.
+Each state command is safe to run twice. Adopt records what it added under `loom_added` in `.claude/workflow.json`. `loom off --remove-tracked` takes out only those entries, so other content in `.claude/settings.json` stays and the file ends byte-for-byte equal to how it started, as long as it's 2-space JSON with a trailing newline. A Loom key that was already there with a different value isn't restored yet.
 
 `--beads=host` needs a `.beads` folder in the repo. `--beads=personal` keeps a workspace at `~/.loom/guests/<repo-key>/.beads`.
 

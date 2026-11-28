@@ -60,7 +60,7 @@ guard_pre_commit() {
     [ -n "$f" ] || continue
     case "$f" in
       .beads | .beads/*) [ "$mode" = host ] && continue; hit+=("$f"); continue ;;
-      .claude/workflow.json | .claude/rules/loom-* | .claude/requirements.yaml | \
+      .claude/workflow.json | .claude/settings.local.json | .claude/rules/loom-* | .claude/requirements.yaml | \
         docs/superpowers | docs/superpowers/* | .superpowers | .superpowers/*)
         hit+=("$f"); continue ;;
     esac

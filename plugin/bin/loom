@@ -212,6 +212,7 @@ _guest_leaks() {
 
 cmd_adopt() {
   local sj name root home hard=0 before after out errf hookmsg="" wf
+  [ $# -eq 0 ] || { usage; return 2; }
   home="${HOME:?}"
   sj="$(_state_json)" || { echo "Loom couldn't read this repo's state." >&2; return 1; }
   name="$(_state_field "$sj" name)"
@@ -275,7 +276,10 @@ cmd_adopt() {
     return 1
   fi
   [ $hard -eq 0 ] || return 1
-  echo "Loom: adopted. Commit .claude/ (and .beads/ if it's new) to share it."
+  if git -C "$root" check-ignore -q .claude/settings.json 2> /dev/null; then
+    echo "warning: .claude/ is git-ignored here, so Loom's files can't be committed until the ignore rule changes."
+  fi
+  echo "Loom: adopted. Commit .claude/ (and .beads/ if it's new) to share it. Loom loads at the next session start, or after /reload-plugins."
 }
 
 cmd_guest() {
@@ -392,7 +396,7 @@ print(json.dumps({"active": True, "bd_mode": mode, "repo_key": key,
     return 1
   fi
   [ $hard -eq 0 ] || return 1
-  echo "Loom: guest. Nothing Loom writes here gets committed."
+  echo "Loom: guest. Nothing Loom writes here gets committed. Loom loads at the next session start, or after /reload-plugins."
 }
 
 # shellcheck disable=SC2317  # called through _in
@@ -405,6 +409,7 @@ cmd_off() {
     --remove-tracked) remove=1 ;;
     *) usage; return 2 ;;
   esac
+  [ $# -le 1 ] || { usage; return 2; }
   sj="$(_state_json)" || return 1
   name="$(_state_field "$sj" name)"
   root="$(_state_field "$sj" root)"
@@ -509,6 +514,7 @@ sys.exit(1)
 
 cmd_status() {
   local sj name root main key rc=0 home scope_file scope_label hooks drift errs last local_file eff scope_base
+  [ $# -eq 0 ] || { usage; return 2; }
   home="${HOME:?}"
   sj="$(_state_json)" || return 1
   name="$(_state_field "$sj" name)"
@@ -569,7 +575,7 @@ cmd_status() {
   if hooks="$(cd "$root" && githooks_status "$name" 2> /dev/null)"; then
     _line ok "git hooks ($(printf '%s' "$hooks" | tr '\n' ' ' | sed 's/ $//'))"
   else
-    _line MISSING "git hooks ($(printf '%s' "$hooks" | tr '\n' ' ' | sed 's/ $//')). Run loom adopt."
+    _line MISSING "git hooks ($(printf '%s' "$hooks" | tr '\n' ' ' | sed 's/ $//')). Run loom $([ "$name" = guest ] && echo guest || echo adopt)."
   fi
 
   if drift="$(python3 -I "$SPINE/status.py" rules "$PWD" 2>&1 < /dev/null)"; then

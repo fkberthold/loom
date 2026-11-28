@@ -66,7 +66,7 @@ check "claude marketplace add logged" 'grep -q "plugin marketplace add fkberthol
 check "claude install logged" 'grep -q "plugin install loom@loom --scope user" "$HOME/claude-calls.log"'
 check "bd init ran" '[ -d .beads ]'
 check "link resolves to the CLI" '[ "$(readlink -f "$HOME/.local/bin/loom")" = "$(readlink -f "$LOOM_BIN")" ]'
-check "final line printed" 'printf "%s" "$OUT" | grep -q "^Loom: adopted. Commit .claude/ (and .beads/ if it.s new) to share it.$"'
+check "final line printed" 'printf "%s" "$OUT" | grep -q "^Loom: adopted. Commit .claude/ (and .beads/ if it.s new) to share it. Loom loads at the next session start, or after /reload-plugins.$"'
 check "user scope stays false" 'grep -q "\"loom@loom\": false" "$HOME/.claude/settings.json"'
 
 echo "==> adopt_twice_is_noop"
@@ -453,6 +453,23 @@ echo "==> usage_exits_2"
 check "no args exits 2" '[ $? -eq 2 ]'
 "$LOOM_BIN" bogus > /dev/null 2>&1
 check "unknown exits 2" '[ $? -eq 2 ]'
+newrepo badargs
+for cmd in "adopt --bogus" "guest --bogus" "off --bogus" "off --remove-tracked extra" "status --bogus" "status extra"; do
+  # shellcheck disable=SC2086
+  "$LOOM_BIN" $cmd > /dev/null 2> "$TMP/ua.err"
+  check "$cmd exits 2 with usage" '[ $? -eq 2 ] && grep -q "^Usage: loom adopt" "$TMP/ua.err"'
+done
+check "rejected adopt wrote nothing" '[ ! -e .claude/settings.json ]'
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+check "adopt ends with the load sentence" 'printf "%s\n" "$OUT" | tail -1 | grep -q "Loom loads at the next session start, or after /reload-plugins."'
+newrepo ignored
+echo ".claude/" > .gitignore
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+RC=$?
+check "adopt warns on an ignored .claude" 'printf "%s\n" "$OUT" | grep -q "^warning: .claude/ is git-ignored" && [ $RC -eq 0 ]'
+newrepo notignored
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+check "no warning when not ignored" '! printf "%s\n" "$OUT" | grep -q "^warning:"'
 
 echo
 echo "spine-cli: $PASS passed, $FAIL failed"

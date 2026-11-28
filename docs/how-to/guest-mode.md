@@ -31,7 +31,7 @@ In your own repos, use `loom adopt` instead. There the Loom files are meant to b
    loom status
    ```
 
-   Status reports the state as Guest, the beads choice and the repo key. It also tells you whether the plugin is installed and enabled here.
+   Status reports the state as Guest and the repo key. It also tells you whether the plugin is installed and enabled here.
 
 Run `! loom guest --beads=personal` to do the same from inside a Claude Code session.
 
