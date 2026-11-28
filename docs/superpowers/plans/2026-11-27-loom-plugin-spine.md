@@ -725,7 +725,7 @@ None came from Frank. Check these.
 5. The CLI never prompts. Choices are flags (`--beads=`, `--remove-tracked`), and `.beads/` is never removed.
 6. The CLI writes `enabledPlugins` and `extraKnownMarketplaces` itself. It calls `claude plugin` only to add the marketplace and install.
 7. The rules file is `.claude/rules/loom-process.md`, so it never overwrites an older `loom-conventions.md`. The planning rules become a section in `plugin/rules/sections/`, and the old monolith template stays as source for later pieces.
-8. An exception binds to an owner prompt sent after the deny it answers, containing the fixed phrase `loom allow <check>` (ruled 2026-11-28 after the Task 5 review: an agent-chosen quote let a fragment of a refusal count). `--last-deny` takes the exact target from the log, so agents never retype a long command.
+8. An exception binds to an owner prompt sent after the deny it answers, containing the fixed phrase `loom allow <check>` (ruled 2026-11-28 after the Task 5 review: an agent-chosen quote let a fragment of a refusal count). Each phrase buys one grant: the next grant for that check and session needs a phrase newer than the last one used. Requests and denies match on a sha256 of the full target, never a cut prefix (ruled after the Task 6 review). `--last-deny` takes the exact target from the log, so agents never retype a long command.
 9. `loom exception` is a fifth subcommand. `loom git-hook` is an internal sixth.
 10. Guest personal beads reach the session through `CLAUDE_ENV_FILE` at SessionStart.
 11. Nudge threshold: 3 exceptions or 3 dodges for one check within 14 days. Latency gate: no-match median under 250 ms.
