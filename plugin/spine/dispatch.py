@@ -96,10 +96,24 @@ def _err(key, check, message):
     _safe_log(key, {"kind": "error", "check": check, "error": str(message)[:300]})
 
 
+def _cmd0(payload):
+    """First word of a Bash command, basename only. Empty for other tools."""
+    if payload.get("tool_name") != "Bash":
+        return ""
+    ti = payload.get("tool_input")
+    cmd = ti.get("command") if isinstance(ti, dict) else None
+    words = cmd.split() if isinstance(cmd, str) else []
+    return os.path.basename(words[0]) if words else ""
+
+
 def _base(payload, event):
-    return {"session": payload.get("session_id"),
+    base = {"session": payload.get("session_id"),
             "agent": payload.get("agent_id") or "main",
             "event": event, "tool": payload.get("tool_name")}
+    c0 = _cmd0(payload)
+    if c0:
+        base["cmd0"] = c0
+    return base
 
 
 def _emit_context(event, text):
@@ -248,6 +262,7 @@ def run_session_start(payload, st):
                 continue
         parts.append(piece)
         used += 2 + len(piece)
+    _safe_log(st.repo_key, dict(base, kind="call", outcome="context"))
     try:
         status.touch_marker(st)
     except OSError as e:

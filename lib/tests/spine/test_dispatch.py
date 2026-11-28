@@ -12,6 +12,16 @@ import dispatch  # noqa: E402
 import registry  # noqa: E402
 
 
+class Cmd0Test(unittest.TestCase):
+    def test_cmd0(self):
+        b = lambda cmd, tool="Bash": dispatch._base(
+            {"tool_name": tool, "tool_input": {"command": cmd}}, "PreToolUse")
+        self.assertEqual(b("/usr/local/bin/loom exception x")["cmd0"], "loom")
+        self.assertEqual(b("  git status")["cmd0"], "git")
+        self.assertNotIn("cmd0", b("loom x", tool="Edit"))
+        self.assertNotIn("cmd0", b(""))
+
+
 class RunCheckTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

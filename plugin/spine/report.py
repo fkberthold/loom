@@ -37,9 +37,16 @@ def _runs(records):
 
 
 def dodges(records):
-    """A dodge is a denied run followed within 3 runs by a different tool."""
+    """A dodge is a denied run followed within 3 runs by a different tool.
+
+    Only PreToolUse runs count. AskUserQuestion and `loom ...` Bash calls are
+    the deny's own instructions, so they never count as a dodge."""
     out = collections.Counter()
     for runs in _runs(records).values():
+        runs = [(c, call) for c, call in runs
+                if call.get("event") == "PreToolUse"
+                and call.get("tool") != "AskUserQuestion"
+                and not (call.get("tool") == "Bash" and call.get("cmd0") == "loom")]
         for i, (checks, call) in enumerate(runs):
             if call.get("outcome") != "deny":
                 continue

@@ -12,13 +12,19 @@ NOW = datetime.datetime(2026, 11, 28, tzinfo=datetime.timezone.utc)
 
 
 def run(tool, outcome="pass", check=None, agent="main", ts="2026-11-27T00:00:00.000Z",
-        session="s1", co=None):
+        session="s1", co=None, cmd0=None):
+    """One tool call: a PreToolUse run, plus a PostToolUse run unless denied."""
     base = {"session": session, "agent": agent, "tool": tool, "ts": ts}
+    if cmd0:
+        base["cmd0"] = cmd0
+    pre = dict(base, event="PreToolUse")
     recs = []
     if check:
-        recs.append(dict(base, kind="check", check=check,
+        recs.append(dict(pre, kind="check", check=check,
                          outcome=co or outcome))
-    recs.append(dict(base, kind="call", outcome=outcome))
+    recs.append(dict(pre, kind="call", outcome=outcome))
+    if outcome != "deny":
+        recs.append(dict(base, event="PostToolUse", kind="call", outcome="pass"))
     return recs
 
 
@@ -29,6 +35,15 @@ def flat(*runs):
 class ReportTest(unittest.TestCase):
     def test_dodge_counted(self):
         recs = flat(run("Edit", "deny", "c"), run("Bash"), run("Edit"), run("Edit"))
+        self.assertEqual(report.dodges(recs)["c"], 1)
+
+    def test_deny_own_instructions_not_a_dodge(self):
+        recs = flat(run("Edit", "deny", "c"), run("AskUserQuestion"),
+                    run("Bash", cmd0="loom"), run("Edit"))
+        self.assertEqual(report.dodges(recs)["c"], 0)
+
+    def test_post_runs_do_not_shrink_window(self):
+        recs = flat(run("Edit", "deny", "c"), run("Edit"), run("Edit"), run("Bash"))
         self.assertEqual(report.dodges(recs)["c"], 1)
 
     def test_no_dodge_after_window(self):

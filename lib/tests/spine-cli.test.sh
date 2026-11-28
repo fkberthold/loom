@@ -208,7 +208,11 @@ OUT="$("$LOOM_BIN" status 2>&1)"
 RC=$?
 check "exit 0 when healthy (trust from an ancestor)" '[ $RC -eq 0 ]'
 check "no MISSING lines" '! printf "%s\n" "$OUT" | grep -q "^MISSING"'
-check "last session never" 'printf "%s\n" "$OUT" | grep -q "last session seen.*never"'
+check "no sessions shows never" 'printf "%s\n" "$OUT" | grep -q "last session seen.*never"'
+printf '{"session_id":"s1","cwd":"%s","hook_event_name":"SessionStart"}' "$R" \
+  | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > /dev/null 2>&1
+OUT="$("$LOOM_BIN" status 2>&1)"
+check "session start shows a timestamp" 'printf "%s\n" "$OUT" | grep -q "last session seen.*20[0-9][0-9]-" && ! printf "%s\n" "$OUT" | grep -q "last session seen.*never"'
 
 echo "==> status_fresh_clone"
 newrepo origin
