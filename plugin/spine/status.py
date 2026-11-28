@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import log  # noqa: E402
 import report  # noqa: E402
+import rules  # noqa: E402
 
 MAX_ISSUES = 3
 
@@ -45,8 +46,32 @@ def _error_count(state):
     return n
 
 
+def _rules_drift(state):
+    """An Adopted or Guest repo's rules file differs from the assembled one."""
+    if state.name == "guest":
+        base, cmd = state.main_root, "loom guest"
+    elif state.name == "adopted":
+        base, cmd = state.root, "loom adopt"
+    else:
+        return None
+    try:
+        with open(os.path.join(base, ".claude", "rules", "loom-process.md")) as f:
+            have = f.read()
+    except OSError:
+        have = None
+    if have == rules.assemble():
+        return None
+    return "Loom's rules file is out of date. Ask the owner to run %s." % cmd
+
+
 def issues(state):
     out = []
+    try:
+        drift = _rules_drift(state)
+    except Exception:
+        drift = None
+    if drift:
+        out.append(drift)
     n = _error_count(state)
     if n:
         out.append("%d hook errors since the last session. Run loom-hook-report." % n)
