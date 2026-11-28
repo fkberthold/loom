@@ -57,6 +57,13 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(list(got), ["z", "enabledPlugins", "a"])
         self.assertEqual(list(got["enabledPlugins"]), ["b@x", "c@x"])
 
+    def test_adopt_sets_auto_update_on_loom_marketplace_only(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        settings.adopt_project(self.path, wf)
+        mk = _read(self.path)["extraKnownMarketplaces"]
+        self.assertIs(mk["loom"]["autoUpdate"], True)
+        self.assertNotIn("autoUpdate", mk["beadpowers-dev"])
+
     def test_marketplaces_and_workflow(self):
         src = {"source": {"source": "github", "repo": "o/r"}}
         settings.set_marketplaces(self.path, {"loom": src})

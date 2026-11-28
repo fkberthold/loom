@@ -89,7 +89,8 @@ def workflow_del(path, key):
 PLUGIN_IDS = ("loom@loom", "superpowers@claude-plugins-official",
               "beadpowers@beadpowers-dev")
 MARKETS = {
-    "loom": {"source": {"source": "github", "repo": "fkberthold/loom"}},
+    "loom": {"source": {"source": "github", "repo": "fkberthold/loom"},
+             "autoUpdate": True},
     "beadpowers-dev": {"source": {"source": "github", "repo": "fkberthold/beadpowers"}},
 }
 

@@ -17,6 +17,7 @@ try:
     pj = load("plugin/.claude-plugin/plugin.json")
     check(pj.get("name") == "loom", "plugin.json name")
     check(pj.get("defaultEnabled") is False, "plugin.json defaultEnabled")
+    check("version" not in pj, "plugin.json carries no version, so updates travel")
     mk = load(".claude-plugin/marketplace.json")
     check(mk.get("name") == "loom", "marketplace name")
     pl = mk.get("plugins", [])

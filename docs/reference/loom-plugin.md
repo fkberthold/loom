@@ -83,7 +83,7 @@ Guest installs three git hooks, each chained with any hook already there.
 
 ### Adopted repos travel
 
-An Adopted repo's committed settings name the `loom` marketplace, so a fresh clone can find the plugin. Git never carries hooks, so after a clone one `loom adopt` installs them and confirms the plugin is installed and loaded. Loom changes reach other machines only once they're pushed.
+An Adopted repo's committed settings name the `loom` marketplace, so a fresh clone can find the plugin. Git never carries hooks, so after a clone one `loom adopt` installs them and confirms the plugin is installed and loaded. Loom changes reach other machines automatically after a push, because the committed `loom` marketplace entry sets `autoUpdate`. The plugin manifest carries no `version`, so installs track the commit SHA.
 
 ## The dispatcher
 

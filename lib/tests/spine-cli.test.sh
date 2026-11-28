@@ -61,6 +61,7 @@ check "marketplaces declared" 'grep -q "fkberthold/loom" .claude/settings.json &
 check "workflow.json adopted" '[ "$(state_of .)" = adopted ]'
 check "rules file equals assemble" 'python3 -I "$LOOM_ROOT/plugin/spine/rules.py" assemble | cmp -s - .claude/rules/loom-process.md'
 check "pre-commit shim exists" 'grep -q "loom-shim v1" .git/hooks/pre-commit'
+check "loom marketplace auto-updates" 'python3 -I -c "import json,sys; sys.exit(0 if json.load(open(\".claude/settings.json\"))[\"extraKnownMarketplaces\"][\"loom\"].get(\"autoUpdate\") is True else 1)"'
 check "claude marketplace add logged" 'grep -q "plugin marketplace add fkberthold/loom" "$HOME/claude-calls.log"'
 check "claude install logged" 'grep -q "plugin install loom@loom --scope user" "$HOME/claude-calls.log"'
 check "bd init ran" '[ -d .beads ]'

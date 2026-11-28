@@ -1,6 +1,5 @@
 {
   "name": "loom",
-  "version": "0.1.0",
   "description": "Loom workflow discipline for repos that opt in.",
   "defaultEnabled": false
 }
