@@ -130,6 +130,40 @@ class RegistryTest(unittest.TestCase):
                                "sed -i s/a/b/ '.claude/requirements.yaml'"}},
                 "/r"))
 
+    def test_matches_normalizes_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.realpath(d)
+            os.makedirs(os.path.join(root, ".claude"))
+            os.makedirs(os.path.join(root, "notes"))
+            os.makedirs(os.path.join(root, "src"))
+            real = os.path.join(root, ".claude", "requirements.yaml")
+            open(real, "w").close()
+            link = os.path.join(root, "link.yaml")
+            os.symlink(real, link)
+            text = VALID.format(name="x").replace(
+                "# fail: open",
+                "# match: path .claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            bash = lambda cmd: {"tool_name": "Bash",
+                                "tool_input": {"command": cmd}}
+            self.assertTrue(registry.matches(
+                c, bash("sed -i s/a/b/ ./.claude/requirements.yaml"), root))
+            self.assertTrue(registry.matches(c, {
+                "tool_name": "Bash", "tool_input": {"file_path":
+                    root + "/src/../.claude/requirements.yaml"}}, root))
+            self.assertTrue(registry.matches(c, bash("cat link.yaml"), root))
+            self.assertTrue(registry.matches(c, bash("cat " + link), root))
+            md = registry.parse_header(
+                os.path.join(FIXTURES, "20-fixture-context.sh"))
+            self.assertFalse(registry.matches(md, {
+                "tool_name": "Edit",
+                "tool_input": {"file_path": root + "/notes/../src/a.md"}},
+                root))
+            self.assertTrue(registry.matches(md, {
+                "tool_name": "Edit",
+                "tool_input": {"file_path": root + "/src/../notes/a.md"}},
+                root))
+
     def test_bad_match_kind_raises(self):
         with tempfile.TemporaryDirectory() as d:
             text = VALID.format(name="x").replace(

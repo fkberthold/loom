@@ -139,10 +139,14 @@ def _candidates(payload):
 
 
 def _relative(cand, root):
-    if root and os.path.isabs(cand):
-        r = root.rstrip("/") + "/"
-        if cand.startswith(r):
-            return cand[len(r):]
+    base = os.path.realpath(root) if root else ""
+    if base and not os.path.isabs(cand):
+        cand = os.path.join(base, cand)
+    cand = os.path.realpath(cand)
+    if base:
+        prefix = base.rstrip("/") + "/"
+        if cand.startswith(prefix):
+            return cand[len(prefix):]
     return cand
 
 
