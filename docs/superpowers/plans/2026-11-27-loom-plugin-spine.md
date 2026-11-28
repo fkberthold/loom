@@ -472,7 +472,7 @@ In a project with a `.beads` directory, run `beadpowers:create-beads` on the sav
     - An existing Loom shim gets rewritten.
     - Any other existing hook moves to `<name>.loom-chained`.
     - Then it writes the shim below and makes it executable.
-    - It returns 1 with a message, writing nothing, when the hooks dir is inside the work tree and `git ls-files` lists anything in it.
+    - It returns 1 with a message, writing nothing, when the hooks dir is inside the work tree, tracked or not (ruled after the Task 9 review: husky v9's in-tree folder is git-ignored, and a renamed husky stub stops running).
   - **`githooks_remove`** deletes Loom shims and moves each `<name>.loom-chained` back to `<name>`.
   - **`githooks_status <state>`** prints `<name> ok` or `<name> missing` for each expected hook, and returns 1 when any is missing.
     - Adopted expects pre-commit.
@@ -507,7 +507,7 @@ In a project with a `.beads` directory, run `beadpowers:create-beads` on the sav
 #!/usr/bin/env bash
 # loom-shim v1. Loom manages this file. `loom off` removes it.
 LOOM_BIN='<absolute path to plugin/bin/loom>'
-LOOM_STATE_AT_INSTALL='<adopted|guest>'
+export LOOM_STATE_AT_INSTALL='<adopted|guest>'
 if [ -x "$LOOM_BIN" ]; then exec "$LOOM_BIN" git-hook <name> "$@"; fi
 echo "Loom's CLI is missing at $LOOM_BIN." >&2
 if [ "$LOOM_STATE_AT_INSTALL" = guest ]; then
