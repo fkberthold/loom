@@ -117,7 +117,7 @@ def grant(repo_key, check, target, transcript, session):
             if u.get("kind") != "used":
                 continue
             r = by_id.get(u.get("id"))
-            if r and r.get("check") == check and r.get("session") == session:
+            if r and r.get("check") == check and r.get("session") in (session, None):
                 stamps.append(u.get("ts"))
         after = _newest(*stamps)
         if not owner.format_ok(transcript):

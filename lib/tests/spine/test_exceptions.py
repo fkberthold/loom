@@ -181,6 +181,16 @@ class ExceptionsTest(unittest.TestCase):
         exc.add(KEY, "c1", TARGET, "s1")
         self.assertIsNone(self.grant())
 
+    def test_target_flag_requests_also_consume_phrase(self):
+        self.deny()
+        time.sleep(0.01)
+        self.say(("loom allow c1", log.now()))
+        exc.add(KEY, "c1", TARGET)
+        self.assertIsNotNone(self.grant())
+        time.sleep(0.01)
+        exc.add(KEY, "c1", TARGET)
+        self.assertIsNone(self.grant())
+
     def test_padded_prefix_not_granted(self):
         pad = "echo " + "x" * 195
         self.deny(target=pad + " harmless")
