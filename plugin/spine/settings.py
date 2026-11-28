@@ -141,13 +141,44 @@ def unadopt_project(settings_path, wf_path):
     _save(wf_path, wold, new)
 
 
+def guest_project(settings_path, wf_path, guest):
+    """Guest steps 3 and 5. Records the plugin keys it adds, before adding them."""
+    sold, wold = _load(settings_path), _load(wf_path)
+    plug = _sub(sold, "enabledPlugins")
+    added = [i for i in PLUGIN_IDS if plug.get(i) is not True]
+    rec = wold.get("loom_added") if isinstance(wold.get("loom_added"), dict) else {}
+    prior = rec.get("enabledPlugins") if isinstance(rec.get("enabledPlugins"), list) else []
+    new = json.loads(json.dumps(wold))
+    new["guest"] = guest
+    new["loom_added"] = {"enabledPlugins": prior + [a for a in added if a not in prior]}
+    _save(wf_path, wold, new)
+    _save(settings_path, sold, _with_map(sold, "enabledPlugins", {i: True for i in PLUGIN_IDS}))
+
+
+def unguest_project(settings_path, wf_path):
+    """Remove what guest added. With no record, remove all of Loom's plugin keys."""
+    sold, wold = _load(settings_path), _load(wf_path)
+    rec = wold.get("loom_added")
+    if isinstance(rec, dict):
+        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
+    else:
+        plugs = list(PLUGIN_IDS)
+    _save(settings_path, sold, _with_map(sold, "enabledPlugins", {k: None for k in plugs}))
+    new = json.loads(json.dumps(wold))
+    new.pop("guest", None)
+    new.pop("loom_added", None)
+    _save(wf_path, wold, new)
+
+
 def _usage():
     print("usage: settings.py plugins PATH id=true|false|none ...\n"
           "       settings.py marketplaces PATH name=github:owner/repo|none ...\n"
           "       settings.py workflow PATH set KEY JSON\n"
           "       settings.py workflow PATH del KEY\n"
           "       settings.py adopt-project SETTINGS WORKFLOW\n"
-          "       settings.py unadopt-project SETTINGS WORKFLOW", file=sys.stderr)
+          "       settings.py unadopt-project SETTINGS WORKFLOW\n"
+          "       settings.py guest-project SETTINGS WORKFLOW GUEST_JSON\n"
+          "       settings.py unguest-project SETTINGS WORKFLOW", file=sys.stderr)
     return 2
 
 
@@ -181,6 +212,10 @@ def main(argv):
             adopt_project(path, rest[0])
         elif cmd == "unadopt-project" and len(rest) == 1:
             unadopt_project(path, rest[0])
+        elif cmd == "guest-project" and len(rest) == 2:
+            guest_project(path, rest[0], json.loads(rest[1]))
+        elif cmd == "unguest-project" and len(rest) == 1:
+            unguest_project(path, rest[0])
         elif cmd == "workflow" and rest[:1] == ["set"] and len(rest) == 3:
             workflow_set(path, rest[1], json.loads(rest[2]))
         elif cmd == "workflow" and rest[:1] == ["del"] and len(rest) == 2:
