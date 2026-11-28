@@ -324,14 +324,21 @@ You're a worker, so don't ask the owner yourself. Report this block to the main 
 **Interfaces:**
 - Consumes: `owner.owner_said`, `owner.format_ok`, `log.read`, `log.append`, `log.state_dir`, `registry.load`.
 - Produces:
-  - **`add(repo_key, check, target, quote, session=None) -> dict`** appends `{"kind":"request","id": <12 hex>,"ts","check","target","quote","session"}` to `<state_dir>/exceptions.jsonl`.
-  - **`add_from_last_deny(repo_key, check, quote) -> dict`** takes `target` and `session` from the newest deny record for that check. It raises `NoDeny` when there's none.
+  - **`add(repo_key, check, target, session=None) -> dict`** appends `{"kind":"request","id": <12 hex>,"ts","check","target","session"}` to `<state_dir>/exceptions.jsonl`.
+  - **`add_from_last_deny(repo_key, check) -> dict`** takes `target` and `session` from the newest deny record for that check. It raises `NoDeny` when there's none.
   - **`grant(repo_key, check, target, transcript, session) -> dict | None`** holds `fcntl.flock` on `<state_dir>/exceptions.lock` throughout.
     - Find the newest unused request for this `check` and `target`. `after` is the newest deny record's `ts` for the same check, target and session.
-    - When `owner_said(transcript, quote, after)` is true, append `{"kind":"used","id","ts"}` and return the request.
+    - The owner grants by typing the fixed phrase `loom allow <check>`. When `owner_said(transcript, f"loom allow {check}", after)` is true, append `{"kind":"used","id","ts"}` and return the request.
     - When `format_ok` is false, log a `verify-format` error and return None.
-  - **`python3 -I plugin/spine/exceptions.py add --repo-key K --check C (--target T | --last-deny) --quote Q`** prints `Recorded. Retry the call once.` It finds the registry the way the dispatcher does (`$CLAUDE_PLUGIN_ROOT/checks`, else file-relative). An unknown check exits 2 with `No Loom check named C.`
-  - **Dispatcher:** on a PreToolUse deny, call `grant(...)` with `registry.target(payload)` before emitting the deny. A grant logs an `exception` record (with target and quote), counts as allow, and the remaining checks still run.
+  - **`python3 -I plugin/spine/exceptions.py add --repo-key K --check C (--target T | --last-deny)`** prints `Recorded. Retry the call once.` It finds the registry the way the dispatcher does (`$CLAUDE_PLUGIN_ROOT/checks`, else file-relative). An unknown check exits 2 with `No Loom check named C.`
+  - **New main-session deny text.** Replace `DENY_MAIN` in `dispatch.py` with (exact):
+
+```
+Loom check <name> blocked this. <check line>
+If you think the check is wrong here, ask the owner. Name the check and say why. If they agree, they type `loom allow <name>`. Then run `loom exception <name> --last-deny` and retry once.
+```
+
+  - **Dispatcher:** on a PreToolUse deny, call `grant(...)` with `registry.target(payload)` before emitting the deny. A grant logs an `exception` record (with target), counts as allow, and the remaining checks still run.
 
 - [ ] **Step 1: Write the failing unit tests:**
   - `test_grant_once`: the first grant returns the request and the second returns None.
@@ -343,7 +350,7 @@ You're a worker, so don't ask the owner yourself. Report this block to the main 
 - [ ] **Step 2: Add dispatch cases** to `spine-dispatch.test.sh`:
   - `exception_allows_once`:
     1. A Bash `echo loom-fixture-deny` is denied.
-    2. `exceptions.py add --last-deny --quote "go ahead"` runs, and the transcript gets a human `"go ahead"` entry after the deny.
+    2. `exceptions.py add --last-deny` runs, and the transcript gets a human `"loom allow fixture-deny"` entry after the deny.
     3. The retry exits 0 and the log has an `exception` record.
     4. A third try is denied.
   - `worker_exception_uses_main_transcript`:
@@ -587,7 +594,7 @@ exit 0
     - hook errors since the last session
 
     It exits 1 when any line is MISSING. Off prints `Loom is off here.` and exits 0.
-  - **`loom exception <check> (--target T | --last-deny) --quote Q`** calls `exceptions.py add` with this repo's key.
+  - **`loom exception <check> (--target T | --last-deny)`** calls `exceptions.py add` with this repo's key.
   - Any unknown subcommand, or no args, prints usage and exits 2.
 - **`fake-claude`** appends its args to `$HOME/claude-calls.log`. For `plugin install loom@loom --scope user`, it writes `installed_plugins.json` in the shape `docs/reference/loom-plugin.md` records and sets `enabledPlugins["loom@loom"] = false` in `$HOME/.claude/settings.json`. For `marketplace add`, it writes `known_marketplaces.json`.
 - **`fake-bd`** logs its args and, for `init`, creates `.beads/` in its cwd.
@@ -615,7 +622,7 @@ exit 0
   - `status_plugin_not_loaded`: an Adopted repo, plugin not installed, no trust entry. It exits 1 with MISSING for installed and trusted. This is spec review focus 5.
   - `status_fresh_clone`: a clone of a repo with committed Adopted config, no hooks and no plugin. Status names both missing and exits 1. This is spec review focus 7.
   - `status_user_scope_bleed`: a user `settings.json` enabling `loom@loom` gives MISSING with `Loom would load in every repo.`
-  - `exception_last_deny`: with `CLAUDE_PLUGIN_ROOT` at a temp root holding the fixtures and a deny in the log, `loom exception fixture-deny --last-deny --quote ok` records a request with that deny's target.
+  - `exception_last_deny`: with `CLAUDE_PLUGIN_ROOT` at a temp root holding the fixtures and a deny in the log, `loom exception fixture-deny --last-deny` records a request with that deny's target.
   - `usage_exits_2`.
 - [ ] **Step 3: Run** both. Expected: FAIL.
 - [ ] **Step 4: Implement.**
@@ -718,7 +725,7 @@ None came from Frank. Check these.
 5. The CLI never prompts. Choices are flags (`--beads=`, `--remove-tracked`), and `.beads/` is never removed.
 6. The CLI writes `enabledPlugins` and `extraKnownMarketplaces` itself. It calls `claude plugin` only to add the marketplace and install.
 7. The rules file is `.claude/rules/loom-process.md`, so it never overwrites an older `loom-conventions.md`. The planning rules become a section in `plugin/rules/sections/`, and the old monolith template stays as source for later pieces.
-8. An exception binds to an owner prompt sent after the deny it answers. `--last-deny` takes the exact target from the log, so agents never retype a long command.
+8. An exception binds to an owner prompt sent after the deny it answers, containing the fixed phrase `loom allow <check>` (ruled 2026-11-28 after the Task 5 review: an agent-chosen quote let a fragment of a refusal count). `--last-deny` takes the exact target from the log, so agents never retype a long command.
 9. `loom exception` is a fifth subcommand. `loom git-hook` is an internal sixth.
 10. Guest personal beads reach the session through `CLAUDE_ENV_FILE` at SessionStart.
 11. Nudge threshold: 3 exceptions or 3 dodges for one check within 14 days. Latency gate: no-match median under 250 ms.
