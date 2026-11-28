@@ -152,6 +152,7 @@ _write_rules() {
   if [ -n "$common" ] && mkdir -p "$root/.claude/rules" &&
     tmp="$(mktemp "$common/loom-rules.XXXXXX")" &&
     python3 -I "$SPINE/rules.py" assemble > "$tmp" 2> /dev/null < /dev/null &&
+    chmod 644 "$tmp" &&
     mv "$tmp" "$dest"; then
     _report ".claude/rules/loom-process.md" "$before" "$(_sum "$dest")"
   else
@@ -164,15 +165,16 @@ _write_rules() {
 # _guest_leaks MAIN prints a line for each Loom path git would see, and
 # succeeds when it printed any.
 _guest_leaks() {
-  local main="$1" p found=1
+  local main="$1" p found=1 rc
   for p in .claude/workflow.json .claude/settings.local.json .claude/rules/loom-process.md; do
     if [ -n "$(cd "$main" && git ls-files -- "$p" 2> /dev/null)" ]; then
       echo "  $p is tracked, so a commit would carry Loom's state."
       found=0
     else
       (cd "$main" && git check-ignore -q -- "$p" > /dev/null 2>&1)
-      if [ $? -eq 1 ]; then
-        echo "  $p is not ignored, even with the exclude block."
+      rc=$?
+      if [ $rc -ne 0 ]; then
+        echo "  $p is not ignored (git check-ignore exit $rc), so git could see it."
         found=0
       fi
     fi
@@ -295,7 +297,7 @@ cmd_guest() {
 
   # Excludes go first, so nothing Loom writes is ever visible to git.
   exfile="$(cd "$base" && exclude_path)" || return 1
-  exsave="$(mktemp)"
+  exsave="$(mktemp)" || { echo "failed: couldn't make a temp file to back up info/exclude, so Loom wrote nothing."; return 1; }
   exhad=0
   [ -f "$exfile" ] && { exhad=1; cat "$exfile" > "$exsave"; }
   if ! _in "$base" "couldn't write the exclude block" exclude_add \
@@ -309,7 +311,7 @@ cmd_guest() {
     rm -f "$exsave"
     echo "Guest mode can't hide these, so Loom wrote nothing:"
     printf '%s\n' "$leaks"
-    echo "Run loom off --remove-tracked for tracked files, or fix the ignore rule, then run loom guest again."
+    echo "Untrack a tracked file with git rm --cached <path> and commit that (or commit a pending removal first). Fix an ignore rule that unhides a path. Then run loom guest again."
     return 1
   fi
   rm -f "$exsave"
@@ -387,7 +389,7 @@ cmd_off() {
   case "$name" in
     guest)
       base="$main"
-      if _user_scope "$base" "$base/.claude/settings.local.json" "$base/.claude/workflow.json"; then
+      if _user_scope "$base" "$base/.claude/settings.local.json" "$base/.claude/workflow.json" "$base/.claude/rules/loom-process.md"; then
         _user_scope_msg
         return 1
       fi
@@ -422,7 +424,7 @@ cmd_off() {
         echo "This repo commits Loom's state. loom off --remove-tracked removes these from the working tree, then you commit that." >&2
         return 1
       fi
-      if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json"; then
+      if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json" "$root/.claude/rules/loom-process.md"; then
         _user_scope_msg
         return 1
       fi

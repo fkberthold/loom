@@ -213,6 +213,7 @@ OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
 RC=$?
 check "exit 1" '[ $RC -eq 1 ]'
 check "names the path and why" 'printf "%s" "$OUT" | grep -q ".claude/workflow.json" && printf "%s" "$OUT" | grep -qi "tracked"'
+check "names git rm --cached" 'printf "%s" "$OUT" | grep -q "git rm --cached"'
 check "exclude file unchanged" '[ "$(cat .git/info/exclude 2> /dev/null; echo end)" = "$EXBEFORE" ]'
 check "tree unchanged" '[ "$(git status --porcelain)" = "$SBEFORE" ]'
 check "workflow.json untouched" '[ "$(cat .claude/workflow.json)" = "{\"state\":\"off\"}" ]'
@@ -287,6 +288,63 @@ check "failed line" 'printf "%s" "$OUT" | grep -q "^failed: .*bd"'
 newrepo nobdnone
 OUT="$(PATH="$NOBD_PATH" "$LOOM_BIN" guest --beads=none 2>&1)"
 check "none mode needs no bd" '[ $? -eq 0 ]'
+
+echo "==> guest_refuses_symlinked_claude_dir"
+newrepo symclaude
+mkdir cfg
+: > cfg/keep
+ln -s cfg .claude
+git add cfg .claude
+git commit -q -m "claude is a link"
+EXBEFORE="$(cat .git/info/exclude 2> /dev/null; echo end)"
+OUT="$("$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "names a path and says not ignored" 'printf "%s" "$OUT" | grep -q "claude/workflow.json" && printf "%s" "$OUT" | grep -qi "not ignored"'
+check "exclude file unchanged" '[ "$(cat .git/info/exclude 2> /dev/null; echo end)" = "$EXBEFORE" ]'
+check "tree unchanged" '[ -z "$(git status --porcelain)" ] && [ ! -e cfg/workflow.json ]'
+check "no success line" '! printf "%s" "$OUT" | grep -q "^Loom: guest"'
+
+echo "==> off_refuses_symlinked_rules"
+newrepo offrules
+"$LOOM_BIN" guest --beads=none > /dev/null 2>&1
+mkdir -p "$HOME/.claude/rules"
+echo keep > "$HOME/.claude/rules/loom-process.md"
+rm -rf .claude/rules
+ln -s "$HOME/.claude/rules" .claude/rules
+OUT="$("$LOOM_BIN" off 2>&1)"
+RC=$?
+check "guest off exits 1" '[ $RC -eq 1 ]'
+check "user rules file survives" '[ "$(cat "$HOME/.claude/rules/loom-process.md")" = keep ]'
+newrepo offrulesadopt
+"$LOOM_BIN" adopt > /dev/null 2>&1
+echo keep > "$HOME/.claude/rules/loom-process.md" 2> /dev/null || { mkdir -p "$HOME/.claude/rules"; echo keep > "$HOME/.claude/rules/loom-process.md"; }
+rm -rf .claude/rules
+ln -s "$HOME/.claude/rules" .claude/rules
+"$LOOM_BIN" off --remove-tracked > /dev/null 2>&1
+check "adopted off refuses and the file survives" '[ $? -eq 1 ] && [ "$(cat "$HOME/.claude/rules/loom-process.md")" = keep ]'
+
+echo "==> rules_file_mode"
+newrepo mode
+"$LOOM_BIN" guest --beads=none > /dev/null 2>&1
+check "guest rules file is 644" '[ "$(stat -c %a .claude/rules/loom-process.md)" = 644 ]'
+newrepo modeadopt
+"$LOOM_BIN" adopt > /dev/null 2>&1
+check "adopt rules file is 644" '[ "$(stat -c %a .claude/rules/loom-process.md)" = 644 ]'
+
+echo "==> guest_mktemp_failure_fails_closed"
+newrepo badmk
+printf 'mine\n' > .git/info/exclude
+mkdir -p "$TMP/badmk"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/badmk/mktemp"
+chmod +x "$TMP/badmk/mktemp"
+OUT="$(PATH="$TMP/badmk:$PATH" "$LOOM_BIN" guest --beads=none 2>&1)"
+RC=$?
+check "exit 1" '[ $RC -eq 1 ]'
+check "user exclude untouched" '[ "$(cat .git/info/exclude)" = mine ]'
+check "nothing written" '[ ! -e .claude/workflow.json ]'
+PATH="$TMP/badmk:$PATH" "$LOOM_BIN" off > /dev/null 2>&1
+check "off with a failing mktemp keeps the user exclude" '[ "$(cat .git/info/exclude)" = mine ]'
 
 echo
 echo "Passed: $PASS  Failed: $FAIL"

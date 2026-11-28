@@ -36,7 +36,7 @@ exclude_add() {
   mkdir -p "$(dirname "$f")"
   [ -f "$f" ] || : > "$f"
   merged="$( { exclude_patterns; printf '%s\n' "$@"; } | awk 'NF && !seen[$0]++')"
-  rest="$(mktemp)"
+  rest="$(mktemp)" || return 1
   _exclude_strip "$f" > "$rest"
   {
     cat "$rest"
@@ -49,7 +49,7 @@ exclude_remove() {
   local f tmp
   f="$(exclude_path)" || return 1
   [ -f "$f" ] || return 0
-  tmp="$(mktemp)"
+  tmp="$(mktemp)" || return 1
   _exclude_strip "$f" > "$tmp"
   cat "$tmp" > "$f"
   rm -f "$tmp"
