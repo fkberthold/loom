@@ -29,7 +29,7 @@ filesystem at build time via `mkdocs-include-markdown`.
 | `create-beads` | Indirect. The design-to-beads handoff `design-a-cycle` reaches once its decisions lock, or invoked directly when a design is ready to become beads |
 | `docs-scaffold` | `/docs-scaffold` (manual-only; never auto-suggested) |
 | `loom-mine-history` | `/loom-mine-history` (manual-only; two-pass cost gate) |
-| `loom-adopt` | `loom adopt` (manual-only); one-shot orchestrator that composes the adoption primitives (audit-project, scripts/docs scaffold, history-mine, constitution) into a resumable phase machine |
+| `loom-adopt` | Not available until it returns to the plugin (manual-only); one-shot orchestrator that composes the adoption primitives (audit-project, scripts/docs scaffold, history-mine, constitution) into a resumable phase machine |
 | `session-startup` | `/session-startup` or session-start auto-load |
 
 ## Full text

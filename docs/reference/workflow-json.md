@@ -17,7 +17,7 @@ guest-mode case is the exception — see [`.guest`](#guest) below).
 
 It is distinct from the per-session `workflow-state.json`: this
 file is **configuration** (stable, project-scoped, hand-edited or
-slash-command-edited), whereas `workflow-state.json` is
+CLI-edited), whereas `workflow-state.json` is
 **ephemera** (per-session stage/dispatch bookkeeping, rewritten
 constantly by hooks). Don't conflate the two.
 
@@ -73,7 +73,7 @@ The workflow mode for the project. One of:
 
 ### `.guest`
 
-The guest-mode block, written when you activate loom inside a repo
+The guest-mode block, written by `loom guest` when you activate loom inside a repo
 you don't own so loom's artifacts don't bleed into the host's git.
 Shape:
 
@@ -92,11 +92,10 @@ Shape:
 | `repo_key` | string | `<basename>-<sha8>` identifier for the host repo; namespaces the personal bd workspace and guest state. |
 
 Don't hand-edit this block — toggle it through the
-[`loom guest`](../how-to/guest-mode.md) slash command, which calls
-`workflow_config_guest_on` / `workflow_config_guest_off`. Activating
-guest mode also adds `.claude/workflow.json` to the host's
-`.git/info/exclude` so the `.guest` marker stays invisible to the
-host's git.
+[`loom guest`](../how-to/guest-mode.md) and `loom off` CLI. Activating
+guest mode also lists `.claude/workflow.json` in the `# BEGIN LOOM` block of
+the common git directory's `info/exclude`, so the `.guest` marker stays
+invisible to the host's git. See [The Loom plugin](loom-plugin.md).
 
 See the how-to: [Use guest mode](../how-to/guest-mode.md). Lineage:
 guest mode was specified in `loom-4re`.
@@ -128,11 +127,10 @@ why-a-wrapper rationale.
 
 ## How to set fields
 
-### Via slash commands (preferred)
+### Via commands (preferred)
 
-- **`.guest`** — `loom guest on` / `loom guest off` (with
-  `--personal-bd` / `--no-bd` variants). Never hand-edit the guest
-  block.
+- **`.guest`** — `loom guest --beads=personal|host|none` to turn it
+  on and `loom off` to turn it off. Never hand-edit the guest block.
 - **`.deploy`** — `/audit-project --check=deploy` walks you through
   the deploy hint with the absent-vs-empty distinction preserved
   (so an explicit opt-out is recorded as `""` rather than left
@@ -192,7 +190,7 @@ personal workspace, with no deploy hint:
 | Field | Consumer | What it does with it |
 |---|---|---|
 | `.mode` | `workflow_resolve_mode` (`lib/workflow-mode.sh`) | resolves `full`/`light`/`off`; gates every blocking hook, the recipes, and the status line |
-| `.guest.active` | `workflow_config_guest_active`, session-startup, `loom guest status` | detects whether guest mode is live |
+| `.guest.active` | `workflow_config_guest_active`, session-startup, `loom status` | detects whether guest mode is live |
 | `.guest.bd_mode` | `loom guest`, bd routing | picks the bead workspace (`host`/`personal`/`none`) |
 | `.guest.repo_key` | guest state namespacing | keys the personal bd workspace + guest exclude entries |
 | `.deploy` | `workflow_resolve_deploy`, [`loom-print-deploy-hint`](loom-print-deploy-hint.md), `/wrap-up` §6 | renders the surface-only deploy hint |

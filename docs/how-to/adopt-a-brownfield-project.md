@@ -2,7 +2,9 @@
 
 To bring an existing repo — one that predates loom's discipline — up
 to the full loom standard in one gated pass, run
-[`loom adopt`](../reference/loom-adopt.md). It walks the project
+the [`loom-adopt`](../reference/loom-adopt.md) skill. It hasn't returned to the Loom plugin yet, so you can't run it today. The `loom adopt` CLI is a smaller, different command ([reference](../reference/loom-plugin.md)).
+
+The skill walks the project
 through five dependency-ordered phases (audit → scripts → docs → mine →
 constitution), pausing for your confirmation once per phase and
 delegating each phase to the primitive that owns it.
@@ -15,7 +17,7 @@ the history-mine (P4) and constitution (P5) phases later consume.
 ## Precondition
 
 - The target is a **git repo** you intend to bring under loom
-  management. `loom adopt`'s P1 (audit-project) refuses on a non-loom
+  management. `loom-adopt`'s P1 (audit-project) refuses on a non-loom
   target, and the later phases have no foundation without it.
 - You are **not mid-task in another bead.** Adoption is a
   session-spanning ceremony — don't interleave it with claimed work.
@@ -33,7 +35,7 @@ orchestrator is for the full treatment, not a single step.
 
 ## Steps
 
-1. **Switch to the target project.** `loom adopt` resolves the target
+1. **Switch to the target project.** `loom-adopt` resolves the target
    via the same precedence chain as `/audit-project`: explicit
    `--root <path>` flag wins, then cwd's git root, then cwd itself. The
    resolved root is forwarded verbatim to every delegated primitive, so
@@ -42,7 +44,7 @@ orchestrator is for the full treatment, not a single step.
    ```bash
    cd /path/to/brownfield-repo          # implicit cwd
    # or
-   loom adopt --root /path/to/brownfield-repo   # cross-project from anywhere
+   # pass --root /path/to/brownfield-repo as a skill argument
    ```
 
 2. **Initialize beads if it isn't already.** A brownfield repo often has
@@ -53,20 +55,13 @@ orchestrator is for the full treatment, not a single step.
    bd init      # only if .beads/ does not already exist
    ```
 
-3. **Run the orchestrator.** `loom adopt` carries
-   `disable-model-invocation: true` — it fires only when you type the
-   slash command. No recipe, hook, or subagent triggers it for you.
+3. **Run the orchestrator.** The `loom-adopt` skill is manual-only. No
+   recipe, hook, or subagent triggers it for you. It isn't available
+   until it returns to the Loom plugin.
 
-   ```text
-   loom adopt
-   ```
-
-   Optionally pin the wing the mine + constitution phases use (it
-   defaults to the basename of the root, used verbatim):
-
-   ```text
-   loom adopt --wing my-project
-   ```
+   Optionally pin the wing the mine + constitution phases use with the
+   skill argument `--wing my-project` (it defaults to the basename of
+   the root, used verbatim).
 
 4. **Watch the dynamic phase enumeration.** Before the run, the
    orchestrator probes which primitives are installed in your loom
@@ -101,7 +96,7 @@ orchestrator is for the full treatment, not a single step.
    Diataxis-shaped MkDocs docs tree. This phase delegates wholesale to
    the docs-scaffold skill, which owns its own per-file approval gate —
    see [Scaffold a managed project's docs](scaffold-managed-project-docs.md)
-   for the full M1–M6 walkthrough. `loom adopt` hands off and relays the
+   for the full M1–M6 walkthrough. `loom-adopt` hands off and relays the
    summary. A refusal (non-loom target, a `docs/.no-diataxis` opt-out
    marker, or an existing generated `docs/` tree) is relayed as the P3
    outcome, not treated as an orchestrator error — it's a
@@ -124,14 +119,14 @@ orchestrator is for the full treatment, not a single step.
 
    - It then **stops and waits** for your explicit go-ahead. Only after
      you confirm does the paid LLM salience+draft pass run and file the
-     drawers. `loom adopt` does not pre-confirm or bypass this gate —
+     drawers. `loom-adopt` does not pre-confirm or bypass this gate —
      the two gates compose; neither substitutes for the other.
 
    If the preview is too expensive, decline and re-run with
    `--max-units` or `--since` to tighten the scope (the mine's flags are
    documented on the
    [loom-mine-history reference](../reference/loom-mine-history.md#flags)).
-   On a **re-run** of `loom adopt`, P4 mines **incrementally via the
+   On a **re-run** of `loom-adopt`, P4 mines **incrementally via the
    watermark** — only history past the last-mined point — so re-adoption
    never re-files an already-captured decision.
 
@@ -166,7 +161,7 @@ orchestrator is for the full treatment, not a single step.
     to its own section. This report is the single artifact you read to
     know what the pass did and did not do.
 
-11. **Review and commit.** `loom adopt` does not commit on your behalf
+11. **Review and commit.** `loom-adopt` does not commit on your behalf
     beyond what the delegated primitives' own hooks do. Review the infra
     files, the scaffolds, and the constitution; commit them in coherent
     chunks. Then verify the docs build before pushing:
@@ -207,7 +202,7 @@ ran, which skipped, and why.
 
 ## Refresh an already-adopted project
 
-`loom adopt` is **idempotent** — re-running it on an already-adopted
+`loom-adopt` is **idempotent** — re-running it on an already-adopted
 project is the supported "refresh to current loom standards" path:
 
 - **P1** re-audits and finds its onboarding items skip-satisfied (the
@@ -226,11 +221,7 @@ re-walking the completed ones.
 If a run is interrupted — you answered `stop`, or the session crashed
 mid-phase — the run-state file
 (`<root>/.claude/loom-adopt-state.json`, gitignored) records the
-unfinished phase. Pick up where it left off with:
-
-```text
-loom adopt --resume
-```
+unfinished phase. Pick up where it left off with the skill argument `--resume`.
 
 `--resume` jumps straight to the unfinished phase, treating the
 already-`done` phases as skip-satisfied. (A plain re-run reaches the same
