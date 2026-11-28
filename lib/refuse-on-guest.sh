@@ -19,7 +19,7 @@
 #       the start dir, matching the calling hook/skill's cwd.
 #     - If guest active: prints
 #         Guest mode active — refusing <action-name>.
-#         <override-hint or "Run /loom-guest off to override.">
+#         <override-hint or "Run loom guest off to override.">
 #       to stderr, returns 1.
 #     - If inactive: returns 0, no output.
 #     - Missing action-name arg returns 2 (usage error).
@@ -31,7 +31,7 @@ __rog_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 refuse_if_guest() {
   local action="${1:-}"
-  local hint="${2:-Run /loom-guest off to override.}"
+  local hint="${2:-Run loom guest off to override.}"
 
   if [ -z "$action" ]; then
     echo "refuse_if_guest: usage: refuse_if_guest <action-name> [<override-hint>]" >&2

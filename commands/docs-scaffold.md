@@ -13,7 +13,7 @@ it errors (exit 1), stop immediately and surface the printed message
 to the user. Guest mode (loom-guest) intentionally suppresses
 in-tree writes from loom primitives; running `/docs-scaffold` would
 write a docs/ tree into the host repo, defeating the point. Run
-`/loom-guest off` first if the scaffold is genuinely intended.
+`loom guest off` first if the scaffold is genuinely intended.
 
 Step 1: confirm the resolved root (`--root` if given, else cwd's
 git root) is loom-managed (`.claude/workflow.json` present). If

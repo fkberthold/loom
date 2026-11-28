@@ -4,7 +4,7 @@
 > mines a repo's git/PR history for design rationale that was stated
 > in-flight but never captured, then files the salient survivors as
 > `provenance:mined` decision drawers in the project's **own**
-> MemPalace wing. It is the P4 phase of [`/loom-adopt`](loom-adopt.md)
+> MemPalace wing. It is the P4 phase of [`loom adopt`](loom-adopt.md)
 > and also stands alone as a primitive you run directly.
 
 A greenfield loom project accretes its decision record as it grows —

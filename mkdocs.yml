@@ -137,8 +137,6 @@ nav:
           - /docs-scaffold: reference/slash-commands/docs-scaffold.md
           - /explore: reference/explore.md
           - /lineage: reference/slash-commands/lineage.md
-          - /loom-adopt: reference/loom-adopt.md
-          - /loom-guest: reference/slash-commands/loom-guest.md
           - /loom-mine-history: reference/loom-mine-history.md
           - /loom-upstream-gc: reference/slash-commands/loom-upstream-gc.md
           - /research-a-bead: reference/slash-commands/research-a-bead.md

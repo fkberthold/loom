@@ -1,6 +1,6 @@
 # The Loom plugin
 
-Loom ships as one Claude Code plugin, off by default. The `loom` CLI switches it on per repo. This page collects what the plugin system actually does, then (as the build lands) the state commands, check format, exceptions and log.
+Loom ships as one Claude Code plugin, off by default. The `loom` CLI switches it on per repo. This page covers the three repo states, the state commands, the check file format, exceptions, the log and report, and how to develop loom itself. It opens with what the plugin system does, as probed.
 
 ## Probe results
 
@@ -28,3 +28,148 @@ Two side facts:
 - Install once at user scope. The plugin stays off everywhere until a repo's settings say `true`, and a repo's `true` beats the user `false` that install writes (Q2, Q5).
 - Worker exceptions verify against `transcript_path` as given, since a worker's hook already gets the main transcript (Q4).
 - Developing loom: add `~/repos/loom` as the `loom` marketplace at user scope. Edits load at the next session or `/reload-plugins` (Q8), and a committed GitHub declaration doesn't displace it (Q9).
+
+## Repo states
+
+A repo is Off, Adopted or Guest, and Off is the default. Loom installs once at user scope and stays off everywhere until a repo turns it on. In an Off repo the dispatcher exits 0 with no output and writes nothing.
+
+| | Off | Adopted | Guest |
+|---|---|---|---|
+| Plugin enabled | nowhere | project scope, committed | local scope, never committed |
+| Settings | none | `.claude/settings.json`, committed | `.claude/settings.local.json`, excluded |
+| Loom config | none | `.claude/workflow.json` with `"state": "adopted"` and `loom_added`, committed | `.claude/workflow.json` with its guest block, excluded |
+| Rules file | none | `.claude/rules/loom-process.md`, committed | same file, excluded |
+| Beads | whatever the repo has | `.beads/`, committed | personal workspace, the host's own `.beads/`, or none |
+| Git hooks | none | pre-commit | pre-commit, commit-msg, pre-push |
+
+"Excluded" means listed in the `# BEGIN LOOM` block of `info/exclude` in the common git directory. Git never commits that file.
+
+State resolves through the common git directory, not the worktree's files. A Guest repo's config is untracked, so a new worktree wouldn't have it. Resolving through the common directory means a worker in a worktree still sees the right state, and every worktree of a repo shares one repo key.
+
+One side effect: Guest's exclude block also hides the host's own new files under `docs/superpowers/` while Guest is on.
+
+## State commands
+
+The `loom` CLI switches a repo between states. It never prompts, so every choice is a flag. Run it as `! loom adopt` in a session, or in a terminal.
+
+| Command | Effect |
+|---|---|
+| `loom adopt` | Makes the repo Adopted. Writes the settings, config and rules file for you to commit, sets up beads and installs the pre-commit hook. |
+| `loom guest --beads=personal\|host\|none` | Makes the repo Guest. Nothing it writes gets committed. Without `--beads` it lists the choices and stops. |
+| `loom off [--remove-tracked]` | Turns Loom off. Removes what Guest wrote. An Adopted repo commits its Loom files, so it needs `--remove-tracked`, which removes them from the working tree. You then commit the removal. `.beads/` stays. |
+| `loom status` | Reports the state, whether the plugin is installed and enabled at the right scope, and what's missing. |
+| `loom exception <check> (--target T \| --last-deny)` | Records an exception request. See [Exceptions](#exceptions). |
+
+Each state command is safe to run twice. Adopt records what it added under `loom_added` in `.claude/workflow.json`. `loom off --remove-tracked` takes out only those entries, so other content in `.claude/settings.json` stays and the file ends byte-for-byte equal to how it started.
+
+`--beads=host` needs a `.beads` folder in the repo. `--beads=personal` keeps a workspace at `~/.loom/guests/<repo-key>/.beads`.
+
+### Guest refusals
+
+`loom guest` writes nothing tracked and exits 1 with a message when any of these hold:
+
+- the hooks directory sits outside the repo's own git directory (a global `core.hooksPath`, or husky's in-tree folder)
+- the repo is bare and has worktrees
+- the repo is a submodule
+- a Loom path is tracked, or can't be ignored
+
+### Guest guards
+
+Guest installs three git hooks, each chained with any hook already there.
+
+- **pre-commit** refuses staged Loom files. That's anything in the exclude block plus `.beads/`, `.claude/workflow.json`, `.claude/rules/loom-*`, `.claude/requirements.yaml` and `docs/superpowers/`. With `--beads=host`, `.beads/` is allowed.
+- **commit-msg** refuses Loom-specific references in the message. It leaves attribution lines alone.
+- **pre-push** refuses a branch whose name carries a personal-workspace bead ID.
+
+### Adopted repos travel
+
+An Adopted repo's committed settings name the `loom` marketplace, so a fresh clone can find the plugin. Git never carries hooks, so after a clone one `loom adopt` installs them and confirms the plugin is installed and loaded. Loom changes reach other machines only once they're pushed.
+
+## The dispatcher
+
+`plugin/hooks/hooks.json` registers one command each for PreToolUse, PostToolUse and SessionStart. On each call the dispatcher:
+
+1. reads the input JSON once
+2. resolves the repo state and exits at once if Off
+3. loads the checks registered for the event, in filename order
+4. matches each check on tool name plus an optional pattern, before starting it
+5. runs the matching checks in order
+
+The first deny wins and ends the run. Context text from several checks is combined. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
+
+## Check files
+
+A check is one executable file in `plugin/checks/`, named `<NN>-<check>.<ext>`, with a header of `# field: value` lines at the top.
+
+| Field | Meaning |
+|---|---|
+| `check` | The check's name. Must match the filename without its number prefix and extension. |
+| `event` | `PreToolUse`, `PostToolUse` or `SessionStart`. |
+| `tools` | A regex on the tool name. Required for the two tool events. |
+| `match` | Optional. `path <glob>` or `command <regex>`. |
+| `fail` | `open` or `closed`. What a crash of this check means. |
+| `reason` | One sentence on why the check exists. |
+| `added` | The date and the piece that added it. |
+| `priority` | An integer. Required for SessionStart, where checks share one budget. |
+
+Example:
+
+```
+# check: intent-apply-gate
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit|Bash
+# match: path .claude/requirements.yaml
+# fail: closed
+# reason: No requirement goes active without the owner's reply on that item.
+# added: 2026-11-28, intent layer phase 1
+```
+
+A check reads the parsed input on stdin. Its exit code is the answer.
+
+| Exit | Meaning |
+|---|---|
+| 0, no output | Allow. |
+| 0, with stdout | Allow, and add the text as context. |
+| 2 | Deny. The one stderr line names the next step. |
+| anything else | A crash. The check's `fail` field decides, and the run is logged as an error. |
+
+A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field.
+
+## Exceptions
+
+An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
+
+1. A deny tells the agent to ask the owner, naming the check and why it may be wrong here.
+2. If the owner agrees, they type `loom allow <check>` in the session.
+3. The agent records the request with `loom exception <check> --last-deny`, or `--target` for a command or path.
+4. On retry, the dispatcher checks that the owner's typed phrase appears in the main session's transcript, allows the call once and marks the request used.
+
+Each phrase buys one grant. Matching is on a hash of the full command or path, so a changed command needs a new request. Only text the owner typed or pasted counts. Tool results, hook output and system reminders don't.
+
+A blocked worker reports to the main session instead of asking. The main session asks the owner and records the request, and the worker then retries. The dispatcher verifies against the main session's transcript, which a worker's hook receives as `transcript_path` (Q4). If the transcript format changes and verification can't read it, the call stays denied and the log shows a `verify-format` error.
+
+Requests live in `~/.loom/state/<repo-key>/exceptions.jsonl`.
+
+## Log and report
+
+Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean.
+
+`loom-hook-report` summarizes each check: fires, denies, exceptions, errors and dodges. A dodge is a deny followed within 3 calls by a switch to another tool.
+
+```
+loom-hook-report [--repo-key KEY] [--since DATE] [--json]
+```
+
+The SessionStart status line adds a nudge when a check has 3 or more exceptions or dodges in 14 days. Whether to fix or drop the check is the owner's call, so it's a nudge and not a gate.
+
+## Developing loom
+
+To work on loom itself, add `~/repos/loom` as the `loom` marketplace at user scope:
+
+```
+claude plugin marketplace add ~/repos/loom --scope user
+```
+
+Edits load at the next session or `/reload-plugins`, and `claude plugin update` isn't needed (Q8). A committed GitHub declaration of the same marketplace in a repo's settings doesn't displace the local one (Q9).
+
+The plugin manifest sets `"defaultEnabled": false`, and the plugin id is `loom@loom`. The suite runs with `script/test`, and the spine's tests are `lib/tests/spine-*.test.sh`.

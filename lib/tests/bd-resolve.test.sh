@@ -7,9 +7,10 @@
 #   - Guest + bd_mode=personal:        BEADS_DIR=$HOME/.loom/guests/<repo-key>/.beads
 #   - Guest + bd_mode=none:            BEADS_DIR is NOT exported (no bd at all)
 #
-# Also covers `loom-guest on --personal-bd` running `bd init` against the
-# external workspace so that `BEADS_DIR` resolution actually has a populated
-# db waiting for it.
+# The guest state is set up with workflow_config_guest_on (the helper
+# below), the same lib call the old loom-guest script made. Personal mode
+# also runs `bd init` against the external workspace so `BEADS_DIR`
+# resolution has a populated db waiting for it.
 #
 # Run:  bash lib/tests/bd-resolve.test.sh
 
@@ -17,7 +18,8 @@ set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LIB="$LOOM_ROOT/lib/loom-bd-env.sh"
-GUEST_SCRIPT="$LOOM_ROOT/scripts/loom-guest"
+# shellcheck source=/dev/null
+. "$LOOM_ROOT/lib/workflow-config.sh"
 
 passed=0
 failed=0
@@ -39,6 +41,21 @@ mk_repo_with_host_bd() {
   d=$(mk_repo)
   mkdir -p "$d/.beads"
   printf '%s' "$d"
+}
+
+# Turn guest mode on in $1 with bd mode $2 (host|personal|none).
+guest_on() {
+  local d="$1" mode="$2" key base sha8
+  base=$(basename "$d")
+  sha8=$(printf '%s' "$d" | sha1sum | cut -c1-8)
+  key="$base-$sha8"
+  (cd "$d" && workflow_config_guest_on "$mode" "$key" >/dev/null 2>&1)
+  if [ "$mode" = personal ] && command -v bd >/dev/null 2>&1; then
+    mkdir -p "$HOME/.loom/guests/$key"
+    (cd "$HOME/.loom/guests/$key" && BD_NON_INTERACTIVE=1 bd init \
+      --non-interactive --skip-hooks --skip-agents --role maintainer \
+      --prefix "guest-$key" >/dev/null 2>&1) || true
+  fi
 }
 
 # Source the lib in a subshell rooted at $1 (cwd) and echo BEADS_DIR (or
@@ -78,7 +95,7 @@ rm -rf "$repo"
 
 # Test 3: guest + bd_mode=host → BEADS_DIR not set (cwd discovery wins)
 repo=$(mk_repo_with_host_bd)
-(cd "$repo" && "$GUEST_SCRIPT" on >/dev/null 2>&1) || true
+guest_on "$repo" host
 got=$(resolve_in "$repo")
 if [ -z "$got" ]; then
   pass "guest + host bd_mode: BEADS_DIR not exported"
@@ -91,7 +108,7 @@ rm -rf "$repo"
 repo=$(mk_repo)
 HOME_BACKUP="$HOME"
 export HOME="$(mktemp -d)"
-(cd "$repo" && "$GUEST_SCRIPT" on --personal-bd >/dev/null 2>&1) || true
+guest_on "$repo" personal
 repo_key=$(jq -r '.guest.repo_key' "$repo/.claude/workflow.json" 2>/dev/null)
 expected="$HOME/.loom/guests/$repo_key/.beads"
 got=$(resolve_in "$repo")
@@ -106,7 +123,7 @@ rm -rf "$repo"
 
 # Test 5: guest + bd_mode=none → BEADS_DIR not set
 repo=$(mk_repo)
-(cd "$repo" && "$GUEST_SCRIPT" on --no-bd >/dev/null 2>&1) || true
+guest_on "$repo" none
 got=$(resolve_in "$repo")
 if [ -z "$got" ]; then
   pass "guest + no-bd mode: BEADS_DIR not exported"
@@ -115,34 +132,14 @@ else
 fi
 rm -rf "$repo"
 
-# Test 6: loom-guest on --personal-bd actually initializes a bd workspace
-# (so that bd commands resolved via BEADS_DIR will find a populated db).
-# We assert the externally-initialized .beads/ contains an embeddeddolt
-# directory — bd init's hallmark output.
-repo=$(mk_repo)
-HOME_BACKUP="$HOME"
-export HOME="$(mktemp -d)"
-out=$(cd "$repo" && "$GUEST_SCRIPT" on --personal-bd 2>&1)
-repo_key=$(jq -r '.guest.repo_key' "$repo/.claude/workflow.json" 2>/dev/null)
-ext="$HOME/.loom/guests/$repo_key/.beads"
-if [ -d "$ext/embeddeddolt" ]; then
-  pass "on --personal-bd: bd init populates external workspace"
-else
-  fail "on --personal-bd: bd init populates external workspace" \
-       "ext=$ext contents=$(ls -la "$ext" 2>&1) out=$out"
-fi
-rm -rf "$HOME"
-export HOME="$HOME_BACKUP"
-rm -rf "$repo"
-
-# Test 7: end-to-end — after `on --personal-bd`, sourcing the env lib and
+# Test 7: end-to-end — after a personal-beads guest setup, sourcing the env lib and
 # running `bd where` reports the external workspace, NOT the cwd's host
 # tracker (if any). This is the load-bearing assertion of the whole bead.
 if command -v bd >/dev/null 2>&1; then
   repo=$(mk_repo_with_host_bd)
   HOME_BACKUP="$HOME"
   export HOME="$(mktemp -d)"
-  (cd "$repo" && "$GUEST_SCRIPT" on --personal-bd >/dev/null 2>&1) || true
+  guest_on "$repo" personal
   repo_key=$(jq -r '.guest.repo_key' "$repo/.claude/workflow.json" 2>/dev/null)
   expected="$HOME/.loom/guests/$repo_key/.beads"
   out=$(

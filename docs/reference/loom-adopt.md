@@ -1,7 +1,7 @@
 # loom-adopt — reference
 
 > One-shot "make this repo fully loom-standard" orchestrator.
-> `/loom-adopt` composes the loom adoption primitives — audit-project,
+> `loom adopt` composes the loom adoption primitives — audit-project,
 > scripts-scaffold, [`/docs-scaffold`](../how-to/scaffold-managed-project-docs.md),
 > [history-mine](loom-mine-history.md), and the constitution surface —
 > into a single dependency-ordered, per-phase-gated pass. It is an
@@ -11,7 +11,7 @@
 
 Adopting loom on a brownfield repo used to mean running five primitives
 by hand, in the right order, remembering which depend on which.
-`/loom-adopt` collapses that into one gated pass. It is to the adoption
+`loom adopt` collapses that into one gated pass. It is to the adoption
 primitives what `/working-a-bead` is to the activity recipes: a router
 that sequences them, gates between them, and reports across them. It
 doubles as a "refresh to current loom standards" pass — re-running it on
@@ -21,7 +21,7 @@ only what is new.
 ## Governing postures
 
 - **DRY composition.** Every phase delegates **wholesale** to the
-  primitive that owns it. `/loom-adopt` never re-enumerates the audit
+  primitive that owns it. `loom adopt` never re-enumerates the audit
   checklist, never re-implements the scaffold logic, never re-derives
   the mine's cost gate. When you want to know what a phase does, read
   the owning primitive's skill — not this orchestrator. (Forking those
@@ -84,7 +84,7 @@ For each phase in the dynamically-enumerated list:
 3. **Run.** Delegate to the owning primitive. The delegated primitive
    owns its **own** internal interactivity — P1's per-item audit gate,
    P3's per-file scaffold approval, P4's two-pass cost-preview gate.
-   `/loom-adopt` does not re-implement or override those.
+   `loom adopt` does not re-implement or override those.
 4. **Show.** Surface the delegated primitive's result summary verbatim.
 5. **Proceed.** Move to the next phase's announce/confirm beat.
 
@@ -94,7 +94,7 @@ P4 (history-mine) carries **two gates that compose**: the per-phase
 `confirm` beat authorizes *entering* P4, and the
 [`/loom-mine-history`](loom-mine-history.md) **two-pass cost-preview
 gate** inside P4 is a second, finer gate that still requires its own
-explicit go-ahead before any spend. `/loom-adopt` does not bypass,
+explicit go-ahead before any spend. `loom adopt` does not bypass,
 pre-confirm, or re-implement the cost gate — neither gate substitutes
 for the other.
 
@@ -111,11 +111,11 @@ watermark.
   history past the last-mined point — see
   [history-mine](loom-mine-history.md)); P2/P3/P5 re-detect existing
   scaffold/docs/constitution and present only the genuinely-missing
-  pieces. This is what makes `/loom-adopt` double as a "refresh"
+  pieces. This is what makes `loom adopt` double as a "refresh"
   pass.
 - **Resumable after interruption.** If a run is interrupted (`stop`, or
   a crash), the run-state file records the unfinished phase. A later
-  `/loom-adopt --resume` resumes at that phase, treating already-`done`
+  `loom adopt --resume` resumes at that phase, treating already-`done`
   phases as skip-satisfied. Without `--resume`, a plain re-run still
   reaches the same end-state (idempotent); `--resume` is the
   unambiguous "pick up where the crash left off" entry.
@@ -182,7 +182,7 @@ pass did and did not do.
 | Walking a brownfield adoption end-to-end (audit → scaffold → mine) | [Adopt a brownfield project](../how-to/adopt-a-brownfield-project.md) |
 | P3 primitive — the Diataxis docs scaffold | [Scaffold a managed project's docs](../how-to/scaffold-managed-project-docs.md) |
 | Why mined drawers carry `provenance:mined` | [Provenance](../explanation/provenance.md) |
-| Command (manual-only entry point) | `commands/loom-adopt.md` |
+| Entry point | [Loom plugin reference](loom-plugin.md) |
 
 ## Skill source
 

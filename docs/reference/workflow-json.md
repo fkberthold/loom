@@ -34,7 +34,7 @@ those two libs.
 |---|---|---|---|
 | [`.v`](#v) | integer | `1` | (reserved — version marker) |
 | [`.mode`](#mode) | `"full"` \| `"light"` \| `"off"` | `"full"` | `workflow_resolve_mode`, every blocking hook, the recipes, the status line |
-| [`.guest`](#guest) | object | absent | `workflow_config_guest_*`, `/loom-guest`, session-startup |
+| [`.guest`](#guest) | object | absent | `workflow_config_guest_*`, `loom guest`, session-startup |
 | [`.deploy`](#deploy) | string | absent | `workflow_resolve_deploy`, `loom-print-deploy-hint`, `/wrap-up` §6, `/audit-project` |
 
 All fields are optional. A minimal valid file is just
@@ -92,7 +92,7 @@ Shape:
 | `repo_key` | string | `<basename>-<sha8>` identifier for the host repo; namespaces the personal bd workspace and guest state. |
 
 Don't hand-edit this block — toggle it through the
-[`/loom-guest`](../how-to/guest-mode.md) slash command, which calls
+[`loom guest`](../how-to/guest-mode.md) slash command, which calls
 `workflow_config_guest_on` / `workflow_config_guest_off`. Activating
 guest mode also adds `.claude/workflow.json` to the host's
 `.git/info/exclude` so the `.guest` marker stays invisible to the
@@ -130,7 +130,7 @@ why-a-wrapper rationale.
 
 ### Via slash commands (preferred)
 
-- **`.guest`** — `/loom-guest on` / `/loom-guest off` (with
+- **`.guest`** — `loom guest on` / `loom guest off` (with
   `--personal-bd` / `--no-bd` variants). Never hand-edit the guest
   block.
 - **`.deploy`** — `/audit-project --check=deploy` walks you through
@@ -192,8 +192,8 @@ personal workspace, with no deploy hint:
 | Field | Consumer | What it does with it |
 |---|---|---|
 | `.mode` | `workflow_resolve_mode` (`lib/workflow-mode.sh`) | resolves `full`/`light`/`off`; gates every blocking hook, the recipes, and the status line |
-| `.guest.active` | `workflow_config_guest_active`, session-startup, `/loom-guest status` | detects whether guest mode is live |
-| `.guest.bd_mode` | `/loom-guest`, bd routing | picks the bead workspace (`host`/`personal`/`none`) |
+| `.guest.active` | `workflow_config_guest_active`, session-startup, `loom guest status` | detects whether guest mode is live |
+| `.guest.bd_mode` | `loom guest`, bd routing | picks the bead workspace (`host`/`personal`/`none`) |
 | `.guest.repo_key` | guest state namespacing | keys the personal bd workspace + guest exclude entries |
 | `.deploy` | `workflow_resolve_deploy`, [`loom-print-deploy-hint`](loom-print-deploy-hint.md), `/wrap-up` §6 | renders the surface-only deploy hint |
 | `.deploy` | `workflow_config_deploy_state`, `/audit-project` | three-state lifecycle drives the audit re-prompt decision |
