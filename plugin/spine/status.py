@@ -1,0 +1,61 @@
+"""SessionStart status line and its issue sources (loom-4xuv)."""
+import calendar
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import log  # noqa: E402
+
+MAX_ISSUES = 3
+
+
+def _marker(state):
+    return os.path.join(log.state_dir(state.repo_key), "last-session-start")
+
+
+def _epoch(ts):
+    try:
+        return calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S")) + \
+            int(ts[20:23] or 0) / 1000.0
+    except (TypeError, ValueError, IndexError):
+        return 0.0
+
+
+def touch_marker(state):
+    path = _marker(state)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w"):
+        pass
+    now = time.time()
+    os.utime(path, (now, now))
+
+
+def _error_count(state):
+    try:
+        since = os.stat(_marker(state)).st_mtime
+    except OSError:
+        since = 0.0
+    n = 0
+    for rec in log.read(state.repo_key) or ():
+        if rec.get("kind") == "error" and _epoch(rec.get("ts")) > since:
+            n += 1
+    return n
+
+
+def issues(state):
+    out = []
+    n = _error_count(state)
+    if n:
+        out.append("%d hook errors since the last session. Run loom-hook-report." % n)
+    return out
+
+
+def line(state, n_checks):
+    parts = ["Loom: %s. Checks: %d." % (state.name, n_checks)]
+    found = issues(state)
+    parts.extend(found[:MAX_ISSUES])
+    if len(found) > MAX_ISSUES:
+        parts.append("Run loom status for more.")
+    return " ".join(parts)
