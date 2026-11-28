@@ -30,31 +30,45 @@ _guard_id_regex() {
   printf '%s' "$re"
 }
 
+# _guard_tmp_git ARGS... runs git with none of the hook's repo redirects, for
+# a throwaway repo. Git exports GIT_DIR and friends to hooks, and without this
+# an init here would rewrite the host repo's config.
+_guard_tmp_git() {
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+    -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES \
+    -u GIT_PREFIX git "$@"
+}
+
 guard_pre_commit() {
-  local mode tmp hit="" f pat
+  local mode tmp f has_block=0
+  local -a hit=()
   mode="$(guard_field bd_mode)"
   tmp="$(mktemp -d)"
-  git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR > "$tmp/staged"
   # The exclude block's patterns, matched by a throwaway repo that has only them.
-  git init -q "$tmp/m" 2> /dev/null
-  exclude_patterns > "$tmp/m/.git/info/exclude" 2> /dev/null
-  while IFS= read -r f; do
+  if [ -n "$(exclude_patterns 2> /dev/null)" ]; then
+    if _guard_tmp_git init -q "$tmp/m" 2> /dev/null; then
+      exclude_patterns > "$tmp/m/.git/info/exclude" 2> /dev/null
+      has_block=1
+    fi
+  fi
+  while IFS= read -r -d '' f; do
     [ -n "$f" ] || continue
     case "$f" in
-      .beads/*) [ "$mode" = host ] && continue; hit="$hit$f"$'\n'; continue ;;
-      .claude/workflow.json | .claude/rules/loom-* | .claude/requirements.yaml | docs/superpowers/* | .superpowers/*)
-        hit="$hit$f"$'\n'; continue ;;
+      .beads | .beads/*) [ "$mode" = host ] && continue; hit+=("$f"); continue ;;
+      .claude/workflow.json | .claude/rules/loom-* | .claude/requirements.yaml | \
+        docs/superpowers | docs/superpowers/* | .superpowers | .superpowers/*)
+        hit+=("$f"); continue ;;
     esac
-    if [ -s "$tmp/m/.git/info/exclude" ]; then
-      pat="$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE git -C "$tmp/m" -c core.excludesFile=/dev/null check-ignore --no-index -- "$f" 2> /dev/null)"
-      [ -n "$pat" ] && hit="$hit$f"$'\n'
+    if [ "$has_block" = 1 ] &&
+      _guard_tmp_git -C "$tmp/m" -c core.excludesFile=/dev/null check-ignore -q --no-index -- "$f" 2> /dev/null; then
+      hit+=("$f")
     fi
-  done < "$tmp/staged"
+  done < <(git diff --cached --name-only -z --diff-filter=ACMR)
   rm -rf "$tmp"
-  [ -z "$hit" ] && return 0
+  [ ${#hit[@]} -eq 0 ] && return 0
   {
     echo "Loom refused this commit. These staged files are Loom's:"
-    printf '%s' "$hit" | sed 's/^/  /'
+    printf '  %s\n' "${hit[@]}"
     echo "Guest mode keeps Loom's files out of this repo. Unstage them with git restore --staged <file>."
   } >&2
   return 1
@@ -77,7 +91,7 @@ guard_commit_msg() {
 # guard_pre_push reads git's pre-push lines on stdin.
 guard_pre_push() {
   local re lsha rref name bad=""
-  re="$(_guard_id_regex)"
+  re='\bloom\b|'"$(_guard_id_regex)"
   while read -r _ lsha rref _; do
     [ -n "$rref" ] || continue
     case "$lsha" in *[!0]*) ;; *) continue ;; esac # a delete is always fine

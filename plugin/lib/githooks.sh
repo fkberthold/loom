@@ -22,7 +22,7 @@ _githooks_shim() {
 #!/usr/bin/env bash
 # loom-shim v1. Loom manages this file. \`loom off\` removes it.
 LOOM_BIN='$2'
-LOOM_STATE_AT_INSTALL='$1'
+export LOOM_STATE_AT_INSTALL='$1'
 if [ -x "\$LOOM_BIN" ]; then exec "\$LOOM_BIN" git-hook $3 "\$@"; fi
 echo "Loom's CLI is missing at \$LOOM_BIN." >&2
 if [ "\$LOOM_STATE_AT_INSTALL" = guest ]; then
@@ -34,20 +34,24 @@ exit 0
 SHIM
 }
 
-# _githooks_tracked_dir DIR succeeds when DIR is in the work tree and git tracks files in it.
-_githooks_tracked_dir() {
-  local dir="$1" top
+# _githooks_in_tree DIR succeeds when DIR is inside the work tree but outside
+# the git dir. Shims there are files a careless add commits, and husky-style
+# stubs there break when renamed.
+_githooks_in_tree() {
+  local dir="$1" top common
   top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
-  case "$dir/" in "$top"/*) ;; *) return 1 ;; esac
-  [ -n "$(git ls-files -- "$dir" | head -1)" ]
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null)"
+  case "$dir/" in "$common"/*) return 1 ;; esac
+  case "$dir/" in "$top"/*) return 0 ;; esac
+  return 1
 }
 
 githooks_install() {
   local state="$1" bin="$2" dir name want hook
   shift 2
   dir="$(githooks_dir)" || return 1
-  if _githooks_tracked_dir "$dir"; then
-    echo "The hooks folder $dir is tracked by git, so Loom won't write into it. The guards stay missing here." >&2
+  if _githooks_in_tree "$dir"; then
+    echo "The hooks folder $dir is inside the work tree, so Loom won't write into it. The guards stay missing here." >&2
     return 1
   fi
   mkdir -p "$dir"
@@ -127,6 +131,11 @@ githooks_run() {
   export LOOM_STATE_JSON
   state="$(printf '%s' "$LOOM_STATE_JSON" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("name",""))' 2> /dev/null)"
   rc=0
+  if [ "${LOOM_STATE_AT_INSTALL:-}" = guest ] && [ "$state" != guest ]; then
+    echo "Loom can't confirm the repo state, and these guards were installed for Guest mode. Run loom guest or loom off." >&2
+    [ -n "$input" ] && rm -f "$input"
+    return 1
+  fi
   if [ "$state" = guest ]; then
     fn="guard_${name//-/_}"
     if [ -n "$input" ]; then "$fn" "$@" < "$input"; else "$fn" "$@"; fi

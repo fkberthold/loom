@@ -249,6 +249,97 @@ newrepo ss2 guest
 printf '{"cwd":"%s","session_id":"s1"}' "$R" | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > "$TMP/ss3.out" 2>/dev/null
 check "guest says loom guest" 'grep -q "Ask the owner to run loom guest" "$TMP/ss3.out" && grep -q "git hooks aren.t installed" "$TMP/ss3.out"'
 
+echo "==> fix round 1"
+# 1a. a guest commit from a linked worktree must not touch the common config
+newrepo iso guest
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+git worktree add -q "$TMP/iso-linked" -b isoside
+( cd "$TMP/iso-linked" && echo ok > fine.txt && git add fine.txt && git commit -q -m "Fine" ) > /dev/null 2> "$TMP/ie"
+check "linked worktree clean commit passes" '[ $? -eq 0 ]'
+git commit -q --allow-empty -m "In main" > /dev/null 2> "$TMP/ie2"
+check "main checkout still commits afterwards" '[ $? -eq 0 ]'
+check "common config core.bare not true" '[ "$(git config --file "$R/.git/config" --get core.bare)" != true ]'
+check "common config has no core.worktree" '! git config --file "$R/.git/config" --get core.worktree > /dev/null'
+# 1b. the exclude-block check still refuses from a linked worktree
+exclude_add 'secret/' > /dev/null
+( cd "$TMP/iso-linked" && mkdir -p secret && echo x > secret/n.md && git add -f secret/n.md && git commit -q -m "Leak" ) > /dev/null 2> "$TMP/ie3"
+check "exclude block refuses from linked worktree" '[ $? -ne 0 ] && grep -q "secret/n.md" "$TMP/ie3"'
+
+# 2. any in-tree hooks dir is refused, tracked or not
+newrepo untracked guest
+git config core.hooksPath .githooks
+mkdir -p .githooks && printf '#!/bin/sh\nexit 0\n' > .githooks/pre-commit && chmod +x .githooks/pre-commit
+before="$(git status --porcelain --ignored)"
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null 2> "$TMP/u.err"
+RC=$?
+check "untracked in-tree hooks dir refused" '[ $RC -eq 1 ] && [ -s "$TMP/u.err" ]'
+check "untracked dir left alone" '[ "$(git status --porcelain --ignored)" = "$before" ] && [ ! -e .githooks/pre-commit.loom-chained ] && [ ! -e .githooks/commit-msg ]'
+newrepo ignored guest
+git config core.hooksPath .husky/_
+mkdir -p .husky/_ && echo '*' > .husky/_/.gitignore
+before="$(git status --porcelain --ignored)"
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null 2> "$TMP/i.err"
+RC=$?
+check "ignored in-tree hooks dir refused" '[ $RC -eq 1 ] && [ -s "$TMP/i.err" ]'
+check "ignored dir left alone" '[ "$(git status --porcelain --ignored)" = "$before" ] && [ ! -e .husky/_/pre-commit ]'
+
+# 3. odd file names
+newrepo names guest
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null
+mkdir -p .superpowers
+printf x > ".superpowers/a	b.md"
+printf x > '.superpowers/c"d.md'
+git add -f .superpowers
+commit_rc -m "Odd names"
+check "tab and quote names refused" '[ $RC -ne 0 ]'
+git restore --staged .superpowers
+
+# 4. a symlink named .superpowers
+newrepo link guest
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null
+ln -s /tmp .superpowers
+git add -f .superpowers
+commit_rc -m "Link"
+check "symlink named .superpowers refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "superpowers"'
+git rm -q --cached .superpowers
+mkdir -p docs && ln -s /tmp docs/superpowers
+git add -f docs/superpowers
+commit_rc -m "Link docs"
+check "symlink named docs/superpowers refused" '[ $RC -ne 0 ]'
+git rm -q --cached docs/superpowers
+
+# 5. pre-push refuses a branch named loom
+newrepo pushloom guest personal
+git init -q --bare "$TMP/remote2.git"
+git remote add origin "$TMP/remote2.git"
+githooks_install guest "$LOOM_BIN" pre-commit commit-msg pre-push > /dev/null
+git push -q origin "HEAD:refs/heads/loom/ui" > /dev/null 2>&1
+check "loom/ui branch refused" '[ $? -ne 0 ]'
+git push -q origin "HEAD:refs/heads/fix/parser" > /dev/null 2>&1
+check "fix/parser still passes" '[ $? -eq 0 ]'
+
+# 6. fail closed when state can't be read
+check "shim exports the install state" 'grep -q "^export LOOM_STATE_AT_INSTALL=.guest.$" "$R/.git/hooks/pre-commit"'
+cp -r "$LOOM_ROOT/plugin" "$TMP/brokenplug"
+printf 'import sys\nsys.exit(1)\n' > "$TMP/brokenplug/spine/state.py"
+newrepo broken guest
+githooks_install guest "$TMP/brokenplug/bin/loom" pre-commit > /dev/null
+echo b > b.txt && git add b.txt
+commit_rc -m "Broken state"
+check "state.py failure refuses a guest commit" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "can.t confirm the repo state"'
+newrepo unreadable guest
+githooks_install guest "$LOOM_BIN" pre-commit > /dev/null
+echo b > b.txt && git add b.txt
+chmod 000 .claude/workflow.json
+commit_rc -m "Unreadable config"
+chmod 644 .claude/workflow.json
+check "unreadable config (reads Off) refuses a guest commit" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "can.t confirm the repo state"'
+newrepo adoptedok adopted
+githooks_install adopted "$TMP/brokenplug/bin/loom" pre-commit > /dev/null
+echo b > b.txt && git add b.txt
+commit_rc -m "Adopted broken state"
+check "adopted install still fails open" '[ $RC -eq 0 ]'
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
