@@ -69,16 +69,21 @@ _in() {
   return $rc
 }
 
-# _user_scope ROOT succeeds when ROOT/.claude is the user's own ~/.claude.
-# Fails closed: when a path can't be resolved it counts as a clash.
+# _user_scope DIR FILE... succeeds (so the caller refuses) when DIR or any FILE
+# resolves to, or inside, the user's own ~/.claude. It fails closed: python
+# exits 3 only when every path is proven to be elsewhere, and any other exit
+# (an unset HOME, a crash, a missing python3) counts as a clash.
 _user_scope() {
   python3 -I -c '
 import os, sys
-a = os.path.realpath(os.path.join(sys.argv[1], ".claude"))
-b = os.path.realpath(os.path.join(os.environ["HOME"], ".claude"))
-sys.exit(0 if a == b else 1)
-' "$1" 2> /dev/null
-  [ $? -ne 1 ]
+base = os.path.realpath(os.path.join(os.environ["HOME"], ".claude"))
+for p in sys.argv[1:]:
+    r = os.path.realpath(p)
+    if r == base or r.startswith(base + os.sep):
+        sys.exit(0)
+sys.exit(3)
+' "$1/.claude" "${@:2}" 2> /dev/null
+  [ $? -ne 3 ]
 }
 
 _user_scope_msg() {
@@ -99,7 +104,7 @@ cmd_adopt() {
     echo "Loom adopts git repos. Run git init first."
     return 1
   fi
-  if _user_scope "$root"; then
+  if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json"; then
     _user_scope_msg
     return 1
   fi
@@ -141,7 +146,7 @@ cmd_adopt() {
     echo "ok: user scope keeps loom@loom off"
   fi
 
-  # 4 and 5. project settings and workflow.json, in one atomic call
+  # 4 and 5. project settings and workflow.json. One call writes the record first.
   before="$(_sum "$root/.claude/settings.json") $(_sum "$wf")"
   if ! _in "$root" "couldn't update .claude/settings.json and .claude/workflow.json" \
     python3 -I "$SPINE/settings.py" adopt-project "$root/.claude/settings.json" "$wf"; then
@@ -227,7 +232,7 @@ cmd_off() {
   case "$name" in
     guest)
       base="$main"
-      if _user_scope "$base"; then
+      if _user_scope "$base" "$base/.claude/settings.local.json" "$base/.claude/workflow.json"; then
         _user_scope_msg
         return 1
       fi
@@ -267,7 +272,7 @@ cmd_off() {
         echo "This repo commits Loom's state. loom off --remove-tracked removes these from the working tree, then you commit that." >&2
         return 1
       fi
-      if _user_scope "$root"; then
+      if _user_scope "$root" "$root/.claude/settings.json" "$root/.claude/workflow.json"; then
         _user_scope_msg
         return 1
       fi

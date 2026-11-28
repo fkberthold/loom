@@ -33,7 +33,7 @@ def _save(path, old, new):
     if not new:
         try:
             os.remove(path)
-        except OSError:
+        except FileNotFoundError:
             pass
         return
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -41,8 +41,8 @@ def _save(path, old, new):
         f.write(json.dumps(new, indent=2, ensure_ascii=False) + "\n")
 
 
-def _merge_map(path, key, changes):
-    old = _load(path)
+def _with_map(old, key, changes):
+    """Returns a copy of OLD with CHANGES applied to its KEY map."""
     new = json.loads(json.dumps(old))
     cur = new.get(key)
     if not isinstance(cur, dict):
@@ -56,7 +56,12 @@ def _merge_map(path, key, changes):
         new[key] = cur
     else:
         new.pop(key, None)
-    _save(path, old, new)
+    return new
+
+
+def _merge_map(path, key, changes):
+    old = _load(path)
+    _save(path, old, _with_map(old, key, changes))
 
 
 def set_plugins(path, changes):
@@ -105,17 +110,21 @@ def adopt_project(settings_path, wf_path):
     for key, added in (("enabledPlugins", added_p), ("extraKnownMarketplaces", added_m)):
         prior = rec.get(key) if isinstance(rec.get(key), list) else []
         merged[key] = prior + [a for a in added if a not in prior]
-    set_plugins(settings_path, {i: True for i in PLUGIN_IDS})
-    set_marketplaces(settings_path, MARKETS)
+    # The record goes to disk before the keys it describes, so a failure
+    # between the two writes leaves a record that over-lists, never one that
+    # misses a key Loom added.
     new = json.loads(json.dumps(wold))
     new["state"] = "adopted"
     new["loom_added"] = merged
     _save(wf_path, wold, new)
+    snew = _with_map(sold, "enabledPlugins", {i: True for i in PLUGIN_IDS})
+    snew = _with_map(snew, "extraKnownMarketplaces", MARKETS)
+    _save(settings_path, sold, snew)
 
 
 def unadopt_project(settings_path, wf_path):
     """Remove what adopt added. With no record, remove all of Loom's keys."""
-    _load(settings_path)
+    sold = _load(settings_path)
     wold = _load(wf_path)
     rec = wold.get("loom_added")
     if isinstance(rec, dict):
@@ -123,8 +132,9 @@ def unadopt_project(settings_path, wf_path):
         marks = [k for k in rec.get("extraKnownMarketplaces", []) if isinstance(k, str)]
     else:
         plugs, marks = list(PLUGIN_IDS), list(MARKETS)
-    set_plugins(settings_path, {k: None for k in plugs})
-    set_marketplaces(settings_path, {k: None for k in marks})
+    snew = _with_map(sold, "enabledPlugins", {k: None for k in plugs})
+    snew = _with_map(snew, "extraKnownMarketplaces", {k: None for k in marks})
+    _save(settings_path, sold, snew)
     new = json.loads(json.dumps(wold))
     new.pop("state", None)
     new.pop("loom_added", None)

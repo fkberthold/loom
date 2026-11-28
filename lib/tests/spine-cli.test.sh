@@ -378,6 +378,51 @@ chmod +x "$TMP/stdinpath$N/claude"
 echo "data that must not reach claude" | PATH="$TMP/stdinpath$N:$PATH" "$LOOM_BIN" adopt > /dev/null 2>&1
 check "claude runs with stdin from /dev/null" '[ -f "$HOME/claude-stdin.log" ] && [ ! -s "$HOME/claude-stdin.log" ]'
 
+echo "==> partial_adopt_keeps_record_in_sync"
+newrepo partial
+mkdir -p .claude
+echo '{}' > .claude/workflow.json
+chmod a-w .claude/workflow.json
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+RC=$?
+chmod u+w .claude/workflow.json
+check "read-only workflow.json makes adopt exit 1" '[ $RC -eq 1 ]'
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+check "second adopt succeeds" '[ $? -eq 0 ]'
+"$LOOM_BIN" off --remove-tracked > /dev/null 2>&1
+check "off removes loom@loom from settings.json" '! grep -qs "loom@loom" .claude/settings.json'
+check "no Loom key left in settings.json" '! grep -qs "superpowers@claude-plugins-official\|beadpowers" .claude/settings.json'
+
+echo "==> off_fails_when_removal_fails"
+newrepo rodir
+"$LOOM_BIN" adopt > /dev/null 2>&1
+BEFORE="$(sums .claude/settings.json .claude/workflow.json)"
+chmod a-w .claude
+OUT="$("$LOOM_BIN" off --remove-tracked 2>&1)"
+RC=$?
+chmod u+w .claude
+check "off exits 1" '[ $RC -eq 1 ]'
+check "no off claim" '! printf "%s" "$OUT" | grep -q "Loom is off here"'
+check "files unchanged" '[ "$BEFORE" = "$(sums .claude/settings.json .claude/workflow.json)" ]'
+
+echo "==> user_scope_fails_closed"
+newrepo nohome
+"$LOOM_BIN" adopt > /dev/null 2>&1
+BEFORE="$(sums .claude/settings.json .claude/workflow.json)"
+OUT="$(env -u HOME "$LOOM_BIN" off --remove-tracked 2>&1)"
+check "off with HOME unset refuses" '[ $? -eq 1 ] && [ "$BEFORE" = "$(sums .claude/settings.json .claude/workflow.json)" ]'
+
+echo "==> user_scope_symlink_refused"
+newrepo symlink
+mkdir -p "$HOME/.claude" .claude
+python3 -I "$LOOM_ROOT/plugin/spine/settings.py" plugins "$HOME/.claude/settings.json" superpowers@claude-plugins-official=true
+ln -s "$HOME/.claude/settings.json" .claude/settings.json
+BEFORE="$(sums "$HOME/.claude/settings.json")"
+OUT="$("$LOOM_BIN" adopt 2>&1)"
+RC=$?
+check "adopt refused" '[ $RC -eq 1 ]'
+check "user settings unchanged" '[ "$BEFORE" = "$(sums "$HOME/.claude/settings.json")" ]'
+
 echo "==> usage_exits_2"
 "$LOOM_BIN" > /dev/null 2>&1
 check "no args exits 2" '[ $? -eq 2 ]'
