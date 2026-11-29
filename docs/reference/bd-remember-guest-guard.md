@@ -32,7 +32,7 @@ prefers false-allow over false-deny.
   mempalace_add_drawer wing=<project> room=notes ...
 
 Bypass (rarely correct — implies you actually do want this in the host's bd):
-  /loom-guest off
+  loom guest off
 ```
 
 ## Installation

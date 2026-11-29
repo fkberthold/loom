@@ -2,7 +2,7 @@
 # auto-exclude.sh — automatically hide loom's OWN artifacts from the git of
 # a repo loom does NOT manage, so they never surface in a teammate's
 # `git status`. The "auto" counterpart to explicit guest mode
-# (scripts/loom-guest): guest mode's 2026-05-06 design deliberately
+# (`loom guest`, see docs/reference/loom-plugin.md): guest mode's 2026-05-06 design deliberately
 # declined auto-detect; this supplies it for the narrow artifact-hiding
 # case (loom-e5ys, grounded_in the guest-mode drawer).
 #
@@ -17,11 +17,11 @@
 #   - ABSENT  (not loom-managed)   -> info_exclude_add(<artifact set>)
 #   - PRESENT (managed OR guest)   -> NO-OP
 #
-# Why ADD-only (no self-heal remove): bd-worktree-preseed.sh and loom-guest
+# Why ADD-only (no self-heal remove): bd-worktree-preseed.sh and `loom guest`
 # both write a # BEGIN LOOM block that info_exclude_remove matches on a loose
 # prefix, so a blanket remove would clobber the preseed .beads/issues.jsonl
 # exclusion and re-open the loom-x4m data-loss bug. "Present -> no-op" also
-# covers guest mode (loom-guest owns its own block) with no special case, and
+# covers guest mode (`loom guest` owns its own block) with no special case, and
 # a shared repo typically wants loom artifacts hidden even after a mode is
 # picked. Un-hiding for a repo becoming genuinely loom-owned is the explicit
 # /audit-project adoption path's job, not an every-session blanket remove.
@@ -62,7 +62,7 @@ loom_auto_exclude_sync() {
   info_exclude_path --start-dir="$start" >/dev/null 2>&1 || return 0
 
   # Loom-managed (workflow.json present) OR guest mode active -> leave the
-  # repo's exclude untouched. Guest mode's block is owned by loom-guest;
+  # repo's exclude untouched. Guest mode's block is owned by `loom guest`;
   # a genuinely loom-owned repo commits its own artifacts.
   local cfg
   cfg=$(workflow_config_path "$start" 2>/dev/null || true)

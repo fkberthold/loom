@@ -1,0 +1,5 @@
+{
+  "name": "loom",
+  "description": "Loom workflow discipline for repos that opt in.",
+  "defaultEnabled": false
+}

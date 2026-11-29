@@ -1,0 +1,327 @@
+"""Hook dispatcher: one process per event, runs the registered checks.
+
+Exit protocol for a check: 0 with no stdout allows, 0 with stdout adds
+context, 2 denies (first stderr line is the reason), anything else is an
+error. A crash here fails open, is logged, and prints nothing.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+from collections import namedtuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import exceptions  # noqa: E402
+import log  # noqa: E402
+import owner  # noqa: E402
+import registry  # noqa: E402
+import state as state_mod  # noqa: E402
+
+Result = namedtuple("Result", "kind text")
+
+SESSION_BUDGET = 9000
+CONTEXT_CAP = 9000
+
+DENY_MAIN = (
+    "Loom check {name} blocked this. {line}\n"
+    "If you think the check is wrong here, ask the owner. Name the check and "
+    "say why. If they agree, they type `loom allow {name}`. Then run "
+    "`loom exception {name} --last-deny` and retry once.")
+DENY_WORKER = (
+    "Loom check {name} blocked this. {line}\n"
+    "You're a worker, so don't ask the owner yourself. Report this block to "
+    "the main session and stop this step. Retry once the main session says "
+    "the owner agreed.")
+CRASH_LINE = "Check {name} crashed. Ask the owner to look at the Loom log."
+
+
+def checks_dir():
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    if not root:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, "checks")
+
+
+def check_env(state, payload):
+    env = dict(os.environ)
+    env["LOOM_STATE"] = state.name or ""
+    env["LOOM_REPO_ROOT"] = state.root or ""
+    env["LOOM_REPO_KEY"] = state.repo_key or ""
+    env["LOOM_TRANSCRIPT"] = owner.main_transcript(
+        payload.get("transcript_path"), payload.get("session_id"))
+    return env
+
+
+def run_check(check, payload, env, timeout=10.0):
+    try:
+        proc = subprocess.Popen(
+            [check.path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env=env, start_new_session=True)
+    except OSError as e:
+        return Result("error", "cannot start: %s" % e)
+    try:
+        out, err = proc.communicate(json.dumps(payload).encode(), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            proc.communicate(timeout=2)
+        except Exception:
+            pass
+        return Result("error", "timed out after %ss" % timeout)
+    except OSError as e:
+        return Result("error", "I/O failure: %s" % e)
+    out = out.decode("utf-8", "replace").strip()
+    err = err.decode("utf-8", "replace")
+    if proc.returncode == 0:
+        return Result("context", out) if out else Result("allow", "")
+    first = err.strip().split("\n")[0] if err.strip() else ""
+    if proc.returncode == 2:
+        return Result("deny", first)
+    return Result("error", ("exit %d: %s" % (proc.returncode, first)).strip())
+
+
+def _safe_log(key, record):
+    try:
+        log.append(key or "_unknown", record)
+    except Exception:
+        pass
+
+
+def _err(key, check, message):
+    _safe_log(key, {"kind": "error", "check": check, "error": str(message)[:300]})
+
+
+def _cmd0(payload):
+    """First word of a Bash command, basename only. Empty for other tools."""
+    if payload.get("tool_name") != "Bash":
+        return ""
+    ti = payload.get("tool_input")
+    cmd = ti.get("command") if isinstance(ti, dict) else None
+    words = cmd.split() if isinstance(cmd, str) else []
+    return os.path.basename(words[0]) if words else ""
+
+
+def _base(payload, event):
+    base = {"session": payload.get("session_id"),
+            "agent": payload.get("agent_id") or "main",
+            "event": event, "tool": payload.get("tool_name")}
+    c0 = _cmd0(payload)
+    if c0:
+        base["cmd0"] = c0
+    return base
+
+
+def _emit_context(event, text):
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": event, "additionalContext": text}})
+
+
+def _granted(st, payload, name):
+    """True when the owner granted this exact call. Runs before the deny is logged."""
+    try:
+        transcript = owner.main_transcript(
+            payload.get("transcript_path"), payload.get("session_id"))
+        return exceptions.grant(st.repo_key, name, registry.target(payload),
+                                transcript, payload.get("session_id")) is not None
+    except Exception as e:
+        _err(st.repo_key, name, "exception grant failed: %s" % e)
+        return False
+
+
+def run_tool_event(event, payload, st):
+    checks, _errors = registry.load(checks_dir(), event)
+    todo = [c for c in checks if registry.matches(c, payload, st.root)]
+    base = _base(payload, event)
+    contexts, deny_line, deny_name, had_error = [], None, None, False
+    crashed = False
+    env = check_env(st, payload) if todo else None
+    for c in todo:
+        t0 = _now_ms()
+        try:
+            res = run_check(c, payload, env)
+            outcome, text = res.kind, res.text
+        except Exception as e:
+            outcome, text = "error", "%s: %s" % (type(e).__name__, e)
+        if outcome == "deny" and event == "PreToolUse" and _granted(
+                st, payload, c.name):
+            outcome = "exception"
+        rec = dict(base, kind="check", check=c.name, outcome=outcome,
+                   ms=_now_ms() - t0)
+        if outcome in ("deny", "exception"):
+            full = registry.target(payload)
+            rec["target"] = full[:200]
+            rec["target_sha"] = exceptions.target_sha(full)
+        _safe_log(st.repo_key, rec)
+        if outcome == "exception":
+            continue
+        if outcome == "error":
+            had_error = True
+            _err(st.repo_key, c.name, text)
+            if c.fail == "closed":
+                deny_line = CRASH_LINE.format(name=c.name)
+                deny_name = c.name
+                crashed = True
+                break
+        elif outcome == "deny":
+            deny_line, deny_name = text, c.name
+            break
+        elif outcome == "context":
+            contexts.append(text)
+    if deny_name is not None:
+        call = "deny"
+    else:
+        call = "error" if had_error else ("context" if contexts else "pass")
+    _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
+    if deny_name is None:
+        if contexts:
+            return 0, _emit_context(event, "\n\n".join(contexts)[:CONTEXT_CAP]), ""
+        return 0, "", ""
+    if payload.get("agent_id"):
+        full = DENY_WORKER.format(name=deny_name, line=deny_line)
+    else:
+        full = DENY_MAIN.format(name=deny_name, line=deny_line)
+    if event == "PostToolUse":
+        return 0, json.dumps({"decision": "block", "reason": deny_line}), ""
+    return 2, "", full
+
+
+def _now_ms():
+    import time
+    return int(time.time() * 1000)
+
+
+def _pointer(path):
+    return "[cut, full text in %s]" % path
+
+
+def run_session_start(payload, st):
+    import status
+    cdir = checks_dir()
+    all_checks, header_errors = [], []
+    for ev in registry.EVENTS:
+        cs, errs = registry.load(cdir, ev)
+        all_checks.extend(cs)
+        if not header_errors:
+            header_errors = errs
+    for e in header_errors:
+        _err(st.repo_key, "_header", e)
+    ss = sorted((c for c in all_checks if c.event == "SessionStart"),
+                key=lambda c: (c.priority, c.name))
+    base = _base(payload, "SessionStart")
+    env = check_env(st, payload) if ss else None
+    texts = []
+    for c in ss:
+        t0 = _now_ms()
+        try:
+            res = run_check(c, payload, env)
+            outcome, text = res.kind, res.text
+        except Exception as e:
+            outcome, text = "error", "%s: %s" % (type(e).__name__, e)
+        rec = dict(base, kind="check", check=c.name, outcome=outcome,
+                   ms=_now_ms() - t0)
+        if outcome == "deny":
+            rec["target"] = "SessionStart"
+        _safe_log(st.repo_key, rec)
+        if outcome == "error":
+            _err(st.repo_key, c.name, text)
+        elif outcome == "context":
+            texts.append((c.name, text))
+    sdir = os.path.join(log.state_dir(st.repo_key), "session-start")
+    saved = {}
+    if texts:
+        for name, text in texts:
+            p = os.path.join(sdir, name + ".txt")
+            saved[name] = p
+            try:
+                os.makedirs(sdir, exist_ok=True)
+                with open(p, "w") as f:
+                    f.write(text)
+            except OSError as e:
+                _err(st.repo_key, "_dispatcher", "cannot save %s: %s" % (p, e))
+    parts = [status.line(st, len(all_checks))]
+    used = len(parts[0])
+    cut = False
+    for name, text in texts:
+        pointer = _pointer(saved[name])
+        room = SESSION_BUDGET - used - 2
+        if not cut and len(text) <= room:
+            piece = text
+        else:
+            keep = room - len(pointer) - 1
+            if not cut and keep > 0:
+                piece = text[:keep] + "\n" + pointer
+            else:
+                piece = pointer
+            cut = True
+            if len(piece) > room:
+                continue
+        parts.append(piece)
+        used += 2 + len(piece)
+    _safe_log(st.repo_key, dict(base, kind="call", outcome="context"))
+    try:
+        status.touch_marker(st)
+    except OSError as e:
+        _err(st.repo_key, "_dispatcher", "cannot write marker: %s" % e)
+    if (st.name == "guest" and st.guest.get("bd_mode") == "personal"
+            and os.environ.get("CLAUDE_ENV_FILE")):
+        line = "export BEADS_DIR=%s\n" % os.path.join(
+            log.loom_home(), "guests", st.repo_key, ".beads")
+        try:
+            with open(os.environ["CLAUDE_ENV_FILE"], "a") as f:
+                f.write(line)
+        except OSError as e:
+            _err(st.repo_key, "_dispatcher", "cannot write env file: %s" % e)
+    return 0, _emit_context("SessionStart", "\n\n".join(parts)), ""
+
+
+def main(argv):
+    key = None
+    try:
+        event = argv[1] if len(argv) > 1 else ""
+        if event not in registry.EVENTS:
+            return 0
+        try:
+            payload = json.loads(sys.stdin.buffer.read() or b"{}")
+            problem = None if isinstance(payload, dict) else "stdin is not a JSON object"
+        except ValueError as e:
+            problem = "stdin is not JSON: %s" % e
+        if problem:
+            # Off writes nothing, so resolve from the working directory first.
+            try:
+                bad = state_mod.resolve(os.getcwd())
+            except Exception:
+                bad = None
+            if bad is not None and bad.name == "off":
+                return 0
+            key = bad.repo_key if bad is not None else None
+            raise ValueError(problem)
+        if not isinstance(payload.get("tool_input"), dict):
+            payload["tool_input"] = {}
+        if not isinstance(payload.get("tool_name"), str):
+            payload["tool_name"] = ""
+        cwd = payload.get("cwd")
+        st = state_mod.resolve(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+        if st.name == "off":
+            return 0
+        key = st.repo_key
+        if event == "SessionStart":
+            rc, out, err = run_session_start(payload, st)
+        else:
+            rc, out, err = run_tool_event(event, payload, st)
+        if err:
+            sys.stderr.write(err + "\n")
+        if out:
+            sys.stdout.write(out)
+        return rc
+    except Exception as e:
+        _err(key, "_dispatcher", "%s: %s" % (type(e).__name__, e))
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

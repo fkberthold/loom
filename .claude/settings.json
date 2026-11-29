@@ -2,5 +2,25 @@
   "env": {
     "CLAUDE_CODE_ENABLE_TASKS": "false",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
+  },
+  "enabledPlugins": {
+    "loom@loom": true,
+    "superpowers@claude-plugins-official": true,
+    "beadpowers@beadpowers-dev": true
+  },
+  "extraKnownMarketplaces": {
+    "loom": {
+      "source": {
+        "source": "github",
+        "repo": "fkberthold/loom"
+      },
+      "autoUpdate": true
+    },
+    "beadpowers-dev": {
+      "source": {
+        "source": "github",
+        "repo": "fkberthold/beadpowers"
+      }
+    }
   }
 }

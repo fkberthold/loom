@@ -1,1 +1,17 @@
-{"v": 1, "mode": "full", "deploy": "./install.sh"}
+{
+  "v": 1,
+  "mode": "full",
+  "deploy": "./install.sh",
+  "state": "adopted",
+  "loom_added": {
+    "enabledPlugins": [
+      "loom@loom",
+      "superpowers@claude-plugins-official",
+      "beadpowers@beadpowers-dev"
+    ],
+    "extraKnownMarketplaces": [
+      "loom",
+      "beadpowers-dev"
+    ]
+  }
+}

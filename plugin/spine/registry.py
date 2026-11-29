@@ -1,0 +1,206 @@
+"""Check registry: parse headers, load checks, match payloads (loom-4xuv)."""
+import fnmatch
+import os
+import re
+import sys
+from dataclasses import dataclass
+from typing import Optional
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+EVENTS = ("PreToolUse", "PostToolUse", "SessionStart")
+TOOL_EVENTS = ("PreToolUse", "PostToolUse")
+REQUIRED = ("check", "event", "fail", "reason", "added")
+_NAME_RE = re.compile(r"^\d+-(.+?)(\.[^.]+)?$")
+
+
+@dataclass
+class Check:
+    name: str
+    path: str
+    event: str
+    tools: Optional["re.Pattern"]
+    match_kind: Optional[str]
+    match_value: Optional[str]
+    fail: str
+    reason: str
+    added: str
+    priority: Optional[int]
+
+
+class HeaderError(Exception):
+    def __init__(self, path, message):
+        super().__init__("%s: %s" % (path, message))
+        self.path = path
+        self.message = message
+
+
+def _read_header(path):
+    fields = {}
+    with open(path, "r", errors="replace") as f:
+        for i, line in enumerate(f):
+            line = line.rstrip("\n")
+            if i == 0 and line.startswith("#!"):
+                continue
+            m = re.match(r"^#\s*([A-Za-z_][\w-]*):\s?(.*)$", line)
+            if not m:
+                break
+            fields.setdefault(m.group(1), m.group(2).strip())
+    return fields
+
+
+def parse_header(path):
+    if not os.access(path, os.X_OK):
+        raise HeaderError(path, "file is not executable")
+    f = _read_header(path)
+    for key in REQUIRED:
+        if not f.get(key):
+            raise HeaderError(path, "missing field: %s" % key)
+    base = os.path.basename(path)
+    m = _NAME_RE.match(base)
+    expected = m.group(1) if m else base
+    if f["check"] != expected:
+        raise HeaderError(
+            path, "field check is '%s' but the filename gives '%s'"
+            % (f["check"], expected))
+    event = f["event"]
+    if event not in EVENTS:
+        raise HeaderError(path, "unknown event: %s" % event)
+    if f["fail"] not in ("open", "closed"):
+        raise HeaderError(path, "field fail must be open or closed")
+    tools = None
+    if event in TOOL_EVENTS:
+        if not f.get("tools"):
+            raise HeaderError(path, "missing field: tools")
+        try:
+            tools = re.compile(f["tools"])
+        except re.error as e:
+            raise HeaderError(path, "field tools is not a regex: %s" % e)
+    priority = None
+    if event == "SessionStart":
+        if not f.get("priority"):
+            raise HeaderError(path, "missing field: priority")
+        try:
+            priority = int(f["priority"])
+        except ValueError:
+            raise HeaderError(path, "field priority must be an integer")
+    kind = value = None
+    if f.get("match"):
+        parts = f["match"].split(" ", 1)
+        kind = parts[0]
+        value = parts[1].strip() if len(parts) > 1 else ""
+        if kind not in ("path", "command") or not value:
+            raise HeaderError(
+                path, "field match must be 'path <glob>' or 'command <regex>'")
+        if kind == "command":
+            try:
+                re.compile(value)
+            except re.error as e:
+                raise HeaderError(path, "field match is not a regex: %s" % e)
+    return Check(f["check"], path, event, tools, kind, value, f["fail"],
+                 f["reason"], f["added"], priority)
+
+
+def load(checks_dir, event):
+    checks, errors = [], []
+    try:
+        names = sorted(os.listdir(checks_dir))
+    except OSError:
+        return checks, errors
+    for name in names:
+        path = os.path.join(checks_dir, name)
+        if name.startswith(".") or not os.path.isfile(path):
+            continue
+        try:
+            c = parse_header(path)
+        except HeaderError as e:
+            errors.append(e)
+            continue
+        if c.event == event:
+            checks.append(c)
+    return checks, errors
+
+
+def _candidates(payload):
+    ti = payload.get("tool_input") or {}
+    out = []
+    for key in ("file_path", "notebook_path"):
+        v = ti.get(key)
+        if isinstance(v, str) and v:
+            out.append(v)
+    if payload.get("tool_name") == "Bash":
+        cmd = ti.get("command")
+        if isinstance(cmd, str):
+            for tok in cmd.split():
+                tok = tok.strip("'\"")
+                if tok:
+                    out.append(tok)
+    return out
+
+
+def _relative(cand, root):
+    base = os.path.realpath(root) if root else ""
+    if base and not os.path.isabs(cand):
+        cand = os.path.join(base, cand)
+    cand = os.path.realpath(cand)
+    if base:
+        prefix = base.rstrip("/") + "/"
+        if cand.startswith(prefix):
+            return cand[len(prefix):]
+    return cand
+
+
+def matches(check, payload, root):
+    name = payload.get("tool_name") or ""
+    if check.tools is not None and not check.tools.fullmatch(name):
+        return False
+    if check.match_kind is None:
+        return True
+    if check.match_kind == "command":
+        if name != "Bash":
+            return False
+        cmd = (payload.get("tool_input") or {}).get("command")
+        return isinstance(cmd, str) and re.search(check.match_value, cmd) is not None
+    for cand in _candidates(payload):
+        if fnmatch.fnmatch(_relative(cand, root), check.match_value):
+            return True
+    return False
+
+
+def target(payload):
+    name = payload.get("tool_name") or ""
+    ti = payload.get("tool_input") or {}
+    if name == "Bash":
+        return str(ti.get("command") or "").strip()
+    for key in ("file_path", "notebook_path"):
+        if isinstance(ti.get(key), str) and ti[key]:
+            return os.path.realpath(ti[key])
+    return name
+
+
+def _validate(dirs):
+    bad = 0
+    for d in dirs:
+        try:
+            names = sorted(os.listdir(d))
+        except OSError as e:
+            print("%s: cannot list: %s" % (d, e))
+            bad += 1
+            continue
+        for name in names:
+            path = os.path.join(d, name)
+            if name.startswith(".") or not os.path.isfile(path):
+                continue
+            try:
+                parse_header(path)
+            except HeaderError as e:
+                print(e)
+                bad += 1
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "validate":
+        sys.exit(_validate(sys.argv[2:]))
+    print("usage: registry.py validate DIR...", file=sys.stderr)
+    sys.exit(2)

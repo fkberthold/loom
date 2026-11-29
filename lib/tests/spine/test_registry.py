@@ -1,0 +1,190 @@
+import os
+import stat
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, os.path.join(REPO, "plugin", "spine"))
+
+import registry  # noqa: E402
+
+FIXTURES = os.path.join(REPO, "lib", "tests", "fixtures", "spine", "checks")
+
+
+def write_check(directory, filename, text, executable=True):
+    path = os.path.join(directory, filename)
+    with open(path, "w") as f:
+        f.write(text)
+    os.chmod(path, 0o755 if executable else 0o644)
+    return path
+
+
+VALID = """#!/usr/bin/env bash
+# check: {name}
+# event: PreToolUse
+# tools: Bash
+# fail: open
+# reason: test
+# added: 2026-11-28
+exit 0
+"""
+
+
+class RegistryTest(unittest.TestCase):
+    def test_parse_valid_header(self):
+        c = registry.parse_header(os.path.join(FIXTURES, "10-fixture-deny.sh"))
+        self.assertEqual(c.name, "fixture-deny")
+        self.assertEqual(c.fail, "closed")
+        self.assertEqual(c.match_kind, "command")
+        self.assertEqual(c.event, "PreToolUse")
+
+    def test_missing_field_raises(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace("# reason: test\n", "")
+            p = write_check(d, "10-x.sh", text)
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(p)
+            self.assertIn("reason", str(cm.exception))
+
+    def test_name_must_match_filename(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write_check(d, "10-x.sh", VALID.format(name="other"))
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(p)
+            self.assertIn("check", cm.exception.message)
+
+    def test_sessionstart_needs_priority(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace("PreToolUse", "SessionStart")
+            text = text.replace("# tools: Bash\n", "")
+            p = write_check(d, "10-x.sh", text)
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(p)
+            self.assertIn("priority", cm.exception.message)
+            p2 = write_check(d, "11-x.sh", text.replace("name", "n").replace(
+                "# check: x", "# check: x\n# priority: 5"))
+            # name mismatch (11-x gives name x) is fine, priority present
+            self.assertEqual(registry.parse_header(p2).priority, 5)
+
+    def test_not_executable_raises(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write_check(d, "10-x.sh", VALID.format(name="x"),
+                            executable=False)
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(p)
+            self.assertIn("executable", cm.exception.message)
+
+    def test_load_filters_event_and_sorts(self):
+        checks, errors = registry.load(FIXTURES, "PreToolUse")
+        self.assertEqual(errors, [])
+        self.assertEqual(
+            [c.name for c in checks],
+            ["fixture-deny", "fixture-deny-two", "fixture-context",
+             "fixture-context-two", "fixture-crash-closed",
+             "fixture-crash-open", "fixture-hang"])
+        starts, _ = registry.load(FIXTURES, "SessionStart")
+        self.assertEqual([c.name for c in starts],
+                         ["fixture-banner", "fixture-big"])
+
+    def test_load_collects_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_check(d, "10-x.sh", VALID.format(name="x"))
+            write_check(d, "11-y.sh", "#!/usr/bin/env bash\nexit 0\n")
+            checks, errors = registry.load(d, "PreToolUse")
+            self.assertEqual(len(checks), 1)
+            self.assertEqual(len(errors), 1)
+
+    def test_matches_command_and_tools(self):
+        c = registry.parse_header(os.path.join(FIXTURES, "10-fixture-deny.sh"))
+        root = "/r"
+        self.assertTrue(registry.matches(c, {
+            "tool_name": "Bash",
+            "tool_input": {"command": "echo loom-fixture-deny x"}}, root))
+        self.assertFalse(registry.matches(c, {
+            "tool_name": "Bash", "tool_input": {"command": "ls"}}, root))
+        self.assertFalse(registry.matches(c, {
+            "tool_name": "Edit",
+            "tool_input": {"command": "echo loom-fixture-deny x"}}, root))
+
+    def test_matches_path_relative_to_root(self):
+        c = registry.parse_header(os.path.join(FIXTURES, "20-fixture-context.sh"))
+        root = "/r"
+        self.assertTrue(registry.matches(c, {
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "/r/notes/a.md"}}, root))
+        self.assertFalse(registry.matches(c, {
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "/r/src/a.md"}}, root))
+
+    def test_matches_path_in_bash_token(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: path .claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            self.assertEqual(c.match_value, ".claude/requirements.yaml")
+            self.assertTrue(registry.matches(c, {
+                "tool_name": "Bash",
+                "tool_input": {"command":
+                               "sed -i s/a/b/ '.claude/requirements.yaml'"}},
+                "/r"))
+
+    def test_matches_normalizes_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.realpath(d)
+            os.makedirs(os.path.join(root, ".claude"))
+            os.makedirs(os.path.join(root, "notes"))
+            os.makedirs(os.path.join(root, "src"))
+            real = os.path.join(root, ".claude", "requirements.yaml")
+            open(real, "w").close()
+            link = os.path.join(root, "link.yaml")
+            os.symlink(real, link)
+            text = VALID.format(name="x").replace(
+                "# fail: open",
+                "# match: path .claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            bash = lambda cmd: {"tool_name": "Bash",
+                                "tool_input": {"command": cmd}}
+            self.assertTrue(registry.matches(
+                c, bash("sed -i s/a/b/ ./.claude/requirements.yaml"), root))
+            self.assertTrue(registry.matches(c, {
+                "tool_name": "Bash", "tool_input": {"file_path":
+                    root + "/src/../.claude/requirements.yaml"}}, root))
+            self.assertTrue(registry.matches(c, bash("cat link.yaml"), root))
+            self.assertTrue(registry.matches(c, bash("cat " + link), root))
+            md = registry.parse_header(
+                os.path.join(FIXTURES, "20-fixture-context.sh"))
+            self.assertFalse(registry.matches(md, {
+                "tool_name": "Edit",
+                "tool_input": {"file_path": root + "/notes/../src/a.md"}},
+                root))
+            self.assertTrue(registry.matches(md, {
+                "tool_name": "Edit",
+                "tool_input": {"file_path": root + "/src/../notes/a.md"}},
+                root))
+
+    def test_bad_match_kind_raises(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: glob *.md\n# fail: open")
+            with self.assertRaises(registry.HeaderError):
+                registry.parse_header(write_check(d, "10-x.sh", text))
+
+    def test_target_forms(self):
+        self.assertEqual(registry.target({
+            "tool_name": "Bash", "tool_input": {"command": "  ls -l \n"}}),
+            "ls -l")
+        self.assertEqual(registry.target({
+            "tool_name": "Edit", "tool_input": {"file_path": "/tmp/../tmp/a"}}),
+            os.path.realpath("/tmp/a"))
+        self.assertEqual(registry.target({
+            "tool_name": "NotebookEdit",
+            "tool_input": {"notebook_path": "/tmp/n.ipynb"}}),
+            os.path.realpath("/tmp/n.ipynb"))
+        self.assertEqual(registry.target({
+            "tool_name": "Grep", "tool_input": {"pattern": "x"}}), "Grep")
+
+
+if __name__ == "__main__":
+    unittest.main()

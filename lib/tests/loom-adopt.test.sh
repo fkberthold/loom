@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Locking-spec (RED) contract test for the /loom-adopt orchestrator
+# Locking-spec (RED) contract test for the loom adopt orchestrator
 # (loom-bn7.6).
 #
-# /loom-adopt is the one-shot "make this repo fully loom-standard"
+# loom adopt is the one-shot "make this repo fully loom-standard"
 # orchestrator. It COMPOSES existing loom primitives into a
 # dependency-ordered phase machine; it does NOT re-implement any of
 # them. This test pins the bead's locked contract against the skill
@@ -32,11 +32,9 @@
 #   phase. OUTPUT: an adoption report (installed / scaffolded / mined /
 #   skipped-why / beads-filed).
 #
-# Primary target: skills/loom-adopt/SKILL.md (the phase machine prose).
-# Secondary:      commands/loom-adopt.md (the thin slash-command wrapper)
-#                 — where a clause is naturally documented in the wrapper
-#                 too, the "_either" assertions accept a match in EITHER
-#                 file.
+# Target: skills/loom-adopt/SKILL.md (the phase machine prose). The
+# loom adopt slash command was retired in loom-4xuv, so the old wrapper
+# cases are gone.
 #
 # This is a grep-contract test (mirrors explore-contract.test.sh): it
 # asserts each clause is DOCUMENTED in the prose, specific enough to pin
@@ -48,7 +46,6 @@ set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SKILL_FILE="$LOOM_ROOT/skills/loom-adopt/SKILL.md"
-CMD_FILE="$LOOM_ROOT/commands/loom-adopt.md"
 
 passed=0
 failed=0
@@ -70,27 +67,6 @@ assert_contains() {
   fi
 }
 
-# Assert pattern is present in EITHER the skill prose or the command
-# wrapper — used for clauses the thin wrapper may legitimately carry.
-assert_contains_either() {
-  local name="$1" pattern="$2"
-  local files_present=0
-  for f in "$SKILL_FILE" "$CMD_FILE"; do
-    [ -f "$f" ] && files_present=$((files_present + 1))
-  done
-  if [ "$files_present" -eq 0 ]; then
-    fail "$name" "(both files missing: $SKILL_FILE , $CMD_FILE)"
-    return
-  fi
-  for f in "$SKILL_FILE" "$CMD_FILE"; do
-    if [ -f "$f" ] && grep -qiE "$pattern" "$f"; then
-      pass "$name"
-      return
-    fi
-  done
-  fail "$name" "(pattern not found in skill or command: $pattern)"
-}
-
 # Assert pattern is ABSENT from the skill prose — used to enforce the DRY
 # anti-scope (do NOT re-enumerate the delegated checklist).
 assert_absent() {
@@ -107,28 +83,13 @@ assert_absent() {
 }
 
 # =====================================================================
-echo "==> 0. Files exist + are shaped as a skill + a command"
+echo "==> 0. Files exist + are shaped as a skill"
 # =====================================================================
 if [ -f "$SKILL_FILE" ]; then pass "skills/loom-adopt/SKILL.md exists"
 else fail "skills/loom-adopt/SKILL.md missing"; fi
 
-if [ -f "$CMD_FILE" ]; then pass "commands/loom-adopt.md exists"
-else fail "commands/loom-adopt.md missing"; fi
-
 # Skill front-matter carries a name key.
 assert_contains "skill front-matter has name key" '^name:[[:space:]]*loom-adopt'
-
-# Command is manual-only (disable-model-invocation), matching the
-# sibling write-heavy primitives (audit-project, docs-scaffold).
-if [ -f "$CMD_FILE" ] && grep -qE '^disable-model-invocation:[[:space:]]*true' "$CMD_FILE"; then
-  pass "command is manual-only (disable-model-invocation: true)"
-else
-  fail "command missing disable-model-invocation: true"
-fi
-
-# Command wrapper loads the skill rather than re-implementing it.
-assert_contains_either "command wrapper invokes the loom-adopt skill" \
-  'loom-adopt.*skill|invoke the .loom-adopt|`loom-adopt`'
 
 # =====================================================================
 echo "==> 1. Phase sequencing: P1..P5 dependency-ordered, P2/P3 order-independent"

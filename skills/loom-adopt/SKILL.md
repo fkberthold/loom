@@ -1,12 +1,16 @@
 ---
 name: loom-adopt
-description: One-shot "make this repo fully loom-standard" orchestrator. Composes the existing loom primitives — audit-project (workflow infra), scripts-scaffold, docs-scaffold, history-mine, constitution — into a dependency-ordered phase machine that announces each phase as it runs, degrades gracefully over unbuilt primitives, and is idempotent + resumable. Delegates every phase to the primitive that owns it; never re-implements one. Manual-only — fires when the user invokes `/loom-adopt`.
+description: One-shot "make this repo fully loom-standard" orchestrator. Composes the existing loom primitives — audit-project (workflow infra), scripts-scaffold, docs-scaffold, history-mine, constitution — into a dependency-ordered phase machine that announces each phase as it runs, degrades gracefully over unbuilt primitives, and is idempotent + resumable. Delegates every phase to the primitive that owns it; never re-implements one. Manual-only. Not available until it returns to the Loom plugin.
 ---
 
 # Loom-Adopt — Full-Treatment Brownfield Onboarding Orchestrator
 
-This skill is the driver behind the `/loom-adopt` slash command. It is
-the one-shot "make this repo fully loom-standard" pass: it **composes**
+**Status: unreturned.** This skill hasn't returned to the Loom plugin yet,
+so it isn't available today. The `loom adopt` CLI is a different, smaller
+thing: it only switches a repo to Adopted and takes no phases or flags
+from this skill. See `docs/reference/loom-plugin.md`.
+
+This skill is the one-shot "make this repo fully loom-standard" pass: it **composes**
 the loom primitives a project would otherwise adopt one at a time —
 `audit-project` (workflow infra), scripts-scaffold, `docs-scaffold`,
 history-mine, and the constitution surface — into a single
@@ -15,7 +19,7 @@ dependency-ordered phase machine.
 It is an **orchestrator, not a worker**. Every phase is **delegated**
 to the primitive that owns it; this skill writes nothing of its own
 except the per-phase banners and the closing adoption report. The
-composition discipline is the whole point — `/loom-adopt`
+composition discipline is the whole point — `loom-adopt`
 is to the adoption primitives what `/working-a-bead` is to the activity
 recipes: a router that sequences them, gates between them, and reports
 across them.
@@ -45,15 +49,14 @@ The governing postures, stated up front:
   gates that remain are the delegated primitives' own, P4's cost
   preview above all, and this skill adds none of its own on top.
 
-Invocation: explicit only. `/loom-adopt` fires this skill. The slash
-command carries `disable-model-invocation: true` — the user has to ask.
-Like its sibling write-heavy primitives (`/audit-project`,
+Invocation: explicit only. The user has to ask for this skill by name,
+and nothing invokes it on their behalf. Like its sibling write-heavy primitives (`/audit-project`,
 `/docs-scaffold`) it is never auto-suggested by session-startup, the
 activity recipes, or any hook.
 
 ## When to use
 
-- The user types `/loom-adopt` in a repo they want brought up to the
+- The user types `loom-adopt` in a repo they want brought up to the
   full loom standard in one pass.
 - A brownfield repo (one that predates loom's discipline) just had
   `bd init` run and the user wants the whole treatment — infra + scripts
@@ -159,7 +162,7 @@ touches.
    the skip + reason and continue to the next phase.
 2. **Run.** Delegate to the owning primitive (see each phase below).
    The delegated primitive owns its OWN internal interactivity — P1's
-   per-item audit gate, P4's two-pass cost-preview gate. `/loom-adopt`
+   per-item audit gate, P4's two-pass cost-preview gate. `loom-adopt`
    does NOT re-implement or override those; it hands control to the
    primitive and waits for it to return.
 3. **Show.** Surface the delegated primitive's result summary verbatim
@@ -171,7 +174,7 @@ touches.
 **There is no confirm beat between phases.** The presence probes above
 already made that decision: a phase whose primitive isn't installed
 skips itself, and a phase whose primitive is installed is one the user
-asked for when they typed `/loom-adopt`. Asking `Run phase <Pn>? (yes /
+asked for when they typed `loom-adopt`. Asking `Run phase <Pn>? (yes /
 skip / stop)` five times puts a question where the enumeration has
 already answered it, and the announce banner tells the user what's
 happening either way.
@@ -182,7 +185,7 @@ Two things that did NOT change with it:
   gate is the load-bearing one, and it still runs in full. Removing the
   outer beat removes a checkpoint on *entering* a phase, not any gate
   inside one.
-- **`/loom-adopt` still adds no gate of its own.** It never did, and
+- **`loom-adopt` still adds no gate of its own.** It never did, and
   the point stands with the confirm beat gone: each primitive owns its
   own finer-grained interactivity, and this skill does not layer a
   second one on top.
@@ -229,7 +232,7 @@ a dependency.
 Scaffold the Diataxis-shaped MkDocs docs tree. **Delegate** to the
 `docs-scaffold` skill, forwarding `--root`. That skill owns its own M1–M6
 sequence (detect target, detect primitives, detect existing docs +
-opt-out, gather variables, per-file preview, apply). `/loom-adopt` does
+opt-out, gather variables, per-file preview, apply). `loom-adopt` does
 not re-implement the scaffold; it hands off and relays the summary.
 
 `docs-scaffold` refuses on a non-loom-managed project, an opt-out marker
@@ -247,7 +250,7 @@ wing — this is the P1→P4 dependency edge).
 P4 **nests its own cost-preview gate.** The `loom-mine-history` skill
 owns the mandatory two-pass cost gate: a zero-spend `--dry-run` preview →
 explicit user go-ahead → the paid LLM salience pass → MCP filing.
-`/loom-adopt` does NOT bypass, pre-confirm, or re-implement that gate.
+`loom-adopt` does NOT bypass, pre-confirm, or re-implement that gate.
 It is now the only gate on this phase, and it authorizes **spend**
 rather than entry, so nothing upstream of it can stand in for it.
 Reaching P4 is not consent to spend. The explicit go-ahead inside P4
@@ -288,7 +291,7 @@ run-state file under the target project
 outcome (`done` / `skipped:<reason>` / `pending`) and, for P4, the mine
 watermark.
 
-- **Idempotent re-run.** Re-running `/loom-adopt` on an already-adopted
+- **Idempotent re-run.** Re-running `loom-adopt` on an already-adopted
   project does NOT redo finished work:
   - **P1** re-audits and finds its onboarding items **skip-satisfied** —
     the audit's own idempotent AUTOFIX recipes (workflow.json present,
@@ -302,12 +305,12 @@ watermark.
   - **P2 / P3 / P5** re-detect existing scaffold/docs/constitution and
     present only the genuinely-missing pieces (each delegated primitive's
     "exists — identical / would-overwrite" logic handles this per-file).
-  This is what makes `/loom-adopt` double as a "refresh to current loom
+  This is what makes `loom-adopt` double as a "refresh to current loom
   standards" pass.
 
 - **Resumable after interruption.** If a run is interrupted (the
   session crashed mid-phase, or the user stopped it), the run-state file
-  records the **unfinished phase**. A later `/loom-adopt --resume`
+  records the **unfinished phase**. A later `--resume`
   reads that state and **resumes at the unfinished phase**, treating
   the already-`done` phases as skip-satisfied. The user does not re-walk
   the completed phases. Without `--resume`, a plain re-run still reaches
@@ -387,14 +390,14 @@ decision record already sitting in git, and none of the five surfaces
 wired. Adopting loom on a brownfield repo meant running five primitives
 by hand, in the right order, remembering which depend on which.
 
-`/loom-adopt` collapses that into one pass. The value is the same as
+`loom-adopt` collapses that into one pass. The value is the same as
 the design-cycle's value over ad-hoc design: predictability. A user
 adopting loom on a new repo runs one command and gets a report of
 exactly what landed and what was skipped and why — no archaeology, no
 five-step checklist to remember, no silent gaps.
 
 The composition-not-reimplementation discipline is load-bearing. If
-`/loom-adopt` forked the audit checklist or the scaffold logic, those
+`loom-adopt` forked the audit checklist or the scaffold logic, those
 forks would drift from the primitives they copied — the exact lying-doc
 failure mode loom-qj3 diagnosed, re-imported at the orchestration layer.
 By delegating wholesale and only sequencing + gating + reporting, the
@@ -403,8 +406,9 @@ correct.
 
 ## Related infrastructure
 
-- Slash command: `commands/loom-adopt.md` — manual-only entry point with
-  `disable-model-invocation: true`.
+- No entry point today. The old slash command was retired in loom-4xuv,
+  and the skill returns later. `loom adopt` (see
+  `docs/reference/loom-plugin.md`) is a separate CLI.
 - P1 primitive: `skills/audit-project/SKILL.md` + `commands/audit-project.md`
   (the delegated workflow-infra checklist + `--apply` recipes).
 - P2 primitive: scripts-scaffold (loom-oxs; `templates/scripts/`) — the

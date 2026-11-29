@@ -42,7 +42,7 @@ below). Fill the stubs in yourself, then commit.
 
 !!! note "It's part of brownfield adoption"
     If you're bringing a whole repo up to the loom standard,
-    [`/loom-adopt`](adopt-a-brownfield-project.md) runs this capture as
+    [`loom-adopt`](adopt-a-brownfield-project.md) runs this capture as
     its final phase (P5) — you don't need to run `--check=constitution`
     separately.
 

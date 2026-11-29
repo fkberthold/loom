@@ -59,7 +59,7 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── drawer-author.md
 │   ├── kg-relationship-extractor.md
 │   └── project-onboarder.md
-├── commands/                     # 15 slash commands
+├── commands/                     # 16 slash commands
 │   ├── working-a-bead.md
 │   ├── bugfix-a-bead.md
 │   ├── research-a-bead.md
@@ -67,7 +67,8 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── dispatch-middle.md
 │   ├── design-a-cycle.md
 │   ├── … (docs-scaffold, loom-mine-history, check-loom-upstream,
-│   │       check-upstream-prs, loom-guest, loom-upstream-gc)
+│   │       check-upstream-prs, loom-upstream-gc, cleanup-orphans,
+│   │       explore)
 │   ├── audit-project.md
 │   ├── lineage.md
 │   └── wrap-up.md

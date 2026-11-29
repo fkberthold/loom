@@ -374,7 +374,7 @@ else
 fi
 
 # 9b. .sh extension.
-cmd_9b='bash lib/tests/loom-guest.test.sh; bd update loom-apcn --claim'
+cmd_9b='bash lib/tests/spine-cli-guest.test.sh; bd update loom-apcn --claim'
 out_9b="$(scan_ids loom "$cmd_9b")"
 bad_9b="$(filename_tails "$out_9b")"
 if [ -z "${bad_9b//[[:space:]]/}" ]; then
@@ -510,7 +510,7 @@ else
 fi
 
 # 12b. .sh extension.
-run_hook "$TMP_FB" 'bash lib/tests/loom-guest.test.sh; bd update loom-apcn --claim'
+run_hook "$TMP_FB" 'bash lib/tests/spine-cli-guest.test.sh; bd update loom-apcn --claim'
 got_12b="$(claimed_id "$HOOK_OUT")"
 if [ "$got_12b" = "loom-apcn" ]; then
   pass "case 12b: fallback ignores a .sh path"

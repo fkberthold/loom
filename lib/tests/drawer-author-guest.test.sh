@@ -10,7 +10,7 @@
 # Behavior under load (does the agent actually emit the prefix?)
 # requires a live LLM smoke test:
 #
-#   1. In a guest-mode-active repo (run `/loom-guest on` first),
+#   1. In a guest-mode-active repo (run `loom guest` first),
 #      invoke drawer-author for a closed bead. The DECISION
 #      paragraph's first sentence should open with
 #      `[guest project: <repo_key>]`.

@@ -1,210 +1,99 @@
 # Use guest mode
 
-To work loom-flavored discipline in a repo you do **not** own — without
-leaving loom artifacts in the host's tree or commit history — turn on
-guest mode for that repo.
+Run `loom guest` in a repo you don't own, and nothing Loom writes gets committed. Loom's files stay in your working tree, hidden from the host's git.
 
 ## When to use guest mode
 
-Pick guest mode in either of these scenarios:
+- **You're a contributor, not the owner.** The host repo belongs to another team. Loom's config, rules file and beads would be noise in its history.
+- **You're visiting for a short job.** A spike, a PR-sized change or a one-off bug hunt. You want Loom's recipes locally, and the host should look unchanged when you leave.
 
-- **You're a contributor, not the owner.** The host repo belongs to
-  another team or another project. Adding `.claude/workflow.json`,
-  `docs/` scaffolds, or per-loom-tag `bd remember` lines to the host's
-  history would be social pollution — your tooling is your business,
-  not the host's.
-- **You're temporarily engaged in someone else's project.** A short
-  spike, a PR-sized contribution, a one-off bug investigation. You
-  want loom's recipes, capture, and KG plumbing locally; the host
-  repo should look exactly as it did before you arrived.
+In your own repos, use `loom adopt` instead. There the Loom files are meant to be committed. For the full reference, see [The Loom plugin](../reference/loom-plugin.md).
 
-Do **not** use guest mode in your own repos. There the loom artifacts
-are *meant* to be committed, and the guardrails will get in your way.
+## Turn guest mode on
 
-## Precondition
+1. **From the repo, run the command.** The CLI never prompts, so you pick the beads setup with a flag.
 
-- You're inside a git working tree (`git rev-parse --show-toplevel`
-  succeeds).
-- The repo is not a loom-managed project of your own. (If
-  `.claude/workflow.json` already exists with non-guest content, talk
-  to the owner before activating; guest mode rewrites that file.)
-- You have decided how `bd` should behave in this repo. See
-  [Activate guest mode](#activate-guest-mode) below for the prompt.
-
-## Activate guest mode
-
-1. **From the repo root, run the slash command.**
-
-   ```text
-   /loom-guest on
+   ```bash
+   loom guest --beads=personal
    ```
-
-   The slash command delegates to `~/.claude/scripts/loom-guest on` —
-   the installed global path, which is what resolves from a host repo
-   that is not the loom checkout.
-
-2. **Answer the bd-mode prompt if it fires.** If the host has no
-   `.beads/` directory, the script refuses to default and asks you to
-   pick:
 
    | Flag | Meaning |
    |---|---|
-   | `--personal-bd` | External personal workspace at `~/.loom/guests/<repo-key>/.beads/`. Gitignored from the host. Choose this if you want bd-tracked work that doesn't bleed into the host's repo. |
-   | `--no-bd` | Skip bd integration entirely. Recipes that require a bead won't have one to operate on. |
+   | `--beads=personal` | Your own workspace at `~/.loom/guests/<repo-key>/.beads`. The host never sees it. |
+   | `--beads=host` | The host's own `.beads/`. Needs the repo to have one. |
+   | `--beads=none` | No beads. Recipes that need a bead won't have one. |
 
-   Re-run with the chosen flag:
+   Run it without `--beads` and it lists the choices and stops.
+
+2. **Check the result.**
 
    ```bash
-   /loom-guest on --personal-bd
-   # or
-   /loom-guest on --no-bd
+   loom status
    ```
 
-   If the host **does** carry its own `.beads/`, `on` defaults
-   silently to `bd_mode=host`. Your `bd` commands then operate on
-   the host's tracker (you're a contributor); `bd remember` is
-   refused because it would commit a one-liner to the host's
-   `issues.jsonl`. To override and use a personal external workspace
-   anyway, pass `--personal-bd`.
+   Status reports the state as Guest and the repo key. It also tells you whether the plugin is installed and enabled here.
 
-3. **Confirm activation.**
+Run `! loom guest --beads=personal` to do the same from inside a Claude Code session.
 
-   ```text
-   /loom-guest status
-   ```
+## What changes in guest mode
 
-   The output should report `ACTIVE`, list the resolved `bd_mode` and
-   `repo_key`, confirm the `info/exclude` block is `present`, and
-   render the live suppression list.
+Guest keeps every Loom file out of the host's commits. It lists them in the `# BEGIN LOOM` block of `info/exclude` in the common git directory. That file is per-clone and never committed.
 
-## What changes when guest mode is on
-
-Guest mode flips a `.guest` block inside `.claude/workflow.json` and
-appends a `BEGIN LOOM` / `END LOOM` stanza to `.git/info/exclude`. The
-exclude file is per-clone and never committed, so the host's
-committed `.gitignore` is untouched.
-
-| File | Status with guest mode | Visible to host's git? |
+| File | Holds | Visible to the host's git |
 |---|---|---|
-| `.claude/workflow.json` | Present in your tree (carries the `.guest` marker) | No — listed in `.git/info/exclude` |
-| `.claude/settings.json` | Present in your tree if loom installs one | No — listed in `.git/info/exclude` |
-| `.git/info/exclude` | Has a `BEGIN LOOM` block appended | Per-clone; not part of any commit |
-| Host source / tests | Untouched | Yes — committed normally |
+| `.claude/workflow.json` | The guest block | No |
+| `.claude/settings.local.json` | Plugin switches for this repo | No |
+| `.claude/rules/loom-process.md` | Loom's rules file | No |
+| `info/exclude` | The `# BEGIN LOOM` block | Never part of a commit |
 
-The `.guest` block records `{active: true, bd_mode, repo_key}`. The
-`repo_key` is `<basename>-<sha8-of-toplevel-path>` so two clones of
-the same repo at different paths get different keys (and therefore
-different personal-bd workspaces, if you chose that mode).
+The repo key comes from the common git directory, so every worktree of the repo shares one key and one personal workspace.
 
-## What's refused when guest mode is on
+Guest also installs three git hooks, chained with any hook already there:
 
-Loom guardrails proactively decline operations that would write into
-the host tree:
+- **pre-commit** refuses staged Loom files.
+- **commit-msg** refuses Loom-specific references in the message.
+- **pre-push** refuses a branch named with a personal bead ID.
 
-- **`/docs-scaffold` refuses.** It would create `docs/` plus
-  `mkdocs.yml`, `requirements.txt`, and a GH Pages workflow in the
-  host. Refused outright; no per-file approval prompt.
-- **`/audit-project` AUTOFIX in-tree writes skip per-item with a
-  warn.** The audit still reports drift; it just doesn't auto-write
-  the fix into the host tree.
-- **`bd remember` is refused when `bd_mode=host`.** A `bd remember`
-  call would append a line to the host's `.beads/issues.jsonl` and
-  commit it. Use a MemPalace drawer in your own wing instead.
+One side effect to know: the exclude block also hides the host's own new files under `docs/superpowers/` while Guest is on. Those files won't show in `git status`, and the pre-commit guard refuses them. To commit one for the host, turn Guest off first.
 
-What does **not** change:
+## When guest mode refuses
 
-- Activity recipes (`bugfix-a-bead`, `feature-a-bead`, etc.) still
-  run.
-- MemPalace capture (drawers, KG triples, diary) still runs — those
-  live in your palace, not the host repo.
-- Code-review skills, brainstorming skills, and parallel-dispatch
-  skills work normally.
-- The actual work files you write for the host (source, tests,
-  docs the host asked for) commit normally — those aren't loom
-  artifacts.
+`loom guest` writes nothing tracked and exits 1 when:
 
-## Deactivate guest mode
+- the hooks directory is outside the repo's own git directory. That covers a global `core.hooksPath` and husky's in-tree folder.
+- the repo is bare and has worktrees.
+- the repo is a submodule.
+- a Loom path is tracked, or can't be ignored.
 
-To restore the host repo to its pre-guest state:
+An Adopted repo commits its Loom state, so Guest can't hide it. Run `loom off --remove-tracked` there first.
 
-```text
-/loom-guest off
+## Turn guest mode off
+
+```bash
+loom off
 ```
 
-Both the `.guest` marker and the `BEGIN LOOM` / `END LOOM` block in
-`.git/info/exclude` are removed. The underlying lib helpers
-(`workflow_config_guest_off`, `info_exclude_remove`) are idempotent,
-so re-running `off` against an already-inactive repo is a safe no-op.
-
-After `off`, run `/loom-guest status` again to confirm `INACTIVE`.
+This removes the guest block, the exclude block, the settings and the git hooks. Running it twice is safe. Your personal beads stay in `~/.loom/guests/<repo-key>/.beads`. Run `loom status` afterward to confirm the repo is Off.
 
 ## Troubleshooting
 
-**The statusline doesn't show `[GUEST]`.** Statusline integration is
-tracked separately (loom-b8z) and was pending at the time of this
-guide. If your version of loom hasn't shipped that yet, rely on
-`/loom-guest status` to verify activation. Once the statusline
-integration lands, an `ACTIVE` state without a `[GUEST]` segment is
-a bug — re-run activation and capture `loom-guest status` output for
-the report.
+**`loom guest` says a hooks directory is outside the repo.** Loom won't install guards where it might edit a shared folder. Unset the global `core.hooksPath` for this repo, or pick a repo where hooks live in `.git/hooks`.
 
-**`info/exclude` block isn't picking up.** Check that
-`/loom-guest status` reports the block as `present`, then verify
-git agrees:
+**`--beads=host` fails.** The repo has no `.beads/` folder. Pick `--beads=personal` or `--beads=none`.
 
-```bash
-git check-ignore -v .claude/workflow.json
-```
+**A Loom file shows in `git status`.** Run `git check-ignore -v .claude/workflow.json`. The output should name `info/exclude`. If it doesn't, run `loom guest` again and read what it reports.
 
-The output should cite `.git/info/exclude:N` for the matching line.
-If it cites `.gitignore` or returns nothing, the block didn't
-install — re-run `/loom-guest on` and inspect
-`.git/info/exclude` directly for the `BEGIN LOOM` marker.
-
-**`/loom-guest on` errors with "not inside a git repo".** You're
-running from a non-git directory. `cd` into the host repo's working
-tree and retry. The script refuses to operate outside a git working
-tree by design.
-
-**The host has no `.beads/` and the script refuses to pick a
-default.** Intentional. There is no safe default when the host
-doesn't already have bd: defaulting to `host` would create
-`.beads/` in the host tree, defaulting to `personal` would silently
-create an external workspace you didn't ask for, and defaulting to
-`none` would silently disable bd integration. Pass `--personal-bd`
-or `--no-bd` to make the choice explicit.
-
-**A clone of the same repo at a different path doesn't share my
-personal-bd workspace.** Working as designed. The `repo_key` mixes
-the repo basename with an 8-char SHA of the toplevel path, so each
-clone gets its own external workspace. Copy or symlink the
-workspace under `~/.loom/guests/` if you want to share state
-across clones.
-
-**`bd remember` fails in `bd_mode=host` and the error is unclear.**
-Refusal is intentional — the guardrail exists precisely so a stray
-`bd remember` doesn't sneak a one-liner into the host's commit
-history. File the memory in a MemPalace drawer in your own wing
-(see the design drawer reference below for the loom-n7x rationale).
+**A check denied something you need.** Tell the agent to ask you, then type `loom allow <check>`. Each phrase allows one call. See [Exceptions](../reference/loom-plugin.md#exceptions).
 
 ## Critical
 
-- **Guest mode is a guardrail, not a sandbox.** It refuses footguns
-  but doesn't physically prevent `git add .claude/`. The protection
-  is "loom won't *help* you pollute the host tree."
-- **Activation is reversible.** `off` cleans up the marker and the
-  exclude block. The host repo returns to its pre-guest state.
-- **Don't activate guest mode in your own repos.** It's specifically
-  for repos where you're a contributor, not the owner.
+- Guest mode keeps Loom's files out of commits. It doesn't sandbox the agent.
+- Don't use guest mode in repos you own.
+- `loom off` returns the host repo to how it started.
 
 ## Related
 
-- For the slash command's full surface area (subcommands and flags),
-  see [reference: slash commands](../reference/slash-commands/index.md).
-- For why each guardrail blocks the operations it does, see
-  [explanation: workflow modes](../explanation/workflow-modes.md).
-- For escape hatches when a guardrail blocks legitimate work, see
-  [Bypass workflow ceremony](./bypass-workflow-ceremony.md).
-- The locked design lives in MemPalace as drawer
-  `drawer_loom_decisions_12d7f8163e8855be037a007c` in the
-  `loom/decisions` wing.
+- [The Loom plugin](../reference/loom-plugin.md) for repo states, check files, exceptions and the log.
+- [Workflow modes](../explanation/workflow-modes.md) for why each guardrail blocks what it does.
+- [Bypass workflow ceremony](./bypass-workflow-ceremony.md) for escape hatches.
+- The old design lives in MemPalace as drawer `drawer_loom_decisions_12d7f8163e8855be037a007c` in the `loom/decisions` wing.

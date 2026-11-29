@@ -7,9 +7,9 @@
 #     - exit 0, no output, when guest inactive
 #     - exit 1, prints message to stderr, when guest active
 #     - default message: "Guest mode active — refusing <action>.
-#       Run /loom-guest off to override."
+#       Run loom guest off to override."
 #     - override-hint, when given, replaces the default trailing
-#       sentence ("Run /loom-guest off to override.").
+#       sentence ("Run loom guest off to override.").
 #
 # Plus wire-in text-presence checks for /docs-scaffold and
 # /audit-project AUTOFIX recipe blocks.
@@ -63,7 +63,7 @@ activate_guest "$proj"
 out=$(cd "$proj" && bash -c ". '$LIB' && refuse_if_guest docs-scaffold" 2>&1)
 rc=$?
 expected_action="refusing docs-scaffold"
-expected_hint="Run /loom-guest off to override"
+expected_hint="Run loom guest off to override"
 if [ "$rc" -eq 1 ] \
   && echo "$out" | grep -q "Guest mode active" \
   && echo "$out" | grep -q "$expected_action" \
@@ -94,7 +94,7 @@ out=$(cd "$proj" && bash -c \
 rc=$?
 if [ "$rc" -eq 1 ] \
   && echo "$out" | grep -q "Edit .gitignore by hand if needed" \
-  && ! echo "$out" | grep -q "Run /loom-guest off"; then
+  && ! echo "$out" | grep -q "Run loom guest off"; then
   pass "active: custom override-hint replaces default"
 else
   fail "active: custom override-hint" "rc=$rc out=$out"
