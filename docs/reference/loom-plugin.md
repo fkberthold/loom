@@ -103,6 +103,8 @@ The last step links `loom` into `~/.local/bin` and installs the git hooks. After
 4. matches each check on tool name plus an optional pattern, before starting it
 5. runs the matching checks in order
 
+Measured on 2026-11-29, a call that matches no check costs a median of 35 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
+
 The first deny wins and ends the run. Context text from several checks is combined. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
 
 ## Check files
