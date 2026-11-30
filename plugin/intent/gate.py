@@ -36,7 +36,8 @@ READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "gr
 # in it, as in a quoted note, may name the record.
 PROSE = ("bd", "echo", "printf")
 # bd flags that write the file they're given, such as --mem-profile.
-BD_FILE_FLAG = re.compile(r"^(?:-o|--output|--(?:[\w-]*-)?file|--[\w-]*profile)$")
+BD_FILE_FLAG = re.compile(
+    r"^(?:-o|--output|--db|--(?:[\w-]*-)?file|--(?:[\w-]*-)?path|--[\w-]*profile)$")
 GIT_OK = ("add", "diff", "show", "status", "log", "blame", "commit")
 # Loom's own scripts that only read the record. generate.py writes only to
 # its --out path.
@@ -48,6 +49,10 @@ QUIET = re.compile(r"(?<!\S)(?:2>&1|2>/dev/null|>/dev/null)(?!\S)")
 # commands that can feed each other.
 SEQ = re.compile(r"&&|\|\||[;&\n]")
 LINK = re.compile(r"\$\(|[|()`]")
+# A body line ending in a pipe, && or || carries on past the newline, and
+# an unescaped backslash-newline joins two lines.
+JOIN = re.compile(r"(\|&?|&&)[ \t]*(?:\n[ \t]*)+")
+CONTINUE = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 MAX_DEPTH = 8
 # yq short flags that take a value. The rest of a cluster after one is that value.
 YQ_VALUE = "fIpos"
@@ -186,7 +191,12 @@ def _allowed(toks):
 
 
 def _blind_line(text):
-    for part in SEQ.split(QUIET.sub(" ", text)):
+    text = JOIN.sub(r"\1 ", CONTINUE.sub(r"\1", text))
+    # The `&` in `|&`, `<&`, `>&` or `&>` isn't a separator, so fold those
+    # once the quiet redirects are gone.
+    text = QUIET.sub(" ", text)
+    text = text.replace("|&", "|").replace("<&", "<").replace(">&", ">").replace("&>", ">")
+    for part in SEQ.split(text):
         pieces = LINK.split(part)
         segs = [[t.strip("\"'") for t in p.split()] for p in pieces]
         if not any(_names_record(t) for toks in segs for t in toks):
@@ -214,16 +224,23 @@ def bash_line(command, depth=0):
     # A pipe or a substitution can carry the record's path or its text into
     # the next command, so when one command in a chain names the record,
     # every command in that chain has to pass.
-    for chain in shellwords.chains(marked):
+    try:
+        chains = shellwords.chains(marked)
+    except ValueError:
+        return BASH_DENY
+    for chain in chains:
         if not any(_names_record(w) for words, _ in chain for w in words):
             continue
         for words, redirect in chain:
             if redirect or (words and not _allowed(words)):
                 return BASH_DENY
-    # A $(...) or backtick inside double quotes still runs, so check it too.
+    # A $(...) or backtick inside double quotes still runs, so check what's
+    # inside it. The prose around it is part of the word, not a command.
     for t, _ in marked:
-        if ("$(" in t or "`" in t) and bash_line(t, depth + 1):
-            return BASH_DENY
+        if "$(" in t or "`" in t:
+            for inner in shellwords.substitutions(t):
+                if bash_line(inner, depth + 1):
+                    return BASH_DENY
     return None
 
 

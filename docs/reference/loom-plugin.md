@@ -164,14 +164,14 @@ Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run t
 
 1. Edit, Write or MultiEdit on a protected path is denied.
 2. A Bash simple command of `loom off` is denied. Owner `!` commands never reach PreToolUse (Q10), so the deny line tells the agent to ask the owner to run `! loom off`.
-3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. An input redirect and its file, like `</dev/null`, drop out before `cp` takes its last argument. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
+3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. An input redirect and its file, like `</dev/null` or `<&0`, drop out before `cp` takes its last argument. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
 4. Bash that removes or moves a protected folder is denied. That's `rm` or `mv` on one of those three folders, on a protected file under them, or on a folder that holds them, like `~/.loom`, `~/.claude` or `~`. Wiping the state would drop the "used" marks on exception records, so one `loom allow` could be spent twice.
 5. Any other Bash that names a protected path or one of the three folders is allowed, and the check logs a `note` record (`names-protected`). The report counts these as `noted`.
 6. Everything else is allowed silently.
 
 The guard reads Bash with shell quoting rules (`plugin/spine/shellwords.py`, which the apply gate shares). Rules 2 to 4 look only at real simple commands, split at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. A command's name is its first word after any reserved words (`if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`), `NAME=value` assignments and wrappers. The wrappers are `sudo`, `env`, `command`, `exec`, `nohup`, `nice`, `timeout` and `time`, along with their flags, and the duration for `timeout`. So `sudo rm -rf ~/.loom/state` and `FOO=1 loom off` are both denied. Quoted text is one word, so `git commit -m "loom off is the owner's move"` and `grep -c ">"` on a transcript both pass. These parts are read as commands too:
 
-- a `$(...)` or backtick, even inside double quotes
+- what's inside a `$(...)` or backtick, even inside double quotes. The prose around it in a quoted word isn't a command.
 - the string after a shell's `-c`, and the words after `eval`
 - the code after `-c` or `-e` for `python3`, `python`, `node`, `perl` or `ruby`, with the quote-blind scan below
 - a heredoc body whose line names `bash`, `sh`, `zsh`, `dash`, `ksh`, `python3`, `python`, `node`, `perl`, `ruby`, `eval` or `source`, with the quote-blind scan

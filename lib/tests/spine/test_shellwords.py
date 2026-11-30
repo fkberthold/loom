@@ -53,8 +53,12 @@ class HeredocTest(unittest.TestCase):
         self.assertEqual(rest, "cat <<A <<'B'\nls")
 
     def test_line_continuation_joins_the_line(self):
+        # bash drops a backslash-newline, so the rest reads as one line.
         rest, docs = sw.heredocs("cat <<'EOF' \\\n| bash\nrm x\nEOF")
-        self.assertEqual(docs, [("rm x", "cat <<'EOF' \\\n| bash\n")])
+        self.assertEqual(docs, [("rm x", "cat <<'EOF' | bash\n")])
+        self.assertEqual(sw.heredocs("echo x; \\\nrm y")[0], "echo x; rm y")
+        self.assertEqual(sw.heredocs("echo a\\\\\nrm y")[0], "echo a\\\\\nrm y")
+        self.assertEqual(sw.heredocs("echo 'a\\\nb'")[0], "echo 'a\\\nb'")
 
     def test_here_string_and_odd_input(self):
         self.assertEqual(sw.heredocs("cat <<<EOF\nrm x"), ("cat <<<EOF\nrm x", []))
@@ -88,17 +92,76 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(chains("cat f 2>&1 >/dev/null | grep '>' ; x"),
                          [[(["cat", "f"], False), (["grep", ">"], False)], [(["x"], False)]])
         self.assertEqual(chains("rm $(echo f) && ls"),
-                         [[(["rm"], False), (["echo", "f"], False), ([], False)], [(["ls"], False)]])
+                         [[(["rm"], False), (["echo", "f"], False)], [(["ls"], False)]])
         self.assertEqual(chains("a || b & c\nd"),
                          [[(["a"], False)], [(["b"], False)], [(["c"], False)], [(["d"], False)]])
         self.assertEqual(chains("(a; b) | c"),
-                         [[([], False), (["a"], False), (["b"], False), ([], False), (["c"], False)]])
+                         [[([], False), (["a"], False), (["b"], False), (["c"], False)]])
         self.assertEqual(chains("a `b; c` d; e"),
-                         [[(["a"], False), (["b"], False), (["c"], False), (["d"], False)],
-                          [(["e"], False)]])
+                         [[(["a", "d"], False), (["b"], False), (["c"], False)], [(["e"], False)]])
         self.assertEqual(chains("cat f > x | head"), [[(["cat", "f", "x"], True), (["head"], False)]])
         self.assertEqual(chains("cat f >| x"), [[(["cat", "f", "x"], True)]])
         self.assertEqual(chains("a |& b"), [[(["a"], False), (["b"], False)]])
+        self.assertEqual(chains("cat <(rm f)"), [[(["cat"], False), (["rm", "f"], False)]])
+
+    def test_a_pipe_carries_on_past_a_newline(self):
+        # Third review, item 1.
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        for cmd in ("cat f |\nsh", "cat f |&\nsh", "cat f |\n\nsh", "cat f | \n  sh",
+                    "cat f \\\n| sh"):
+            self.assertEqual(sw.chains(sw.marked_tokens(sw.heredocs(cmd)[0])),
+                             [[(["cat", "f"], False), (["sh"], False)]], cmd)
+        self.assertEqual(chains("cat f\nsh"), [[(["cat", "f"], False)], [(["sh"], False)]])
+        self.assertEqual([c for c in chains("cat f || \nsh") if c != [([], False)]],
+                         [[(["cat", "f"], False)], [(["sh"], False)]])
+
+    def test_input_descriptor_copies_drop_out(self):
+        # Third review, item 2. The `&` in `<&` doesn't split the command.
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        self.assertEqual(chains("echo x <&0 | sh"), [[(["echo", "x"], False), (["sh"], False)]])
+        self.assertEqual(chains("ls f <&- | xargs rm"),
+                         [[(["ls", "f"], False), (["xargs", "rm"], False)]])
+        self.assertEqual(chains("echo x 0<&3 | sh"), [[(["echo", "x"], False), (["sh"], False)]])
+        self.assertEqual(sw.commands(sw.marked_tokens("cp a <&0 b"))[0][0], ["cp", "a", "b"])
+
+    def test_groups_split_alone_and_join_when_piped(self):
+        # Third review, item 3.
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        self.assertEqual(chains("(cd /tmp && cat f)"), [[(["cd", "/tmp"], False)], [(["cat", "f"], False)]])
+        self.assertEqual(chains("(cat f && cd /tmp) | sh"),
+                         [[([], False), (["cat", "f"], False), (["cd", "/tmp"], False), (["sh"], False)]])
+        self.assertEqual(chains("sh | (cd /tmp; cat f)"),
+                         [[(["sh"], False), ([], False), (["cd", "/tmp"], False), (["cat", "f"], False)]])
+        self.assertEqual(chains("{ cat f; } | sh"),
+                         [[([], False), (["cat", "f"], False), ([], False), (["sh"], False)]])
+        self.assertEqual(chains("if grep -q x f; then echo y; fi")[:2],
+                         [[(["grep", "-q", "x", "f"], False)], [(["echo", "y"], False)]])
+        self.assertEqual(chains("while read l; do echo $l; done | sh")[0][-1], (["sh"], False))
+        self.assertEqual(len(chains("while read l; do echo $l; done | sh")), 1)
+        self.assertEqual(chains("(cat f) > x"), [[(["x"], True), (["cat", "f"], False)]])
+
+    def test_assignments_and_arithmetic(self):
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        self.assertEqual(chains("n=$(grep -c x f)"), [[([], False), (["grep", "-c", "x", "f"], False)]])
+        self.assertEqual(chains("echo a$(b)"), [[(["echo", "a"], False), (["b"], False)]])
+        self.assertEqual(chains("cat f $((1+2))"), [[(["cat", "f"], False), ([], False)]])
+        self.assertEqual(chains("cat f $(( $(rm g) + 1 ))"),
+                         [[(["cat", "f"], False), ([], False), (["rm", "g"], False)]])
+
+    def test_substitutions(self):
+        self.assertEqual(sw.substitutions("count: $(grep -c x f) items"), ["grep -c x f"])
+        self.assertEqual(sw.substitutions('a $(echo ")") b `x` $((1+$(y)))'), ['echo ")"', "x", "y"])
+        self.assertEqual(sw.substitutions("$(a $(b) c)"), ["a $(b) c"])
+        self.assertEqual(sw.substitutions("$(unclosed"), ["unclosed"])
+        self.assertEqual(sw.substitutions("no subs \\$(x)"), [])
+
+    def test_deep_nesting_raises(self):
+        with self.assertRaises(ValueError):
+            sw.chains(sw.marked_tokens("(" * 200 + "x" + ")" * 200))
 
     def test_input_redirects_drop_out_of_commands(self):
         for cmd in ("cp a b </dev/null", "cp a b < /dev/null", "cp a b 0</dev/null",

@@ -260,6 +260,21 @@ class GuardTest(unittest.TestCase):
             self.assert_denied(cmd)
         self.assert_allowed("cp ~/.loom/state/k/e.jsonl /tmp/x </dev/null", noted=True)
 
+    def test_input_descriptor_copy_doesnt_split_cp(self):
+        # Third review, item 2. The `&` in `<&0` isn't a separator.
+        for cmd in ("cp /tmp/x <&0 ~/.loom/state/k/e.jsonl",
+                    "cp /tmp/x 0<&- ~/.loom/state/k/e.jsonl",
+                    "echo 'x ; cp /tmp/x <&0 ~/.loom/state/k/e.jsonl"):
+            self.assert_denied(cmd)
+
+    def test_only_a_substitution_inside_a_quoted_word_is_a_command(self):
+        # The prose around a $(...) is part of the word, so it isn't read as
+        # a command. What's inside still is.
+        self.assert_allowed('git commit -m "loom off is the owner\'s call, see $(git rev-parse HEAD)"')
+        self.assert_allowed('echo "count: $(wc -l < /tmp/x); loom off later"')
+        self.assert_denied('echo "count: $(rm ~/.loom/state/k/e.jsonl)"')
+        self.assert_denied('echo "x `loom off` y"', b"Ask them to run ! loom off.")
+
     def test_command_name_after_wrappers_and_reserved_words(self):
         # The command is the first word past reserved words, assignments and
         # wrappers (second review, E).

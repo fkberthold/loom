@@ -172,6 +172,32 @@ for cmd in "echo 'rm .claude/requirements.yaml' | sh" \
   check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
+echo "bash_pipes_across_newlines_and_fd_copies_refused"
+for cmd in $'cat .claude/requirements.yaml |\nsh' \
+           $'echo \'rm .claude/requirements.yaml\' |\nsh' \
+           $'grep -l . .claude/requirements.yaml |\n  xargs rm' \
+           $'ls .claude/requirements.yaml |\n  xargs truncate -s0' \
+           $'cat .claude/requirements.yaml |&\nsh' \
+           $'cat .claude/requirements.yaml |\n\nsh' \
+           $'bash <<\'EOF\'\ncat .claude/requirements.yaml |\nsh\nEOF' \
+           "echo 'rm .claude/requirements.yaml' <&0 | sh" \
+           "echo 'rm .claude/requirements.yaml' <&3 | sh" \
+           "ls .claude/requirements.yaml <&- | xargs rm" \
+           "bd list --db .claude/requirements.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_groups_assignments_and_prose_allowed"
+for cmd in "(cd /tmp && cat .claude/requirements.yaml)" \
+           "n=\$(grep -c active .claude/requirements.yaml)" \
+           "echo \"count: \$(grep -c active .claude/requirements.yaml)\"" \
+           "git commit -m \"Record has \$(grep -c id .claude/requirements.yaml) items\"" \
+           "cat .claude/requirements.yaml \$((1+2))"; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
 echo "bash_pipes_of_readers_allowed"
 for cmd in "cat .claude/requirements.yaml | head -5" \
            "grep -c active .claude/requirements.yaml | cat"; do

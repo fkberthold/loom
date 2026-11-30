@@ -50,7 +50,9 @@ def heredocs(command):
             i = j
         c = command[i]
         if c == "\\":
-            out.append(command[i:i + 2])
+            # A backslash-newline joins the lines, as bash does.
+            if command[i + 1:i + 2] != "\n":
+                out.append(command[i:i + 2])
             i += 2
             continue
         if top == '"':
@@ -175,61 +177,250 @@ def marked_tokens(text):
     return out
 
 
-def _flat(op):
-    """An operator with its redirect forms folded to `>`, and `|&` to `|`."""
-    return op.replace(">|", ">").replace(">&", ">").replace("&>", ">").replace("|&", "|")
+# The operators a run of shell punctuation can hold, longest first.
+OPS = ("&>>", "<<<", "||", "&&", "|&", ";;", ">>", ">&", "&>", ">|", "<<", "<&", "<>",
+       ">", "<", "|", "&", ";", "(", ")", "\n", "`")
+REDIRECT_OPS = (">", ">>", ">|", "&>", "&>>", ">&", "<>")
+INPUT_OPS = ("<", "<<", "<<<", "<&")
+SEQUENCE_OPS = (";", "&", "&&", "||", ";;")
+# Words that open a compound command, and the word that closes it.
+GROUP_WORDS = {"{": "}", "if": "fi", "while": "done", "until": "done", "for": "done",
+               "select": "done"}
+# Reserved words that can start a command inside a compound one.
+LEAD_WORDS = ("then", "do", "else", "elif", "!")
+ASSIGN_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=$")
+MAX_NEST = 100
+
+
+def _split_op(t):
+    out, k = [], 0
+    while k < len(t):
+        op = next((o for o in OPS if t.startswith(o, k)), t[k])
+        out.append(op)
+        k += len(op)
+    return out
+
+
+def _items(marked):
+    """Words and single operators, with `$(` and `$((` joined into one item."""
+    items = []
+    for t, is_op_token in marked:
+        if not is_op_token:
+            items.append(("w", t))
+            continue
+        subs = _split_op(t)
+        k = 0
+        while k < len(subs):
+            sub = subs[k]
+            k += 1
+            if (sub == "(" and k == 1 and items and items[-1][0] == "w"
+                    and items[-1][1].endswith("$")):
+                # The `$` closes the word before it. A NAME= left over is an
+                # assignment, which isn't a command word.
+                word = items.pop()[1][:-1]
+                if word and not ASSIGN_PREFIX.match(word):
+                    items.append(("w", word))
+                if k < len(subs) and subs[k] == "(":
+                    k += 1
+                    sub = "$(("
+                else:
+                    sub = "$("
+            items.append(("op", sub))
+    return items
+
+
+class _Cmd:
+    def __init__(self):
+        self.words, self.redirect, self.groups, self.subs = [], False, [], []
+
+
+class _Parser:
+    """A recursive reader of lists, pipelines, groups and substitutions."""
+
+    def __init__(self, items):
+        self.items, self.i = items, 0
+
+    def _peek_word(self):
+        if self.i < len(self.items) and self.items[self.i][0] == "w":
+            return self.items[self.i][1]
+        return None
+
+    def parse(self, stop_op=None, stop_word=None, depth=0):
+        """A list of pipelines, each a list of _Cmd, up to its closer."""
+        if depth > MAX_NEST:
+            raise ValueError("commands nest too deeply")
+        pipelines, pipe, cmd = [], [], _Cmd()
+        piping, drop = False, False
+        while self.i < len(self.items):
+            kind, v = self.items[self.i]
+            self.i += 1
+            fresh = not cmd.words and not cmd.groups and not cmd.subs
+            if kind == "w":
+                if drop:
+                    drop = False
+                elif fresh and stop_word is not None and v == stop_word:
+                    break
+                elif fresh and v in GROUP_WORDS:
+                    cmd.groups.append(self.parse(stop_word=GROUP_WORDS[v], depth=depth + 1))
+                elif not (fresh and v in LEAD_WORDS):
+                    cmd.words.append(v)
+                piping = False
+                continue
+            drop = False
+            if v in REDIRECT_OPS or v in INPUT_OPS:
+                if v[0] in "<>" and cmd.words and cmd.words[-1].isdigit():
+                    cmd.words.pop()
+                nxt = self._peek_word()
+                if v in (">", ">>", "&>", "&>>") and nxt == "/dev/null":
+                    drop = True
+                elif v in (">&", "<&") and nxt is not None and (nxt.isdigit() or nxt == "-"):
+                    drop = True
+                elif v in REDIRECT_OPS:
+                    cmd.redirect = True
+                continue
+            if v == stop_op:
+                break
+            if v in ("|", "|&"):
+                pipe.append(cmd)
+                cmd, piping = _Cmd(), True
+            elif v in SEQUENCE_OPS or (v == "\n" and not piping):
+                pipe.append(cmd)
+                pipelines.append(pipe)
+                pipe, cmd, piping = [], _Cmd(), False
+            elif v == "(":
+                cmd.groups.append(self.parse(stop_op=")", depth=depth + 1))
+                piping = False
+            elif v == "$(":
+                cmd.subs.append(self.parse(stop_op=")", depth=depth + 1))
+                piping = False
+            elif v == "$((":
+                cmd.subs.append(self._arith(depth + 1))
+                piping = False
+            elif v == "`":
+                cmd.subs.append(self.parse(stop_op="`", depth=depth + 1))
+                piping = False
+            # A newline after a pipe carries the pipeline on. A stray `)`, as
+            # in a case pattern, closes nothing.
+        pipe.append(cmd)
+        pipelines.append(pipe)
+        return pipelines
+
+    def _arith(self, depth):
+        """Skip a `$((...))`. Its words are numbers, but a substitution inside runs."""
+        if depth > MAX_NEST:
+            raise ValueError("commands nest too deeply")
+        inner, level = _Cmd(), 0
+        while self.i < len(self.items):
+            kind, v = self.items[self.i]
+            self.i += 1
+            if kind == "w":
+                continue
+            if v == "(":
+                level += 1
+            elif v == ")":
+                if level == 0:
+                    if self.i < len(self.items) and self.items[self.i] == ("op", ")"):
+                        self.i += 1
+                    break
+                level -= 1
+            elif v == "$(":
+                inner.subs.append(self.parse(stop_op=")", depth=depth + 1))
+            elif v == "$((":
+                inner.subs.append(self._arith(depth + 1))
+            elif v == "`":
+                inner.subs.append(self.parse(stop_op="`", depth=depth + 1))
+        return [[inner]]
+
+
+def _flatten(cmd, out):
+    out.append((cmd.words, cmd.redirect))
+    for pipelines in cmd.groups + cmd.subs:
+        for pipe in pipelines:
+            for c in pipe:
+                _flatten(c, out)
+
+
+def _collect(pipelines, out):
+    for pipe in pipelines:
+        only = pipe[0] if len(pipe) == 1 else None
+        if (only is not None and len(only.groups) == 1 and not only.words
+                and not only.redirect and not only.subs):
+            # A group on its own splits into its own chains, as at the top.
+            _collect(only.groups[0], out)
+            continue
+        segs = []
+        for c in pipe:
+            _flatten(c, segs)
+        out.append(segs)
 
 
 def chains(marked):
     """Simple commands from marked_tokens, grouped by data flow.
 
-    Returns a list of chains, each a list of (words, has_redirect). A chain
-    ends only at `;`, `&`, `&&`, `||` or a newline outside parentheses and
-    backticks. A pipe, a subshell or a substitution keeps its commands in
-    the chain around it, since one can feed the next. Redirects to
-    /dev/null and file descriptor copies like 2>&1 drop out, and so does
-    the `$` before a `$(`."""
-    out, chain, words, redirect = [], [], [], False
-    depth, tick, i = 0, False, 0
-    while i < len(marked):
-        t, op = marked[i]
-        nxt = marked[i + 1][0] if i + 1 < len(marked) and not marked[i + 1][1] else None
-        i += 1
-        if not op:
-            words.append(t)
-            continue
-        if t[0] in "<>" and words and words[-1].isdigit():
-            words.pop()
-        if t in (">", ">>", "&>", "&>>") and nxt == "/dev/null":
-            i += 1
-            continue
-        if t == ">&" and nxt is not None and nxt.isdigit():
-            i += 1
-            continue
-        if t[0] == "(" and words and words[-1] == "$":
-            words.pop()
-        flat = _flat(t)
-        redirect = redirect or ">" in flat
-        if any(c in SEPS for c in flat) or "&" in flat:
-            chain.append((words, redirect))
-            words, redirect = [], ">" in flat
-        end = False
-        for k, c in enumerate(flat):
-            if c == "(":
-                depth += 1
-            elif c == ")":
-                depth = max(0, depth - 1)
-            elif c == "`":
-                tick = not tick
-            elif depth == 0 and not tick and (
-                    c in ";\n&" or (c == "|" and "||" in flat[max(0, k - 1):k + 2])):
-                end = True
-        if end:
-            out.append(chain)
-            chain = []
-    chain.append((words, redirect))
-    out.append(chain)
+    Returns a list of chains, each a list of (words, has_redirect). A
+    pipeline is one chain, and a newline after its `|` doesn't end it. A
+    `$(...)`, backtick or `<(...)` belongs to the chain of the command that
+    uses it. A subshell or brace group, or an if, while, until, for or select
+    block, that stands alone splits at `;`, `&&` and the rest like the top
+    level. Once it's piped, everything in it joins the pipeline. Redirects to
+    /dev/null and descriptor copies like 2>&1 or <&0 drop out. Raises
+    ValueError when commands nest too deeply to read."""
+    out = []
+    _collect(_Parser(_items(marked)).parse(), out)
     return out
+
+
+def substitutions(text):
+    """The contents of each `$(...)` and backtick substitution in a word.
+
+    A `$((...))` is arithmetic, not a substitution, but one nested inside
+    it still counts. An unclosed substitution runs to the end."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif text.startswith("$((", i):
+            j = _close(text, i + 3, "))")
+            out.extend(substitutions(text[i + 3:j]))
+            i = j + 2
+        elif text.startswith("$(", i):
+            j = _close(text, i + 2, ")")
+            out.append(text[i + 2:j])
+            i = j + 1
+        elif c == "`":
+            j = i + 1
+            while j < n and text[j] != "`":
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i + 1:j])
+            i = j + 1
+        else:
+            i += 1
+    return out
+
+
+def _close(text, i, closer):
+    """The index of the closer that matches at paren depth 0, or the end."""
+    level, quote, n = 0, "", len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == quote:
+                quote = ""
+            elif c == "\\" and quote == '"':
+                i += 1
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            level += 1
+        elif c == ")":
+            if level == 0 and text.startswith(closer, i):
+                return i
+            level = max(0, level - 1)
+        i += 1
+    return n
 
 
 def commands(marked):
@@ -248,7 +439,7 @@ def commands(marked):
                 words.append(t)
             want = drop = False
             continue
-        op = t.replace(">|", ">")
+        op = t.replace(">|", ">").replace("<&", "<")
         if op[0] in "<>" and words and words[-1].isdigit():
             words.pop()
         if op[0] == "(" and words and words[-1] == "$":

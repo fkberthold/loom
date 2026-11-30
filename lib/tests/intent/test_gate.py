@@ -500,7 +500,53 @@ class GateTest(unittest.TestCase):
                     "bd list --mem-profile '/my dir/" + F + "'",
                     "bd list --mem-profile='/my dir/" + F + "'",
                     "bd export -o'/my dir/" + F + "'", "bd show " + F,
-                    "echo " + F, "printf '%s\\n' " + F, "echo ./" + F):
+                    "echo " + F, "printf '%s\\n' " + F, "echo ./" + F,
+                    "bd x --db " + F, "bd x --db=" + F, "bd x --db '/a b/" + F + "'",
+                    "bd x --log-path " + F, "bd x --path '/a b/" + F + "'",
+                    "bd x --config-path='/a b/" + F + "'"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_pipe_carries_past_newline(self):
+        # Third review, item 1. bash carries a pipeline on past a newline
+        # after `|`, and a heredoc body line joins the same way.
+        F = ".claude/requirements.yaml"
+        for bad in ("cat " + F + " |\nsh", "echo 'rm " + F + "' |\nsh",
+                    "grep -l . " + F + " |\n  xargs rm", "ls " + F + " |\n  xargs truncate -s0",
+                    "cat " + F + " |&\nsh", "cat " + F + " |\n\nsh", "cat " + F + " \\\n| sh",
+                    "bash <<'EOF'\ncat " + F + " |\nsh\nEOF",
+                    "bash <<'EOF'\ncat " + F + " |&\nsh\nEOF",
+                    "bash <<'EOF'\ncat " + F + " \\\n| sh\nEOF",
+                    "bash <<'EOF'\ncat " + F + " &&\nrm " + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        for ok in ("cat " + F + "\necho done | sh", "cat " + F + " ||\necho none | sh"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+
+    def test_bash_line_input_descriptor_copy(self):
+        # Third review, item 2. The `&` in `<&` doesn't split the command.
+        F = ".claude/requirements.yaml"
+        for bad in ("echo 'rm " + F + "' <&0 | sh", "echo 'rm " + F + "' <&3 | sh",
+                    "ls " + F + " <&- | xargs rm", "cat " + F + " 0<&3 | sh",
+                    "bash <<'EOF'\ncat " + F + " <&0 | sh\nEOF",
+                    "bash <<'EOF'\ncat " + F + " |& sh\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        self.assertIsNone(gate.bash_line("cat " + F + " <&0 | head"))
+
+    def test_bash_line_groups_assignments_prose_and_arithmetic(self):
+        # Third review, item 3. Each of these passed at 6f0e2ea.
+        F = ".claude/requirements.yaml"
+        for ok in ("(cd /tmp && cat " + F + ")", "n=$(grep -c active " + F + ")",
+                   'echo "count: $(grep -c active ' + F + ')"',
+                   'git commit -m "Record has $(grep -c id ' + F + ') items"',
+                   "cat " + F + " $((1+2))", "(cd /tmp; cat " + F + " | head)",
+                   "if grep -q active " + F + "; then echo yes; fi",
+                   "{ cat " + F + "; echo; }"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("(cat " + F + " && cd /tmp) | sh", "sh | (cd /tmp; cat " + F + ")",
+                    "{ cat " + F + "; } | sh", "if true; then cat " + F + "; fi | sh",
+                    "while read l; do echo $l; done < " + F + " | sh",
+                    "(cd /tmp && rm " + F + ")", "n=$(rm " + F + ")",
+                    'echo "count: $(rm ' + F + ')"', "cat x $(( $(rm " + F + ") + 1 ))",
+                    'git commit -m "x $(cat ' + F + ' | sh) y"'):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 

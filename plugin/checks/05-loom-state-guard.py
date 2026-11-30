@@ -289,8 +289,12 @@ def blind_command(toks):
 
 
 def blind(guard, text):
-    """The older quote-blind scan. It splits at separators even inside quotes."""
-    for seg in SPLIT.split(text.replace(">|", ">")):
+    """The older quote-blind scan. It splits at separators even inside quotes.
+
+    The `&` in a redirect like `<&0`, `>&2` or `&>` isn't a separator, so
+    those fold to `<` and `>` first."""
+    text = text.replace(">|", ">").replace("<&", "<").replace(">&", ">").replace("&>", ">")
+    for seg in SPLIT.split(text):
         line = command_deny(guard, *blind_command(tokens(seg)))
         if line:
             return line
@@ -338,12 +342,14 @@ def aware(guard, sw, command, depth=0):
             hit = aware(guard, sw, code, depth + 1) if shell else blind(guard, code)
             if hit:
                 return hit
-    # A $(...) or backtick inside double quotes still runs.
+    # A $(...) or backtick inside double quotes still runs. Only what's
+    # inside it is a command. The prose around it is part of the word.
     for t, _ in marked:
         if "$(" in t or "`" in t:
-            hit = aware(guard, sw, t, depth + 1)
-            if hit:
-                return hit
+            for inner in sw.substitutions(t):
+                hit = aware(guard, sw, inner, depth + 1)
+                if hit:
+                    return hit
     return None
 
 
