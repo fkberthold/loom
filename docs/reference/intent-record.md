@@ -207,3 +207,17 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 
 **Its inputs can be forged.** The gate trusts the transcript, which an agent could write. The `loom-state-guard` check stops the plain writes. See [Shipped checks](loom-plugin.md#shipped-checks).
+
+## The pre-commit step
+
+An Adopted repo's pre-commit shim runs `plugin/intent/precommit.py` after any chained hook. Guest repos skip it.
+
+The step does nothing unless the commit stages `.claude/requirements.yaml` or `.claude/rules/requirements.md`. Other commits never start `yq`. When one does apply, the step:
+
+1. Reads the staged record with `git show :.claude/requirements.yaml`, not the working tree copy.
+2. Refuses with one line if the record can't be read or the checker reports a problem. Drift isn't checked here, since the step is about to fix it.
+3. Renders the rules file. If it differs from the staged one, it writes `.claude/rules/requirements.md` and stages it.
+
+The checker runs before the render, so a bad record never stages a generated file.
+
+A commit with a record staged and no `yq` is refused with the install line. `loom status` shows a `yq:` line when a record exists, and the SessionStart status line carries the same install line when `yq` is missing.
