@@ -32,6 +32,17 @@ FAILURES = {
     "bad-status": ("status", {4}),
     "retired-term-in-use": ("OLD THING", {4}),
     "retired-no-text": ("'text' is missing", {2}),
+    "text-not-text": ("text must be text", {5}),
+    "id-list": ("id must be text", set()),
+    "term-not-text": ("term must be text", set()),
+    "bad-id": ("doesn't match", set()),
+    "rev-zero": ("rev must be", {4}),
+    "budget-not-int": ("budget must be an integer", set()),
+    "superseded-no-by": ("needs a non-empty 'by'", {3}),
+    "by-not-list": ("'by' must be a list", {3}),
+    "no-source": ("source", {4}),
+    "active-uses-proposed-term": ("PENDING' that isn't active", {4}),
+    "subject-term-not-active": ("is a term that isn't active", {4}),
     "over-budget": ("budget", set()),
 }
 
@@ -73,6 +84,24 @@ class TestCheck(unittest.TestCase):
         bad = self.run_cli("no-verify")
         self.assertEqual(bad.returncode, 1)
         self.assertIn("demo-REQ-4", bad.stdout)
+
+    def test_malformed_fields_never_crash_the_cli(self):
+        for name in ("text-not-text", "id-list", "term-not-text", "by-not-list"):
+            with self.subTest(name):
+                r = self.run_cli(name)
+                self.assertEqual(r.returncode, 1)
+                self.assertTrue(r.stdout.strip())
+                self.assertNotIn("crashed", r.stdout)
+                self.assertEqual(r.stderr, "")
+
+    def test_main_backstop_prints_one_line(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        buf = io.StringIO()
+        with mock.patch.object(check, "problems", side_effect=TypeError("boom")), redirect_stdout(buf):
+            rc = check.main(["check.py", os.path.join(FIX, "valid.yaml")])
+        self.assertEqual((rc, buf.getvalue()), (1, "check.py crashed: TypeError: boom\n"))
 
     def test_cli_record_error(self):
         r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "plugin", "intent", "check.py"), "/nonexistent.yaml"],

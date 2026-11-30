@@ -42,7 +42,10 @@ def _missing(label, obj, keys, out):
 
 
 def _history(label, hist, out):
-    if not isinstance(hist, list) or not hist:
+    if _blank(hist):
+        return
+    if not isinstance(hist, list):
+        out.append(f"{label}: history must be a list")
         return
     for h in hist:
         if not isinstance(h, dict):
@@ -108,8 +111,14 @@ def _term_checks(label, it, terms, out):
 
 
 def _citations(label, it, items, out):
-    for c in it.get("clarifies") or []:
-        m = re.match(r"^(.+)@(\d+)$", str(c))
+    cl = it.get("clarifies")
+    if _blank(cl):
+        return
+    if not isinstance(cl, list):
+        out.append(f"{label}: clarifies must be a list")
+        return
+    for c in cl:
+        m = re.match(r"^(.+)@(\d+)$", c) if isinstance(c, str) else None
         if not m:
             out.append(f"{label}: clarifies entry '{c}' isn't ID@rev")
             continue
@@ -127,8 +136,12 @@ def _citations(label, it, items, out):
 
 
 def _item(it, i, project, terms, items, ids, out):
-    label = it.get("id") or f"requirements[{i}]"
-    if not re.match(r"^" + re.escape(str(project)) + r"-REQ-[0-9]+$", str(it.get("id", ""))):
+    iid = it.get("id")
+    label = iid if isinstance(iid, str) and iid else f"requirements[{i}]"
+    if not isinstance(iid, str):
+        if not _blank(iid):
+            out.append(f"{label}: id must be text")
+    elif not re.match(r"^" + re.escape(str(project)) + r"-REQ-[0-9]+$", iid):
         out.append(f"{label}: id doesn't match {project}-REQ-<n>")
     _missing(label, it, ["status", "history"], out)
     _history(label, it.get("history"), out)
@@ -150,8 +163,14 @@ def _item(it, i, project, terms, items, ids, out):
             out.append(f"{label}: retired reason '{r.get('reason')}' is out of range")
         if r.get("reason") == "superseded" and _blank(r.get("by")):
             out.append(f"{label}: superseded needs a non-empty 'by'")
-        for b in r.get("by") or []:
-            if b not in ids:
+        by = r.get("by")
+        if not _blank(by) and not isinstance(by, list):
+            out.append(f"{label}: 'by' must be a list")
+            by = []
+        for b in by or []:
+            if not isinstance(b, str):
+                out.append(f"{label}: 'by' entry must be text")
+            elif b not in ids:
                 out.append(f"{label}: 'by' {b} points nowhere")
         return
     if st == "active":
@@ -168,7 +187,9 @@ def _item(it, i, project, terms, items, ids, out):
     elif it["type"] != "ears":
         out.append(f"{label}: type '{it['type']}' has no checker yet")
     _citations(label, it, items, out)
-    if not _blank(it.get("text")) and not _blank(it.get("type")):
+    if not _blank(it.get("text")) and not isinstance(it["text"], str):
+        out.append(f"{label}: text must be text")
+    elif not _blank(it.get("text")) and not _blank(it.get("type")):
         _term_checks(label, it, terms, out)
 
 
@@ -185,10 +206,13 @@ def problems(rec, rules_text=None):
     terms = {}
     for i, t in enumerate(gl):
         name = t.get("term") if isinstance(t, dict) else None
-        label = f"term {name}" if name else f"glossary[{i}]"
+        label = f"term {name}" if isinstance(name, str) and name else f"glossary[{i}]"
         if not isinstance(t, dict):
             out.append(f"{label}: isn't a mapping")
             continue
+        if not _blank(name) and not isinstance(name, str):
+            out.append(f"{label}: term must be text")
+            name = None
         _missing(label, t, ["term", "status", "definition", "history"], out)
         if t.get("status") not in STATUS:
             out.append(f"{label}: status '{t.get('status')}' is out of range")
@@ -198,6 +222,8 @@ def problems(rec, rules_text=None):
     items, seen = {}, set()
     for it in reqs:
         iid = it.get("id") if isinstance(it, dict) else None
+        if not isinstance(iid, str) or not iid:
+            continue
         if iid in seen:
             out.append(f"{iid}: id repeats")
         seen.add(iid)
@@ -244,6 +270,9 @@ def main(argv):
     except record.RecordError as e:
         print(str(e))
         return 1
+    except Exception as e:  # backstop, the pre-commit never shows a traceback
+        print(f"check.py crashed: {type(e).__name__}: {e}")
+        return 1
     rules_text = None
     if rules:
         try:
@@ -251,7 +280,11 @@ def main(argv):
                 rules_text = f.read()
         except OSError:
             rules_text = None
-    probs = problems(rec, rules_text)
+    try:
+        probs = problems(rec, rules_text)
+    except Exception as e:  # backstop, the pre-commit never shows a traceback
+        print(f"check.py crashed: {type(e).__name__}: {e}")
+        return 1
     for p in probs:
         print(p)
     return 1 if probs else 0
