@@ -11,6 +11,8 @@ import log  # noqa: E402
 import report  # noqa: E402
 import rules  # noqa: E402
 
+INTENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intent")
+
 MAX_ISSUES = 3
 
 
@@ -65,6 +67,33 @@ def _rules_drift(state):
     return "Loom's rules file is out of date. Ask the owner to run %s." % cmd
 
 
+YQ_MISSING = ("This repo has a requirements record, and yq v4 (mikefarah) is missing. "
+              "Install it from https://github.com/mikefarah/yq.")
+
+
+def yq_ok():
+    """A mikefarah v4 yq runs. Returns False otherwise.
+
+    The intent module loads here, not at import, so a broken one can't take
+    down the SessionStart line. A failed import counts as no yq."""
+    try:
+        if INTENT not in sys.path:
+            sys.path.insert(0, INTENT)
+        import record
+        record._yq()
+    except Exception:
+        return False
+    return True
+
+
+def _yq_missing(state):
+    if not state.root:
+        return None
+    if not os.path.exists(os.path.join(state.root, ".claude", "requirements.yaml")):
+        return None
+    return None if yq_ok() else YQ_MISSING
+
+
 EXPECTED_HOOKS = {
     "guest": ("pre-commit", "commit-msg", "pre-push"),
     "adopted": ("pre-commit",),
@@ -108,6 +137,12 @@ def issues(state):
         missing = None
     if missing:
         out.append(missing)
+    try:
+        noyq = _yq_missing(state)
+    except Exception:
+        noyq = None
+    if noyq:
+        out.append(noyq)
     n = _error_count(state)
     if n:
         out.append("%d hook errors since the last session. Run loom-hook-report." % n)
@@ -137,6 +172,8 @@ if __name__ == "__main__":
     _cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if _cmd == "rules":
         print(_rules_drift(_st) or "")
+    elif _cmd == "yq":
+        print(_yq_missing(_st) or "")
     elif _cmd == "errors":
         print(_error_count(_st) if _st.repo_key else 0)
     elif _cmd == "last-session":

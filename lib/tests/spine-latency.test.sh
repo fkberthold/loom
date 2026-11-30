@@ -23,7 +23,7 @@ for _ in range(30):
         print("FAIL: exit %d" % r.returncode)
         sys.exit(1)
 med = statistics.median(times)
-print("spine no-match median: %d ms" % med)
+print("spine median, guard running: %d ms" % med)
 if med > 250:
     print("FAIL: median over 250 ms")
     sys.exit(1)

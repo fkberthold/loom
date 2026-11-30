@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -150,6 +151,132 @@ class OwnerTest(unittest.TestCase):
             f.write("not json\n")
             f.write(json.dumps(human("ok")) + "\n")
         self.assertTrue(owner.owner_said(self.p, "ok", None))
+
+
+def assistant(text, ts, block_type="text", **extra):
+    block = {"type": block_type}
+    if block_type == "text":
+        block["text"] = text
+    else:
+        block["input"] = {"command": text}
+    e = {"type": "assistant", "timestamp": ts, "isSidechain": False,
+         "message": {"role": "assistant", "content": [block]}}
+    e.update(extra)
+    return e
+
+
+class LatestShowingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_latest_showing_newest_wins(self):
+        write_transcript(self.p, [
+            assistant("see loom-REQ-1", "2026-11-27T10:00:00Z"),
+            assistant("see loom-REQ-1 again", "2026-11-27T11:00:00Z"),
+        ])
+        self.assertEqual(owner.latest_showing(self.p, "loom-REQ-1"),
+                         "2026-11-27T11:00:00Z")
+
+    def test_latest_showing_skips_sidechain_and_tool_use(self):
+        write_transcript(self.p, [
+            assistant("loom-REQ-1", "2026-11-27T10:00:00Z", isSidechain=True),
+            assistant("loom-REQ-1", "2026-11-27T11:00:00Z", block_type="tool_use"),
+        ])
+        self.assertIsNone(owner.latest_showing(self.p, "loom-REQ-1"))
+
+    def test_latest_showing_folds_whitespace(self):
+        write_transcript(self.p, [
+            assistant("Given a USER   When X", "2026-11-27T10:00:00Z")])
+        self.assertEqual(owner.latest_showing(self.p, "Given a USER\nWhen X"),
+                         "2026-11-27T10:00:00Z")
+
+    def test_latest_showing_curly_quotes_differ(self):
+        write_transcript(self.p, [
+            assistant("say \u201chi\u201d", "2026-11-27T10:00:00Z")])
+        self.assertIsNone(owner.latest_showing(self.p, 'say "hi"'))
+
+    def test_latest_showing_id_boundary(self):
+        write_transcript(self.p, [
+            assistant("loom-REQ-2@31", "2026-11-27T10:00:00Z")])
+        self.assertIsNone(owner.latest_showing(self.p, "loom-REQ-2@3"))
+
+    def test_owner_said_on_date_local(self):
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Chicago"
+        time.tzset()
+
+        def restore():
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
+        self.addCleanup(restore)
+        write_transcript(self.p, [human("approved", ts="2026-11-30T05:30:00Z")])
+        self.assertTrue(owner.owner_said(self.p, "approved", None, on_date="2026-11-29"))
+        self.assertFalse(owner.owner_said(self.p, "approved", None, on_date="2026-11-30"))
+
+    def test_owner_said_skips_compact_summary(self):
+        write_transcript(self.p, [human("approved", isCompactSummary=True)])
+        self.assertFalse(owner.owner_said(self.p, "approved", None))
+
+
+class TranscriptTest(unittest.TestCase):
+    """The one-pass reader answers as the per-call helpers do (I1)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_matches_the_per_call_helpers(self):
+        write_transcript(self.p, [
+            assistant("Proposal: loom-REQ-1@1", "2026-11-27T10:00:00Z"),
+            assistant("loom-REQ-1@1", "2026-11-27T12:00:00Z", isSidechain=True),
+            assistant("loom-REQ-1@1", "2026-11-27T12:00:00Z", block_type="tool_use"),
+            assistant("loom-REQ-1@1 again", "garbage"),
+            human("meta yes", ts="2026-11-27T10:05:00Z", isMeta=True),
+            human("summary yes", ts="2026-11-27T10:05:00Z", isCompactSummary=True),
+            human("worker yes", ts="2026-11-27T10:05:00Z", isSidechain=True),
+            human("suggested yes", ts="2026-11-27T10:05:00Z", promptSource="suggestion_accepted"),
+            {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+             "timestamp": "2026-11-27T10:05:00Z", "toolUseResult": {"x": 1},
+             "message": {"content": "tool yes"}},
+            human("Accept   it.", ts="2026-11-27T10:05:00Z"),
+            human("queued yes", ts="2026-11-27T10:06:00Z", promptSource="queued"),
+            human("undated yes", ts="garbage"),
+            "not json",
+        ])
+        t = owner.Transcript(self.p)
+        self.assertEqual(t.format_ok, owner.format_ok(self.p))
+        self.assertTrue(t.format_ok)
+        for needle in ("loom-REQ-1@1", "loom-REQ-1", "Proposal:", "nothing", "", None):
+            self.assertEqual(t.latest_showing(needle), owner.latest_showing(self.p, needle), needle)
+        self.assertEqual(t.latest_showing("loom-REQ-1@1"), "2026-11-27T10:00:00Z")
+        quotes = ("accept it.", "meta yes", "summary yes", "worker yes", "suggested yes",
+                  "tool yes", "queued yes", "undated yes", "Accept", "accept it", 1, "")
+        for q in quotes:
+            for after in (None, "2026-11-27T10:00:00Z", "2026-11-27T10:05:30Z", "bad"):
+                for day in (None, owner._local_date(owner.parse_ts("2026-11-27T10:05:00Z")),
+                            "1999-01-01"):
+                    self.assertEqual(t.owner_said(q, after, on_date=day),
+                                     owner.owner_said(self.p, q, after, on_date=day),
+                                     (q, after, day))
+        self.assertTrue(t.owner_said("accept it.", "2026-11-27T10:00:00Z"))
+        self.assertTrue(t.owner_said("queued yes", "2026-11-27T10:05:30Z"))
+        self.assertFalse(t.owner_said("meta yes", None))
+
+    def test_missing_file_and_format_drift(self):
+        self.assertFalse(owner.Transcript(os.path.join(self.tmp.name, "nope")).format_ok)
+        self.assertFalse(owner.Transcript("").format_ok)
+        e = human("approved")
+        del e["promptSource"]
+        write_transcript(self.p, [e])
+        t = owner.Transcript(self.p)
+        self.assertFalse(t.format_ok)
+        self.assertFalse(t.owner_said("approved", None))
 
 
 if __name__ == "__main__":

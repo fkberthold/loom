@@ -513,7 +513,7 @@ sys.exit(1)
 }
 
 cmd_status() {
-  local sj name root main key rc=0 home scope_file scope_label hooks drift errs last local_file eff scope_base
+  local sj name root main key rc=0 yqv home scope_file scope_label hooks drift errs last local_file eff scope_base
   [ $# -eq 0 ] || { usage; return 2; }
   home="${HOME:?}"
   sj="$(_state_json)" || return 1
@@ -586,6 +586,14 @@ cmd_status() {
     fi
   else
     _line MISSING "rules file current. The status helper failed: $(printf '%s' "$drift" | tail -n 1)"
+  fi
+
+  if [ -f "$root/.claude/requirements.yaml" ]; then
+    if yqv="$(python3 -I "$SPINE/status.py" yq "$PWD" 2>&1 < /dev/null)" && [ -z "$yqv" ]; then
+      _line ok "yq: v4 (mikefarah) found"
+    else
+      _line MISSING "yq: ${yqv:-the status helper failed}"
+    fi
   fi
 
   if last="$(python3 -I "$SPINE/status.py" last-session "$PWD" 2>&1 < /dev/null)" && [ -n "$last" ]; then

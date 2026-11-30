@@ -68,46 +68,116 @@ def _text(content):
     return ""
 
 
+def _content_text(e):
+    msg = e.get("message")
+    return _text(msg.get("content") if isinstance(msg, dict) else None)
+
+
+def _owner_row(e):
+    """(timestamp, text) when the owner typed or queued the entry, else None."""
+    if e.get("type") != "user":
+        return None
+    origin = e.get("origin")
+    if not isinstance(origin, dict) or origin.get("kind") != "human":
+        return None
+    if e.get("promptSource") not in TYPED_SOURCES:
+        return None
+    if any(e.get(k) for k in SKIP_KEYS):
+        return None
+    return parse_ts(e.get("timestamp")), _content_text(e)
+
+
+def _assistant_row(e):
+    """(raw timestamp, timestamp, text) for main-session assistant text, else None."""
+    if e.get("type") != "assistant" or e.get("isSidechain"):
+        return None
+    raw = e.get("timestamp")
+    return raw, parse_ts(raw), _content_text(e)
+
+
 def owner_entries(transcript_path):
     """Yield (timestamp, text) for entries the owner typed or pasted.
 
     The timestamp is None when missing or unparseable.
     """
     for e in _read(transcript_path):
-        if e.get("type") != "user":
-            continue
-        origin = e.get("origin")
-        if not isinstance(origin, dict) or origin.get("kind") != "human":
-            continue
-        if e.get("promptSource") not in TYPED_SOURCES:
-            continue
-        if any(e.get(k) for k in SKIP_KEYS):
-            continue
-        msg = e.get("message")
-        content = msg.get("content") if isinstance(msg, dict) else None
-        yield parse_ts(e.get("timestamp")), _text(content)
+        row = _owner_row(e)
+        if row is not None:
+            yield row
 
 
 def _norm(s):
     return " ".join(s.split()).casefold()
 
 
-def owner_said(transcript_path, quote, after):
-    if not isinstance(quote, str):
+def _matcher(text):
+    """The folded text and its word-bounded matcher, or None for empty text."""
+    if not isinstance(text, str):
+        return None
+    n = _norm(text)
+    if not n:
+        return None
+    return n, re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])")
+
+
+def _hit(m, folded):
+    # The plain substring test is cheap and rules out almost every entry.
+    return m[0] in folded and m[1].search(folded) is not None
+
+
+def _local_date(ts):
+    return ts.astimezone().strftime("%Y-%m-%d")
+
+
+def _said(rows, quote, after, on_date):
+    """Match quote in rows of (timestamp, local date, folded text)."""
+    m = _matcher(quote)
+    if m is None:
         return False
-    q = _norm(quote)
-    if not q:
-        return False
-    pat = re.compile(r"(?<![\w-])" + re.escape(q) + r"(?![\w-])")
     bound = parse_ts(after) if after is not None else None
     if after is not None and bound is None:
         return False
-    for ts, text in owner_entries(transcript_path):
+    for ts, day, folded in rows:
         if bound is not None and (ts is None or ts <= bound):
             continue
-        if pat.search(_norm(text)):
+        if on_date is not None and day != on_date:
+            continue
+        if _hit(m, folded):
             return True
     return False
+
+
+def _latest(rows, needle):
+    """The raw timestamp of the newest row of (raw, timestamp, folded) showing needle."""
+    m = _matcher(needle)
+    if m is None:
+        return None
+    best, best_dt = None, None
+    for raw, dt, folded in rows:
+        if dt is None or not _hit(m, folded):
+            continue
+        if best_dt is None or dt >= best_dt:
+            best, best_dt = raw, dt
+    return best
+
+
+def _owner_rows(transcript_path):
+    for ts, text in owner_entries(transcript_path):
+        yield ts, _local_date(ts) if ts is not None else None, _norm(text)
+
+
+def owner_said(transcript_path, quote, after, on_date=None):
+    return _said(_owner_rows(transcript_path), quote, after, on_date)
+
+
+def latest_showing(transcript_path, needle):
+    """Return the timestamp string of the newest assistant text showing needle."""
+    def rows():
+        for e in _read(transcript_path):
+            row = _assistant_row(e)
+            if row is not None:
+                yield row[0], row[1], _norm(row[2])
+    return _latest(rows(), needle)
 
 
 def format_ok(transcript_path):
@@ -115,3 +185,38 @@ def format_ok(transcript_path):
     users = [e for e in _read(transcript_path) if e.get("type") == "user"]
     return (any("origin" in e for e in users)
             and any("promptSource" in e for e in users))
+
+
+class Transcript:
+    """A transcript read once, for checking many replies against it.
+
+    It keeps the owner's entries and the main session's assistant text, both
+    folded, under the same rules as owner_said and latest_showing.
+    """
+
+    def __init__(self, transcript_path):
+        self.owners = []
+        self.assistants = []
+        origin = source = False
+        for e in _read(transcript_path):
+            if e.get("type") == "user":
+                origin = origin or "origin" in e
+                source = source or "promptSource" in e
+            row = _owner_row(e)
+            if row is not None:
+                ts, text = row
+                self.owners.append(
+                    (ts, _local_date(ts) if ts is not None else None, _norm(text)))
+                continue
+            row = _assistant_row(e)
+            if row is not None and row[1] is not None:
+                folded = _norm(row[2])
+                if folded:
+                    self.assistants.append((row[0], row[1], folded))
+        self.format_ok = origin and source
+
+    def owner_said(self, quote, after, on_date=None):
+        return _said(self.owners, quote, after, on_date)
+
+    def latest_showing(self, needle):
+        return _latest(self.assistants, needle)

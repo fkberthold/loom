@@ -1,0 +1,16 @@
+project: demo
+budget: 40
+glossary:
+  SKILL: A markdown file that tells Claude how to do one kind of task.
+requirements:
+  - id: demo-REQ-1
+    type: ears
+    status: proposed
+    rev: 1
+    text: The SKILL shall log every search.
+    verify: none
+    history:
+      - rev: 1
+        date: "2026-11-29"
+        change: propose
+        reason: seed

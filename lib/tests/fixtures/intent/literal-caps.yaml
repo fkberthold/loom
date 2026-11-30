@@ -1,0 +1,21 @@
+project: demo
+budget: 40
+glossary:
+  - term: SKILL
+    status: active
+    definition: "A markdown file that tells Claude how to do one kind of task."
+    history:
+      - {date: 2026-11-28, change: propose, reason: "seed"}
+      - {date: 2026-11-28, change: activate, reason: "seed ratification", reply: {text: "Accept.", date: 2026-11-28}}
+requirements:
+  - id: demo-REQ-1
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When LOOM_STATE is unset, the SKILL shall fetch the page over `HTTP`."
+    anchor: {quote: "Read LOOM_STATE.", date: 2026-11-28, where: "chat, 2026-11-28"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-11-28, change: propose, reason: "seed"}
+      - {rev: 1, date: 2026-11-28, change: activate, reason: "seed", reply: {text: "Yes.", date: 2026-11-28}}

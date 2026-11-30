@@ -130,6 +130,7 @@ githooks_status() {
 }
 
 # githooks_run NAME [args]: the chained hook first, then the state's guard.
+# An Adopted pre-commit then regenerates the requirements rules file.
 githooks_run() {
   local name="$1" dir chained input="" rc state fn
   shift
@@ -159,6 +160,9 @@ githooks_run() {
   if [ "$state" = guest ]; then
     fn="guard_${name//-/_}"
     if [ -n "$input" ]; then "$fn" "$@" < "$input"; else "$fn" "$@"; fi
+    rc=$?
+  elif [ "$state" = adopted ] && [ "$name" = pre-commit ]; then
+    python3 -I "$_GITHOOKS_DIR/../intent/precommit.py"
     rc=$?
   fi
   [ -n "$input" ] && rm -f "$input"

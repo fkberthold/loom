@@ -4,6 +4,9 @@ import json
 import os
 
 
+ROTATE_BYTES = 2_000_000
+
+
 def loom_home():
     return os.path.join(os.environ.get("HOME", os.path.expanduser("~")), ".loom")
 
@@ -27,6 +30,11 @@ def append(repo_key, record, path=None):
     rec["ts"] = now()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     line = (json.dumps(rec) + "\n").encode()
+    try:
+        if os.path.getsize(path) + len(line) > ROTATE_BYTES:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
     fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
     try:
         os.write(fd, line)
@@ -36,15 +44,16 @@ def append(repo_key, record, path=None):
 
 def read(repo_key, path=None):
     path = path or log_path(repo_key)
-    try:
-        f = open(path)
-    except OSError:
-        return
-    with f:
-        for line in f:
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(rec, dict):
-                yield rec
+    for p in (path + ".1", path):
+        try:
+            f = open(p)
+        except OSError:
+            continue
+        with f:
+            for line in f:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict):
+                    yield rec

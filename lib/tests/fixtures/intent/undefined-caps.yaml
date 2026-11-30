@@ -1,0 +1,142 @@
+project: demo
+budget: 40
+glossary:
+  - term: SKILL
+    status: active
+    definition: A markdown file that tells Claude how to do one kind of task.
+    history:
+      - date: "2026-11-28"
+        change: propose
+        reason: seed
+      - date: "2026-11-28"
+        change: activate
+        reason: seed ratification
+        reply:
+          text: Accept both.
+          date: "2026-11-28"
+  - term: MEMORY HUB
+    status: active
+    definition: The service that serves the project's palace.
+    history:
+      - date: "2026-11-28"
+        change: propose
+        reason: seed
+      - date: "2026-11-28"
+        change: activate
+        reason: seed ratification
+        reply:
+          text: Accept both.
+          date: "2026-11-28"
+  - term: OLD THING
+    status: retired
+    definition: A name the project dropped.
+    history:
+      - date: "2026-11-28"
+        change: propose
+        reason: seed
+      - date: "2026-11-29"
+        change: retire
+        reason: removed
+        reply:
+          text: Drop it.
+          date: "2026-11-29"
+requirements:
+  - id: demo-REQ-1
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: When a SKILL searches memory, the SKILL shall request twice the drawers it needs.
+    anchor:
+      quote: Callers ask for about twice the drawers they want.
+      date: "2026-11-26"
+      where: docs/design.md@74a5e97, decision 5
+    verify: lib/tests/search-limit.test.sh
+    history:
+      - rev: 1
+        date: "2026-11-28"
+        change: propose
+        reason: seed
+      - rev: 1
+        date: "2026-11-28"
+        change: activate
+        reason: seed ratification
+        reply:
+          text: Accept.
+          date: "2026-11-28"
+  - id: demo-REQ-2
+    type: ears
+    status: retired
+    rev: 1
+    text: The SKILL shall cache every search.
+    verify: none
+    retired:
+      date: "2026-11-28"
+      reason: rejected
+      why: Not now.
+    history:
+      - date: "2026-11-28"
+        change: propose
+        reason: seed
+      - date: "2026-11-28"
+        change: retire
+        reason: rejected
+        reply:
+          text: Not now.
+          date: "2026-11-28"
+  - id: demo-REQ-3
+    type: ears
+    status: retired
+    rev: 1
+    text: The SKILL shall name the hub.
+    verify: none
+    retired:
+      date: "2026-11-29"
+      reason: superseded
+      by:
+        - demo-REQ-4
+      why: The hub replaced it.
+    history:
+      - date: "2026-11-28"
+        change: propose
+        reason: seed
+      - date: "2026-11-29"
+        change: retire
+        reason: superseded
+        reply:
+          text: Use REQ-4.
+          date: "2026-11-29"
+  - id: demo-REQ-4
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: The MEMORY HUB shall listen on port 8765.
+    anchor:
+      quote: Keep it on 8765.
+      date: "2026-11-28"
+      where: chat, 2026-11-28
+    verify: lib/tests/hub-port.test.sh
+    history:
+      - rev: 1
+        date: "2026-11-28"
+        change: propose
+        reason: seed
+      - rev: 1
+        date: "2026-11-28"
+        change: activate
+        reason: seed ratification
+        reply:
+          text: Keep it on 8765.
+          date: "2026-11-28"
+  - id: demo-REQ-5
+    type: ears
+    status: proposed
+    rev: 1
+    text: When a SKILL searches memory, the SKILL shall write to the CACHE.
+    verify: none
+    history:
+      - rev: 1
+        date: "2026-11-29"
+        change: propose
+        reason: found in review

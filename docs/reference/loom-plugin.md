@@ -17,6 +17,7 @@ Probed 2026-11-28 on Claude Code 2.1.332 with a throwaway plugin (`loom-probe`, 
 | Q7 | Does `CLAUDE_ENV_FILE` work at SessionStart? | Yes. The hook wrote `export LOOM_PROBE=1` and the Bash tool printed `probe=1`. |
 | Q8 | Do edits in a folder marketplace need an update? | No. `claude plugin update` said the plugin "is read from its folder" and "Edits there take effect at the next session start or /reload-plugins." The next session ran the edited hook. |
 | Q9 | Does a project's GitHub `extraKnownMarketplaces` entry replace a same-name folder marketplace? | No. `claude plugin marketplace list` still showed the folder source, and hooks still ran from the folder. |
+| Q10 | Does a `!` command the owner types reach hooks? | Not in bash mode. Probed 2026-11-29 with logging hooks in a scratch repo. The transcript held `<bash-input>` and `<bash-stdout>` entries, and neither PreToolUse nor UserPromptSubmit fired. A line that didn't switch the prompt into bash mode (one try had a leading space) arrived as an ordinary message. The model then ran it with the Bash tool, which did fire PreToolUse. |
 
 Two side facts:
 
@@ -27,6 +28,7 @@ Two side facts:
 
 - Install once at user scope. The plugin stays off everywhere until a repo's settings say `true`, and a repo's `true` beats the user `false` that install writes (Q2, Q5).
 - Worker exceptions verify against `transcript_path` as given, since a worker's hook already gets the main transcript (Q4).
+- A check can refuse a Bash tool call of `loom off` without blocking the owner's own `! loom off` (Q10).
 - Developing loom: add `~/repos/loom` as the `loom` marketplace at user scope. Edits load at the next session or `/reload-plugins` (Q8), and a committed GitHub declaration doesn't displace it (Q9).
 
 ## Repo states
@@ -103,7 +105,7 @@ The last step links `loom` into `~/.local/bin` and installs the git hooks. After
 4. matches each check on tool name plus an optional pattern, before starting it
 5. runs the matching checks in order
 
-Measured on 2026-11-29, a call that matches no check costs a median of 35 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
+Measured on 2026-11-29, a Bash call with the state guard running costs a median of 58 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
 
 The first deny wins and ends the run. Context text from several checks is combined. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
 
@@ -128,11 +130,13 @@ Example:
 # check: intent-apply-gate
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
-# match: path .claude/requirements.yaml
+# match: path *.claude/requirements.yaml
 # fail: closed
 # reason: No requirement goes active without the owner's reply on that item.
-# added: 2026-11-28, intent layer phase 1
+# added: 2026-11-29, intent layer phase 1
 ```
+
+A `path` glob matches each path relative to the toplevel of the call's `cwd`. A file inside a worktree under that toplevel comes out as `.worktrees/x/...`, so a glob that should match it there starts with `*`. The `*` spans `/`. For Bash, every word of the command is a candidate path. Words split at whitespace, at `;`, `&`, `|`, `(`, `)`, `<`, `>`, backticks and `$(`, and at the quotes, commas and brackets a path can sit between inside code (`'`, `"`, `,`, `[`, `]`, `{`, `}`). So `open(".claude/requirements.yaml","w")` in a `python3 -c` string still names the record.
 
 A check reads the parsed input on stdin. Its exit code is the answer.
 
@@ -143,7 +147,50 @@ A check reads the parsed input on stdin. Its exit code is the answer.
 | 2 | Deny. The one stderr line names the next step. |
 | anything else | A crash. The check's `fail` field decides, and the run is logged as an error. |
 
-A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field.
+A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field. An empty `match:`, a repeated key, or a key outside the eight known ones also makes the header invalid, and the suite rejects such a check. At run time the dispatcher skips a check whose header is invalid, so it never runs, and the next SessionStart logs a header error.
+
+## Shipped checks
+
+### loom-state-guard
+
+`plugin/checks/05-loom-state-guard.py` is fail closed and has no `match` line, so it runs on every Edit, Write, MultiEdit and Bash call in an adopted or guest repo. It protects the files Loom trusts:
+
+- any `.jsonl` file under `~/.claude/projects/`, which holds session and worker transcripts. Other files there, like memory notes, stay writable.
+- anything under `~/.loom/state/`, which holds the exception records
+- anything under `~/.loom/logs/`, which holds the hook log. `loom allow` trusts the deny records there (Ruling 16).
+- any path ending in `/.claude/workflow.json`
+
+Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run through `realpath`. The rules run in order.
+
+1. Edit, Write or MultiEdit on a protected path is denied.
+2. A Bash simple command of `loom off` is denied. Owner `!` commands never reach PreToolUse (Q10), so the deny line tells the agent to ask the owner to run `! loom off`.
+3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. An input redirect and its file, like `</dev/null` or `<&0`, drop out before `cp` takes its last argument. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
+4. Bash that removes or moves a protected folder is denied. That's `rm` or `mv` on one of those three folders, on a protected file under them, or on a folder that holds them, like `~/.loom`, `~/.claude` or `~`. Wiping the state would drop the "used" marks on exception records, so one `loom allow` could be spent twice.
+5. Any other Bash that names a protected path or one of the three folders is allowed, and the check logs a `note` record (`names-protected`). The report counts these as `noted`.
+6. Everything else is allowed silently.
+
+The guard reads Bash with shell quoting rules (`plugin/spine/shellwords.py`, which the apply gate shares). Rules 2 to 4 look only at real simple commands, split at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. A command's name is its first word after any reserved words (`if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`), `NAME=value` assignments and wrappers. The wrappers are `sudo`, `env`, `command`, `exec`, `nohup`, `nice`, `timeout` and `time`, along with their flags, and the duration for `timeout`. So `sudo rm -rf ~/.loom/state` and `FOO=1 loom off` are both denied. Quoted text is one word, so `git commit -m "loom off is the owner's move"` and `grep -c ">"` on a transcript both pass. These parts are read as commands too:
+
+- what's inside a `$(...)` or backtick, even inside double quotes. The prose around it in a quoted word isn't a command.
+- the string after a shell's `-c`, and the words after `eval`
+- the code after `-c` or `-e` for `python3`, `python`, `node`, `perl` or `ruby`, with the quote-blind scan below
+- a heredoc body whose line names `bash`, `sh`, `zsh`, `dash`, `ksh`, `python3`, `python`, `node`, `perl`, `ruby`, `eval` or `source`, with the quote-blind scan
+
+Other heredoc bodies, like a commit message or a file that `cat` writes, are text. A `<<` inside quotes or a comment doesn't start a heredoc, so it can't hide the lines after it.
+
+A command with an unbalanced quote, or one longer than 200,000 characters, gets the older quote-blind scan. So does any command if Python's `shlex` ever drops the private lookahead buffer the guard reads to tell a quoted `>` from a real one. A quoted `$((` that bash would read as a command, like `"$((loom off) )"`, and nesting past 50 levels get the same scan. It splits at separators, `$(`, parentheses and backticks, even inside quotes, so it errs toward denying. The note pass (rule 5) is always quote-blind, so prose that names a protected file still counts.
+
+A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a path built from a variable or a command substitution, a glob, and a `cd` into the directory followed by a bare filename are all outside what a string scan can see. Removing a single project folder under `~/.claude/projects/`, or a repo's whole `.claude` folder, isn't caught either. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
+
+### intent-apply-gate
+
+`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml`. It runs on Edit, Write and MultiEdit of the requirements record, and on Bash that names it. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
+
+1. A worker's change is denied. A worker's read-only Bash passes.
+2. Bash that names the record is denied unless it only reads it or stages it. The deny line says to use Edit or Write.
+3. An Edit, Write or MultiEdit is rebuilt and compared with the record now. Each binding change needs a new history entry and an owner reply the transcript backs.
+
+A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 
 ## Exceptions
 
@@ -162,9 +209,9 @@ Requests live in `~/.loom/state/<repo-key>/exceptions.jsonl`.
 
 ## Log and report
 
-Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean.
+Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean. `hooks.jsonl` rotates to `hooks.jsonl.1` at 2 MB, keeping one old file.
 
-`loom-hook-report` summarizes each check: fires, denies, exceptions, errors and dodges. A dodge is a deny followed within 3 calls by a switch to another tool.
+`loom-hook-report` summarizes each check: fires, denies, exceptions, errors, noted and dodges. A `noted` count is the number of allowed calls the check logged a `note` record for. A dodge is a deny followed within 3 calls by a switch to another tool.
 
 ```
 loom-hook-report [--repo-key KEY] [--since DATE] [--json]

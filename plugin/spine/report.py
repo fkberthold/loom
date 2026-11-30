@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log  # noqa: E402
 import state  # noqa: E402
 
-COLUMNS = ("fires", "denies", "exceptions", "errors", "dodges")
+COLUMNS = ("fires", "denies", "exceptions", "errors", "noted", "dodges")
 LOOKAHEAD = 3
 
 
@@ -83,6 +83,8 @@ def summarize(records, since=None):
                 r["errors"] += 1
         elif rec.get("kind") == "error":
             row(name)["errors"] += 1
+        elif rec.get("kind") == "note":
+            row(name)["noted"] += 1
     for name, n in dodges(records).items():
         row(name)["dodges"] += n
     return rows

@@ -130,6 +130,40 @@ class RegistryTest(unittest.TestCase):
                                "sed -i s/a/b/ '.claude/requirements.yaml'"}},
                 "/r"))
 
+    def test_bash_tokens_split_on_shell_punctuation(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: path *.claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            for cmd in ("sed -i s/proposed/active/ .claude/requirements.yaml;",
+                        'git commit -m "$(rm .claude/requirements.yaml)"',
+                        "(echo x > .claude/requirements.yaml)",
+                        "yq -i '.a=1' .claude/requirements.yaml&&true",
+                        "cat .claude/requirements.yaml|head",
+                        "wc<.claude/requirements.yaml",
+                        "echo x>.claude/requirements.yaml",
+                        "echo `cat .claude/requirements.yaml`"):
+                self.assertTrue(registry.matches(c, {
+                    "tool_name": "Bash", "tool_input": {"command": cmd}}, "/r"), cmd)
+            self.assertFalse(registry.matches(c, {
+                "tool_name": "Bash",
+                "tool_input": {"command": "cat .claude/requirements.yml;"}}, "/r"))
+
+    def test_bash_tokens_split_on_code_punctuation(self):
+        # A path glued to quotes, commas or brackets inside code still routes (I3).
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: path *.claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            for cmd in ("python3 -c 'open(\".claude/requirements.yaml\",\"w\").write(\"\")'",
+                        "python3 -c 'import pathlib; pathlib.Path(\".claude/requirements.yaml\")"
+                        ".write_text(\"\")'",
+                        "node -e \"require('fs').writeFileSync('.claude/requirements.yaml','')\"",
+                        "ruby -e 'File.write(%[.claude/requirements.yaml], \"\")'",
+                        "perl -e '{open F, \">.claude/requirements.yaml\"}'"):
+                self.assertTrue(registry.matches(c, {
+                    "tool_name": "Bash", "tool_input": {"command": cmd}}, "/r"), cmd)
+
     def test_matches_normalizes_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = os.path.realpath(d)
@@ -170,6 +204,22 @@ class RegistryTest(unittest.TestCase):
                 "# fail: open", "# match: glob *.md\n# fail: open")
             with self.assertRaises(registry.HeaderError):
                 registry.parse_header(write_check(d, "10-x.sh", text))
+
+    def header_error(self, replace, with_text, key):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(replace, with_text)
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(write_check(d, "10-x.sh", text))
+            self.assertIn(key, str(cm.exception))
+
+    def test_empty_match_rejected(self):
+        self.header_error("# fail: open", "# match:\n# fail: open", "match")
+
+    def test_duplicate_key_rejected(self):
+        self.header_error("# fail: open", "# fail: open\n# fail: closed", "fail")
+
+    def test_unknown_key_rejected(self):
+        self.header_error("# fail: open", "# fail: open\n# colour: red", "colour")
 
     def test_target_forms(self):
         self.assertEqual(registry.target({

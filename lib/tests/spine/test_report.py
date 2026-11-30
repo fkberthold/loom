@@ -63,8 +63,15 @@ class ReportTest(unittest.TestCase):
                     run("Bash", "error", "d", co="error"))
         rows = report.summarize(recs)
         self.assertEqual(rows["c"], {"fires": 3, "denies": 1, "exceptions": 1,
-                                     "errors": 1, "dodges": 1})
+                                     "errors": 1, "noted": 0, "dodges": 1})
         self.assertEqual(rows["d"]["errors"], 1)
+
+    def test_report_counts_noted(self):
+        note = {"kind": "note", "check": "loom-state-guard", "note": "names-protected",
+                "ts": "2026-11-27T00:00:00.000Z"}
+        rows = report.summarize([note, note])
+        self.assertEqual(rows["loom-state-guard"]["noted"], 2)
+        self.assertEqual(rows["loom-state-guard"]["fires"], 0)
 
     def test_summarize_since(self):
         recs = flat(run("Edit", "deny", "c", ts="2026-01-01T00:00:00.000Z"))
