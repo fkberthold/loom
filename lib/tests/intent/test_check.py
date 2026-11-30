@@ -43,6 +43,10 @@ FAILURES = {
     "no-source": ("source", {4}),
     "active-uses-proposed-term": ("PENDING' that isn't active", {4}),
     "subject-term-not-active": ("is a term that isn't active", {4}),
+    "bad-source": ("source 'frank'", {4}),
+    "bad-change": ("history change 'approve'", {4}),
+    "bad-reason": ("retired reason 'dropped'", {2}),
+    "bad-outcome": ("revisit outcome 'maybe'", {3}),
     "over-budget": ("budget", set()),
 }
 
