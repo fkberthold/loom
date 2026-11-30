@@ -14,6 +14,7 @@ REQUIRED = ("check", "event", "fail", "reason", "added")
 KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
          "priority")
 _NAME_RE = re.compile(r"^\d+-(.+?)(\.[^.]+)?$")
+BASH_SPLIT = re.compile(r"\$\(|[\s;&|()<>`]+")
 
 
 @dataclass
@@ -140,7 +141,8 @@ def _candidates(payload):
     if payload.get("tool_name") == "Bash":
         cmd = ti.get("command")
         if isinstance(cmd, str):
-            for tok in cmd.split():
+            # Split on shell punctuation too, so `F;`, `F)` and `F&&` still name F.
+            for tok in BASH_SPLIT.split(cmd):
                 tok = tok.strip("'\"")
                 if tok:
                     out.append(tok)

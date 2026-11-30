@@ -130,10 +130,11 @@ It then compares each item and term by key. These are the binding changes:
 | An active item's `type`, `clarifies`, `source` or `anchor` changes, and its text doesn't | Its full ID at the new rev, as `loom-REQ-2@3` |
 | An active term's `definition` changes | Its new `definition` |
 | An active item retires | Its full ID at its rev, as `loom-REQ-2@3` |
-| A retired item is reinstated | Its full ID at the new rev |
-| An active term retires, or a retired term is reinstated | The term's name |
+| A retired item is reinstated | Its `text`, whether or not it changed |
+| A retired term is reinstated | Its `definition` |
+| An active term retires | The term's name |
 
-Any move that changes the text, or a term's definition, shows the new text instead. So a retire and a reinstate can't carry a text change past the owner on the ID alone.
+Any move that changes the text, or a term's definition, shows the new text instead. A retired item's text can change with no check, so a reinstatement always shows the text.
 
 ### How it checks a reply
 
@@ -149,7 +150,7 @@ The newest showing counts, so a reply from before the text last changed doesn't.
 
 ### Bash commands
 
-A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate splits the command into simple commands at `&&`, `||`, `;`, `|`, `&`, newlines, parentheses, `$(` and backticks. A simple command that names the record passes only when both of these hold:
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. A simple command that names the record passes only when both of these hold:
 
 - It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.
@@ -162,7 +163,15 @@ The allowed commands:
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
 | `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
 
-So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp` and `rm` on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. The scan ignores quotes, so a `>` or `;` inside a quoted argument still counts.
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp` and `rm` on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too.
+
+Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A word that's only an operator, like a quoted `';'` or `'>'`, still counts as one. Three more rules keep the scan closed:
+
+- A `$(...)` or backtick inside double quotes still runs, so it gets the same check.
+- A command with an unbalanced quote is refused.
+- Heredoc bodies get a stricter scan that reads every quote as a literal.
+
+The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command.
 
 ### Deny lines
 

@@ -270,7 +270,7 @@ class GateTest(unittest.TestCase):
         back["rev"] = 2
         back["history"][-1]["rev"] = 2
         c = gate.binding_changes(record([retired]), record([back]))[0]
-        self.assertEqual((c.kind, c.needle), ("reinstate", "loom-REQ-1@2"))
+        self.assertEqual((c.kind, c.needle), ("reinstate", TEXT1))
 
     def test_text_change_on_retire_or_reinstate_needs_text(self):
         new = TEXT1.replace("twice", "three times")
@@ -285,6 +285,32 @@ class GateTest(unittest.TestCase):
                     history=copy.deepcopy(retired["history"]) + [entry("reinstate", rev=2)])
         c = gate.binding_changes(record([retired]), record([back]))[0]
         self.assertEqual((c.kind, c.needle), ("reinstate", new))
+
+    def test_two_step_text_change_shows_text_on_reinstate(self):
+        new = TEXT1.replace("twice", "three times")
+        retired = item(1, "retired", history=[propose(), entry("activate"),
+                                              entry("retire", reply="Drop it.")])
+        edited = copy.deepcopy(retired)
+        edited["text"] = new
+        self.assertEqual(gate.binding_changes(record([retired]), record([edited])), [])
+        back = copy.deepcopy(edited)
+        back["status"] = "active"
+        back["rev"] = 2
+        back["history"].append(entry("reinstate", rev=2, reply="Bring it back."))
+        c = gate.binding_changes(record([edited]), record([back]))[0]
+        self.assertEqual((c.kind, c.needle), ("reinstate", new))
+        t = self.transcript(assistant("Reinstate loom-REQ-1@2?", ts(10)),
+                            human("Bring it back.", ts(10, 5)))
+        self.assertIsNotNone(gate.verify(c, t))
+        hist = [{"date": DAY, "change": "propose", "reason": "seed"},
+                {"date": DAY, "change": "retire", "reason": "removed",
+                 "reply": {"text": "Drop it.", "date": DAY}}]
+        old = term("OLD THING", "retired", "Gone.", copy.deepcopy(hist))
+        revived = term("OLD THING", "active", "Gone.", copy.deepcopy(hist) + [
+            {"date": DAY, "change": "reinstate", "reason": "back",
+             "reply": {"text": "Yes.", "date": DAY}}])
+        c = gate.binding_changes(record([], [old]), record([], [revived]))[0]
+        self.assertEqual((c.kind, c.needle), ("reinstate", "Gone."))
 
     def test_item_without_rev_names_it(self):
         after = record([item(1, "active", history=[propose(), entry("activate")])])
@@ -383,7 +409,13 @@ class GateTest(unittest.TestCase):
                    "yq -o=json . " + F, "yq -P . " + F,
                    "cat " + F + " 2>/dev/null", "yq . " + F + " 2>&1 | head",
                    "git add " + F + " && git commit -m 'Ratify batch 1'",
-                   "ls && cat " + F, "cat " + F + " >/dev/null"):
+                   "ls && cat " + F, "cat " + F + " >/dev/null",
+                   "yq '.requirements | length' " + F,
+                   "yq '.requirements[] | select(.status == \"active\") | .id' " + F,
+                   "grep -nE 'REQ-(1|2)' " + F,
+                   "git commit -m \"Ratify loom-REQ-1; see " + F + "\"",
+                   "git add " + F + " && git commit -m \"$(cat <<'EOF'\n"
+                   "Ratify batch 1. It doesn't change the rules.\nEOF\n)\""):
             self.assertIsNone(gate.bash_line(ok), ok)
         for bad in ("yq -i '.a = 1' " + F, "yq -Pi '.a = 1' " + F, "yq --inplace '.a=1' " + F,
                     "sed -i s/a/b/ " + F, "git checkout -- " + F, "cat " + F + " > x",
@@ -391,7 +423,14 @@ class GateTest(unittest.TestCase):
                     "git restore " + F, "git stash push " + F, "python3 fix.py " + F,
                     "yq -s '\"x\"' " + F, "git show HEAD:" + F + " --output=" + F,
                     "ls; tee " + F + " < x", "git commit -m \"$(rm " + F + ")\"",
-                    "cat " + F + " 1>/tmp/x", "FOO=1 cat " + F, "./cat " + F):
+                    "cat " + F + " 1>/tmp/x", "FOO=1 cat " + F, "./cat " + F,
+                    "sed -i s/proposed/active/ " + F + ";", "(echo x > " + F + ")",
+                    "yq -i '.a=1' " + F + "&&true", "cat " + F + "\nrm " + F,
+                    "cat " + F + " #c\nrm " + F, "cat " + F + ";>" + F,
+                    "cat " + F + " &>" + F, "echo `rm " + F + "`",
+                    "git commit -m \"a `rm " + F + "` b\"", "cat " + F + " 'unclosed",
+                    "cat <<EOF > " + F + "\nx\nEOF", "python3 - <<'EOF'\nrm " + F + "\nEOF",
+                    "cat " + F + " >| " + F, "cat " + F + " <(rm " + F + ")"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 

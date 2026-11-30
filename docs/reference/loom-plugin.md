@@ -136,7 +136,7 @@ Example:
 # added: 2026-11-29, intent layer phase 1
 ```
 
-A `path` glob matches each path relative to the toplevel of the call's `cwd`. A file inside a worktree under that toplevel comes out as `.worktrees/x/...`, so a glob that should match it there starts with `*`. The `*` spans `/`.
+A `path` glob matches each path relative to the toplevel of the call's `cwd`. A file inside a worktree under that toplevel comes out as `.worktrees/x/...`, so a glob that should match it there starts with `*`. The `*` spans `/`. For Bash, every word of the command is a candidate path. Words split at whitespace and at `;`, `&`, `|`, `(`, `)`, `<`, `>`, backticks and `$(`, and lose their outer quotes.
 
 A check reads the parsed input on stdin. Its exit code is the answer.
 

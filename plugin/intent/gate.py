@@ -7,6 +7,7 @@ It never re-checks structure, since the checker does that at commit time.
 """
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass
 from typing import Optional
@@ -28,9 +29,15 @@ NEXT = "Show the owner the change, then record their reply word for word."
 
 READERS = ("cat", "grep", "head", "tail", "wc")
 GIT_OK = ("add", "diff", "show", "status", "log", "blame", "commit")
-# Redirects that write nothing. Dropped before splitting, since `&` splits.
+# The quote-blind scan, used only on heredoc bodies, where bash reads every
+# quote as a literal. Quiet redirects drop out first, since `&` splits.
 QUIET = re.compile(r"(?<!\S)(?:2>&1|2>/dev/null|>/dev/null)(?!\S)")
 SPLIT = re.compile(r"&&|\|\||\$\(|[;|&\n()`]")
+# The shell scan. shlex returns runs of these as operator tokens.
+PUNCT = "();<>|&\n`"
+SEPS = ";|()\n`"
+HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][\w.-]*)\2")
+MAX_DEPTH = 8
 # yq short flags that take a value. The rest of a cluster after one is that value.
 YQ_VALUE = "fIpos"
 
@@ -129,15 +136,88 @@ def _allowed(toks):
     return False
 
 
-def bash_line(command):
-    """The deny line for a Bash command that names the record, or None."""
-    if not isinstance(command, str):
-        return BASH_DENY
-    for seg in SPLIT.split(QUIET.sub(" ", command)):
+def _blind_line(text):
+    for seg in SPLIT.split(QUIET.sub(" ", text)):
         toks = [t.strip("\"'") for t in seg.split()]
         if not toks or not any(_names_record(t) for t in toks):
             continue
         if ">" in seg or not _allowed(toks):
+            return BASH_DENY
+    return None
+
+
+def _heredocs(command):
+    """Split out heredoc bodies. Returns the rest of the command and the bodies.
+
+    A marker found inside quotes splits out text that was really code. The
+    bodies get the quote-blind scan, which is stricter, so that stays closed."""
+    lines = command.split("\n")
+    kept, bodies, i = [], [], 0
+    while i < len(lines):
+        kept.append(lines[i])
+        i += 1
+        for m in HEREDOC.finditer(kept[-1]):
+            body = []
+            while i < len(lines):
+                line = lines[i]
+                i += 1
+                if (line.lstrip("\t") if m.group(1) else line) == m.group(3):
+                    break
+                body.append(line)
+            bodies.append("\n".join(body))
+    return "\n".join(kept), bodies
+
+
+def _tokens(text):
+    """Shell words and operators. Raises ValueError on an unbalanced quote."""
+    lex = shlex.shlex(text, posix=True, punctuation_chars=PUNCT)
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return list(lex)
+
+
+def _segments(tokens):
+    """Each simple command as (words, has_redirect). Quiet redirects drop out."""
+    segs, words, redirect, i = [], [], False, 0
+    while i < len(tokens):
+        t = tokens[i]
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        i += 1
+        if not t or any(c not in PUNCT for c in t):
+            words.append(t)
+        elif t == ">" and nxt == "/dev/null":
+            i += 1
+        elif t == ">&" and nxt == "1" and words and words[-1] == "2":
+            words.pop()
+            i += 1
+        else:
+            redirect = redirect or ">" in t
+            if any(c in SEPS for c in t) or (">" not in t and "&" in t):
+                segs.append((words, redirect))
+                words, redirect = [], ">" in t
+    segs.append((words, redirect))
+    return segs
+
+
+def bash_line(command, depth=0):
+    """The deny line for a Bash command that names the record, or None."""
+    if not isinstance(command, str) or depth > MAX_DEPTH:
+        return BASH_DENY
+    rest, bodies = _heredocs(command)
+    if any(_blind_line(b) for b in bodies):
+        return BASH_DENY
+    try:
+        tokens = _tokens(rest)
+    except ValueError:
+        return BASH_DENY
+    for words, redirect in _segments(tokens):
+        if words and any(_names_record(w) for w in words):
+            if redirect or not _allowed(words):
+                return BASH_DENY
+    # A $(...) or backtick inside double quotes still runs, so check it too.
+    for t in tokens:
+        if ("$(" in t or "`" in t) and bash_line(t, depth + 1):
             return BASH_DENY
     return None
 
@@ -245,10 +325,10 @@ def _check_entry(key, kind, b, a, term):
 
 def _needle(key, kind, b, a, term):
     field = "definition" if term else "text"
-    # Any move that changes the text shows the text, so a retire and a
-    # reinstate can't carry a text change past the owner on ID@rev alone.
+    # Any move that changes the text shows the text. A reinstatement always
+    # does (Ruling 15), since a retired item's text can change unchecked.
     changed = b is None or b.get(field) != a.get(field)
-    if kind == "activate" or changed:
+    if kind in ("activate", "reinstate") or changed:
         v = a.get(field)
         return v if isinstance(v, str) else None
     if term:

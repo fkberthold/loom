@@ -130,6 +130,25 @@ class RegistryTest(unittest.TestCase):
                                "sed -i s/a/b/ '.claude/requirements.yaml'"}},
                 "/r"))
 
+    def test_bash_tokens_split_on_shell_punctuation(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: path *.claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            for cmd in ("sed -i s/proposed/active/ .claude/requirements.yaml;",
+                        'git commit -m "$(rm .claude/requirements.yaml)"',
+                        "(echo x > .claude/requirements.yaml)",
+                        "yq -i '.a=1' .claude/requirements.yaml&&true",
+                        "cat .claude/requirements.yaml|head",
+                        "wc<.claude/requirements.yaml",
+                        "echo x>.claude/requirements.yaml",
+                        "echo `cat .claude/requirements.yaml`"):
+                self.assertTrue(registry.matches(c, {
+                    "tool_name": "Bash", "tool_input": {"command": cmd}}, "/r"), cmd)
+            self.assertFalse(registry.matches(c, {
+                "tool_name": "Bash",
+                "tool_input": {"command": "cat .claude/requirements.yml;"}}, "/r"))
+
     def test_matches_normalizes_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = os.path.realpath(d)

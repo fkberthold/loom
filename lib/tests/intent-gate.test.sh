@@ -135,6 +135,29 @@ run "$BASH_PAYLOAD"
 check "exit 2" '[ "$RC" = 2 ]'
 check "use Edit or Write" 'printf "%s" "$ERR" | grep -q "Change .claude/requirements.yaml with Edit or Write"'
 
+bash_payload() {
+  python3 -I - "$REPO" "$TMP/shown.jsonl" "$1" <<'PY'
+import json, sys
+repo, t, cmd = sys.argv[1:4]
+print(json.dumps({"cwd": repo, "session_id": "s1", "transcript_path": t,
+                  "tool_name": "Bash", "tool_input": {"command": cmd}}))
+PY
+}
+
+echo "bash_punctuation_reaches_gate"
+for cmd in "sed -i s/proposed/active/ .claude/requirements.yaml;" \
+           'git commit -m "$(rm .claude/requirements.yaml)"' \
+           "(echo x > .claude/requirements.yaml)" \
+           "yq -i '.a=1' .claude/requirements.yaml&&true"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_read_allowed"
+run "$(bash_payload "yq '.requirements[] | select(.status == \"active\") | .id' .claude/requirements.yaml")"
+check "exit 0" '[ "$RC" = 0 ]'
+check "no stderr" '[ -z "$ERR" ]'
+
 echo
 echo "passed=$PASS failed=$FAIL"
 [ "$FAIL" -eq 0 ]
