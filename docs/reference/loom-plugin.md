@@ -130,11 +130,13 @@ Example:
 # check: intent-apply-gate
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
-# match: path .claude/requirements.yaml
+# match: path *.claude/requirements.yaml
 # fail: closed
 # reason: No requirement goes active without the owner's reply on that item.
-# added: 2026-11-28, intent layer phase 1
+# added: 2026-11-29, intent layer phase 1
 ```
+
+A `path` glob matches each path relative to the toplevel of the call's `cwd`. A file inside a worktree under that toplevel comes out as `.worktrees/x/...`, so a glob that should match it there starts with `*`. The `*` spans `/`.
 
 A check reads the parsed input on stdin. Its exit code is the answer.
 
@@ -166,6 +168,16 @@ Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run t
 5. Everything else is allowed silently.
 
 A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a `cd` into the directory followed by a bare filename, or a command substitution are all outside what a string scan can see. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
+
+### intent-apply-gate
+
+`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml`. It runs on Edit, Write and MultiEdit of the requirements record, and on Bash that names it. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
+
+1. A worker's change is denied. A worker's read-only Bash passes.
+2. Bash that names the record is denied unless it only reads it or stages it. The deny line says to use Edit or Write.
+3. An Edit, Write or MultiEdit is rebuilt and compared with the record now. Each binding change needs a new history entry and an owner reply the transcript backs.
+
+A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 
 ## Exceptions
 

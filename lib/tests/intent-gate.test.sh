@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# The apply gate end to end through the spine dispatcher (loom-luvy.6).
+# shellcheck disable=SC2034,SC2016  # variables are read inside eval strings
+set -uo pipefail
+LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DISPATCH="$LOOM_ROOT/plugin/spine/dispatch.py"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+PASS=0
+FAIL=0
+ok() { PASS=$((PASS + 1)); echo "  PASS: $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "  FAIL: $1"; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+
+export HOME="$TMP/home"
+export CLAUDE_PLUGIN_ROOT="$LOOM_ROOT/plugin"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+mkdir -p "$HOME" "$TMP/repo/.claude"
+REPO="$(cd "$TMP/repo" && pwd -P)"
+echo '{"state":"adopted"}' > "$REPO/.claude/workflow.json"
+git -C "$REPO" init -q
+git -C "$REPO" commit -q --allow-empty -m init
+git -C "$REPO" worktree add -q "$REPO/.worktrees/x" -b x
+mkdir -p "$REPO/.worktrees/x/.claude"
+
+TEXT="The SKILL shall log every search."
+proposed() {
+  cat <<YAML
+project: demo
+budget: 40
+glossary: []
+requirements:
+  - id: demo-REQ-1
+    type: ears
+    status: proposed
+    rev: 1
+    text: "$TEXT"
+    verify: none
+    history:
+      - {rev: 1, date: 2026-11-29, change: propose, reason: "seed"}
+YAML
+}
+activated() {
+  cat <<YAML
+project: demo
+budget: 40
+glossary: []
+requirements:
+  - id: demo-REQ-1
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "$TEXT"
+    anchor: {quote: "Log every search.", date: 2026-11-29, where: "chat"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-11-29, change: propose, reason: "seed"}
+      - {rev: 1, date: 2026-11-29, change: activate, reason: "review", reply: {text: "Accept.", date: 2026-11-29}}
+YAML
+}
+proposed > "$REPO/.claude/requirements.yaml"
+proposed > "$REPO/.worktrees/x/.claude/requirements.yaml"
+
+# transcript PATH SHOWN: an owner entry, then optionally the showing and the reply
+transcript() {
+  python3 -I - "$1" "$2" "$TEXT" <<'PY'
+import json, sys
+from datetime import datetime
+path, shown, text = sys.argv[1:4]
+def at(h, m):
+    return datetime(2026, 11, 29, h, m).astimezone().isoformat()
+def human(t, ts):
+    return {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+            "timestamp": ts, "message": {"role": "user", "content": t}}
+rows = [human("Let's review.", at(9, 0))]
+if shown == "yes":
+    rows.append({"type": "assistant", "timestamp": at(10, 0),
+                 "message": {"content": [{"type": "text", "text": "1. demo-REQ-1@1: " + text}]}})
+    rows.append(human("Accept.", at(10, 5)))
+with open(path, "w") as f:
+    for r in rows:
+        f.write(json.dumps(r) + "\n")
+PY
+}
+transcript "$TMP/bare.jsonl" no
+transcript "$TMP/shown.jsonl" yes
+
+# payload TRANSCRIPT FILE [extra-json]: a Write of the activated record
+payload() {
+  python3 -I - "$REPO" "$1" "$2" "$(activated)" "${3:-}" <<'PY'
+import json, sys
+repo, t, f, content, extra = sys.argv[1:6]
+p = {"cwd": repo, "session_id": "s1", "transcript_path": t,
+     "tool_name": "Write", "tool_input": {"file_path": f, "content": content}}
+if extra:
+    p.update(json.loads(extra))
+print(json.dumps(p))
+PY
+}
+
+run() {
+  printf '%s' "$1" | python3 -I "$DISPATCH" PreToolUse > "$TMP/out" 2> "$TMP/err"
+  RC=$?
+  ERR="$(cat "$TMP/err")"
+}
+
+echo "unverified_activation"
+run "$(payload "$TMP/bare.jsonl" "$REPO/.claude/requirements.yaml")"
+check "exit 2" '[ "$RC" = 2 ]'
+check "names the gate" 'printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this."'
+check "names the item" 'printf "%s" "$ERR" | grep -q "demo-REQ-1 rev 1 was never shown with its exact text"'
+check "main wrapper" 'printf "%s" "$ERR" | grep -q "loom allow intent-apply-gate"'
+
+echo "verified_activation"
+run "$(payload "$TMP/shown.jsonl" "$REPO/.claude/requirements.yaml")"
+check "exit 0" '[ "$RC" = 0 ]'
+check "no stderr" '[ -z "$ERR" ]'
+
+echo "worker_refused"
+run "$(payload "$TMP/shown.jsonl" "$REPO/.claude/requirements.yaml" '{"agent_id":"a1"}')"
+check "exit 2" '[ "$RC" = 2 ]'
+check "worker line" 'printf "%s" "$ERR" | grep -q "Workers can'"'"'t change the requirements record."'
+check "worker wrapper" 'printf "%s" "$ERR" | grep -q "You'"'"'re a worker"'
+
+echo "nested_worktree_record"
+run "$(payload "$TMP/bare.jsonl" "$REPO/.worktrees/x/.claude/requirements.yaml")"
+check "exit 2" '[ "$RC" = 2 ]'
+check "names the gate" 'printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this."'
+check "names the item" 'printf "%s" "$ERR" | grep -q "demo-REQ-1 rev 1 was never shown with its exact text"'
+
+echo "bash_write_refused"
+BASH_PAYLOAD="{\"cwd\":\"$REPO\",\"session_id\":\"s1\",\"transcript_path\":\"$TMP/shown.jsonl\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo x >> .claude/requirements.yaml\"}}"
+run "$BASH_PAYLOAD"
+check "exit 2" '[ "$RC" = 2 ]'
+check "use Edit or Write" 'printf "%s" "$ERR" | grep -q "Change .claude/requirements.yaml with Edit or Write"'
+
+echo
+echo "passed=$PASS failed=$FAIL"
+[ "$FAIL" -eq 0 ]

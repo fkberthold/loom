@@ -1,0 +1,200 @@
+# The intent record
+
+Each Loom project keeps a record of what its owner asked for or ratified, in `.claude/requirements.yaml`. A spine check called the apply gate refuses any edit that makes or changes a binding item. It lets one through only when the session transcript shows the owner's reply to that change. This page covers the record's fields and lifecycle, then the gate's rules and limits.
+
+The design behind it is `docs/superpowers/specs/2026-11-27-intent-layer-design.md`.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `.claude/requirements.yaml` | The record. It holds every item and term in every status, with anchors and history. Claude Code never loads it by itself. |
+| `.claude/rules/requirements.md` | Generated from the record. It holds only active terms and active `owner` or `agreed` items. Never edit it by hand. |
+| `plugin/intent/` | The loader, the EARS parser, the checker, the generator and the gate's logic. |
+| `plugin/checks/10-intent-apply-gate.py` | The apply gate, a spine check. See [The Loom plugin](loom-plugin.md) for how checks run. |
+
+YAML is read only through `yq -o=json` (mikefarah v4). Any repo with a record needs it.
+
+## Fields
+
+### The record
+
+| Field | Meaning |
+|---|---|
+| `project` | The project name. Item IDs start with it. |
+| `budget` | The most active requirement items allowed. Loom's is 40. |
+| `glossary` | A list of terms. |
+| `requirements` | A list of items. |
+
+### An item
+
+| Field | Meaning |
+|---|---|
+| `id` | `<project>-REQ-<n>`. An ID is never reused. |
+| `type` | `ears`, `bdd` or `ui`. Only `ears` has a checker so far, so the other two fail the checker. |
+| `status` | `proposed`, `active` or `retired`. |
+| `source` | `owner` or `agreed`. Set when the item binds. |
+| `rev` | An integer from 1. It goes up by one on every binding change. Citations pin it, as in `loom-REQ-1@2`. |
+| `text` | The exact text the owner ratified. Glossary terms appear in caps. |
+| `anchor` | `quote`, `date` and `where`. For `owner`, the owner's own words. For `agreed`, the source text they ratified. |
+| `clarifies` | A `bdd` or `ui` item's parents, each as `ID@rev`. |
+| `verify` | The test that checks the item, or `none`. Every item has one. |
+| `why` | Optional. A pointer to the reasoning, like a MemPalace drawer. |
+| `retired` | On a retired item: `date`, `reason` (`superseded`, `removed` or `rejected`), `why`, and `by` for a supersede. |
+| `history` | A list of history entries, oldest first. |
+
+The binding fields are `text`, `type`, `clarifies`, `source` and `anchor`. `verify` and `why` aren't binding, so changing them needs no reply and no new rev.
+
+### A term
+
+| Field | Meaning |
+|---|---|
+| `term` | The name, in caps. |
+| `status` | `proposed`, `active` or `retired`. |
+| `definition` | What the term means. It's the term's one binding field. |
+| `history` | A list of history entries. Term entries carry no `rev`. |
+
+### A history entry
+
+| Field | Meaning |
+|---|---|
+| `date` | The date of the change. |
+| `change` | `propose`, `activate`, `update`, `retire`, `reinstate` or `revisit`. |
+| `reason` | Why it changed. On a retire entry, the retire reason. |
+| `rev` | On an item, its rev after the change. |
+| `reply` | `text` and `date`. The owner's reply, word for word, and the local date they typed it. Required on `activate`, `update`, `retire` and `reinstate`. |
+| `request`, `outcome` | On a `revisit` entry. The outcome is `kept-retired` or `reinstated`. |
+
+An item, from the checker's fixtures:
+
+```yaml
+- id: demo-REQ-1
+  type: ears
+  status: active
+  source: agreed
+  rev: 1
+  text: "When a SKILL searches memory, the SKILL shall request twice the drawers it needs."
+  anchor: {quote: "Callers ask for about twice the drawers they want.", date: 2026-11-26, where: "docs/design.md@74a5e97, decision 5"}
+  verify: lib/tests/search-limit.test.sh
+  history:
+    - {rev: 1, date: 2026-11-28, change: propose, reason: "seed"}
+    - {rev: 1, date: 2026-11-28, change: activate, reason: "seed ratification", reply: {text: "Accept.", date: 2026-11-28}}
+```
+
+## Lifecycle
+
+Every move adds one history entry at the end of the item's history. The gate checks the owner's reply on the moves marked yes.
+
+| Move | Status | Rev | New history entry | Gate checks the reply |
+|---|---|---|---|---|
+| Propose | new item, `proposed` | 1 | `propose` | no |
+| Activate | `proposed` to `active` | unchanged | `activate` | yes |
+| Update | stays `active`, a binding field changes | up by one | `update` | yes |
+| Retire | `active` to `retired` | unchanged | `retire` | yes |
+| Reject | `proposed` to `retired`, reason `rejected` | unchanged | `retire` | no |
+| Reinstate | `retired` to `active` | up by one | `reinstate` | yes |
+| Revisit, kept retired | stays `retired` | unchanged | `revisit` | no |
+
+A supersede retires the old item with reason `superseded` and a `by` list, and the new item gets a fresh ID. A removal retires the item with reason `removed`. Nothing ever leaves the file. Terms move the same way, without a rev.
+
+A rejected proposal never bound, so the gate doesn't check its reply. The checker still wants the reply on its `retire` entry.
+
+## The apply gate
+
+The gate runs on every Edit, Write and MultiEdit of the record, and on every Bash command that names it. Its header matches `path *.claude/requirements.yaml`, so it sees the record at the repo root and inside any worktree under it. It's fail closed, so a crash denies.
+
+### What it refuses
+
+It runs these steps in order, and the first failure denies.
+
+1. **A worker's change.** A worker's read-only Bash still passes.
+2. **Bash that could write the record.** See [Bash commands](#bash-commands).
+3. **An edit it can't rebuild.** That's an Edit or MultiEdit whose `old_string` is missing, or matches more than once without `replace_all`. An Edit of a file that doesn't exist yet counts too. Use Write to create the record.
+4. **An edit that leaves the record unparseable.** A top level that isn't a mapping counts as unparseable. An empty file counts as an empty record.
+5. **A broken key.** That's an item or term removed from the file, a key that appears twice, or an entry with no `id` or `term`.
+6. **An active item or term that leaves active by any route but retiring.**
+7. **A binding update or a reinstatement whose rev doesn't go up by exactly one.**
+8. **A missing or mismatched history entry.** The entry is the item's last history entry. It must be new, its `change` must match the move, and on an item its `rev` must equal the item's new rev.
+9. **A reply the transcript doesn't back.** See [How it checks a reply](#how-it-checks-a-reply).
+
+### How it finds binding changes
+
+The gate builds the file as the call would leave it and parses it. It parses the file as it is now too. When the current file doesn't parse, it uses the version at `HEAD` in the edited file's repo instead. When there's no file, or no committed version, it starts from an empty record. So writing a seed of proposed items passes.
+
+It then compares each item and term by key. These are the binding changes:
+
+| Change | What the transcript must show |
+|---|---|
+| An item or term becomes active | Its new `text`, or a term's new `definition` |
+| An active item's `text` changes | Its new `text` |
+| An active item's `type`, `clarifies`, `source` or `anchor` changes, and its text doesn't | Its full ID at the new rev, as `loom-REQ-2@3` |
+| An active term's `definition` changes | Its new `definition` |
+| An active item retires | Its full ID at its rev, as `loom-REQ-2@3` |
+| A retired item is reinstated | Its full ID at the new rev |
+| An active term retires, or a retired term is reinstated | The term's name |
+
+Any move that changes the text, or a term's definition, shows the new text instead. So a retire and a reinstate can't carry a text change past the owner on the ID alone.
+
+### How it checks a reply
+
+For each binding change, the gate reads the main session's transcript.
+
+1. It needs a transcript format it can read. Owner entries must carry `origin` and `promptSource`.
+2. It finds the newest assistant message whose text shows the change. Sidechain entries don't count.
+3. It needs a later message the owner typed that contains the entry's `reply.text`, on `reply.date` in the machine's local time.
+
+Matching folds case and whitespace and respects word boundaries. Only text the owner typed or queued counts. Tool results, hook output, system reminders and compact summaries never do. One owner message can answer several items, as when the owner answers a batch with "Accept all."
+
+The newest showing counts, so a reply from before the text last changed doesn't. Don't repeat the exact text or the `ID@rev` between the owner's reply and the edit. A repeat moves the newest showing past the reply, and the gate denies.
+
+### Bash commands
+
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate splits the command into simple commands at `&&`, `||`, `;`, `|`, `&`, newlines, parentheses, `$(` and backticks. A simple command that names the record passes only when both of these hold:
+
+- It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
+- It starts with an allowed command, named bare.
+
+The allowed commands:
+
+| Command | Condition |
+|---|---|
+| `cat`, `grep`, `head`, `tail`, `wc` | none |
+| `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
+| `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
+
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp` and `rm` on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. The scan ignores quotes, so a `>` or `;` inside a quoted argument still counts.
+
+### Deny lines
+
+Each deny line names the next step. The dispatcher wraps it with the exception steps below, or with the report-to-main-session steps for a worker.
+
+| Deny line starts with | What to do |
+|---|---|
+| `Workers can't change the requirements record.` | Report the change to the main session. |
+| `Change .claude/requirements.yaml with Edit or Write` | Use Edit or Write. Read the record with Read. |
+| `The apply gate couldn't rebuild this edit.` | Read the file again and retry with an exact `old_string`. |
+| `This edit leaves .claude/requirements.yaml unparseable` | Fix the YAML the edit would write. |
+| `<key> is gone from .claude/requirements.yaml.` | Retire the item or term instead. |
+| `<key> appears twice` | Keep one entry per key. |
+| `<key> can't leave active except by retiring.` | Retire it with a `retire` entry. |
+| `<key> changed a binding field, so its rev must go up by one` | Bump `rev` by one and give the new entry that rev. |
+| `<key> needs a new '<change>' history entry` | Add that entry at the end of the history. |
+| `<key> rev <n> was never shown` | Show the owner the change, then record their reply word for word. |
+| `<key> rev <n> has no owner reply` | Same. Check that `reply.date` is the local date they typed it. |
+| `Loom can't read this transcript's format` | Ask the owner. Loom's transcript reading needs updating. |
+
+### Granting an exception
+
+An owner who wants one change through anyway types `loom allow intent-apply-gate` in the session. The agent records it with `loom exception intent-apply-gate --last-deny` and retries once. One phrase buys one call, and the grant matches the exact path or command. The history entry still needs its `reply`, since the checker requires it at commit. See [Exceptions](loom-plugin.md#exceptions).
+
+### Limits
+
+**Meaning isn't checked.** A generic reply like "Accept." can be recorded on an item it didn't answer, as long as it came after that item was shown. Review and the diff carry meaning.
+
+**Only this session counts.** A batch answered in a session that ended gets shown again.
+
+**Indirect writes slip past.** A script that writes the record, a `cd` into `.claude` with a bare filename, a glob, or a variable all hide the path from the scan.
+
+**A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
+
+**Its inputs can be forged.** The gate trusts the transcript, which an agent could write. The `loom-state-guard` check stops the plain writes. See [Shipped checks](loom-plugin.md#shipped-checks).
