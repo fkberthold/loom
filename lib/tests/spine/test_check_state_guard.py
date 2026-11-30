@@ -123,6 +123,116 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.tool("Write", file_path=path).returncode, 2)
         self.assertEqual(self.bash("echo x >> ~/.loom/state/k/exceptions.jsonl").returncode, 2)
 
+    def assert_denied(self, cmd, text=b"This command would"):
+        r = self.bash(cmd)
+        self.assertEqual(r.returncode, 2, (cmd, r.stderr))
+        self.assertIn(text, r.stderr, cmd)
+        self.assertEqual(r.stderr.count(b"\n"), 1, cmd)
+
+    def assert_allowed(self, cmd, noted=False):
+        before = len(self.records())
+        r = self.bash(cmd)
+        self.assertEqual(r.returncode, 0, (cmd, r.stderr))
+        self.assertEqual(r.stdout, b"", cmd)
+        self.assertEqual(len(self.records()) - before, 1 if noted else 0, cmd)
+
+    def test_quoted_prose_isnt_a_command(self):
+        # Each of these was denied before the guard read quotes (loom-luvy I2).
+        self.assert_allowed('git commit -m "Guard the state files; loom off is now the owner move"')
+        self.assert_allowed("git commit -F - <<'EOF'\nGuard the state files.\n\n"
+                            "loom off stays with the owner.\nEOF")
+        self.assert_allowed("cat > docs/x.md <<EOF\n# Notes\n\nloom off removes the shims.\nEOF")
+        self.assert_allowed("git add -A && git commit -m \"$(cat <<'EOF'\nIt doesn't run\n"
+                            "loom off; rm ~/.loom/state/k/e.jsonl is the owner's call.\nEOF\n)\"",
+                            noted=True)
+        self.assert_allowed('grep -E "rm|mv" ~/.claude/projects/x/y.jsonl', noted=True)
+        self.assert_allowed('grep -c ">" ~/.claude/projects/x/y.jsonl', noted=True)
+        self.assert_allowed("echo 'see > ~/.loom/state/k/e.jsonl'", noted=True)
+
+    def test_heredoc_into_an_interpreter_is_read(self):
+        for cmd in ("bash <<'EOF'\nloom off\nEOF",
+                    "python3 - <<'EOF'\nx = 1\nEOF\nrm ~/.loom/state/k/e.jsonl",
+                    "sh <<EOF\nrm ~/.loom/state/k/e.jsonl\nEOF",
+                    "cat <<'EOF' | bash\necho x > ~/.loom/state/k/e.jsonl\nEOF",
+                    "bash -c \"$(cat <<'EOF'\nrm ~/.loom/state/k/e.jsonl\nEOF\n)\""):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+
+    def test_commands_hidden_from_a_quote_aware_read_still_deny(self):
+        for cmd in ('echo "<<EOF"\nrm ~/.loom/state/k/e.jsonl\nEOF',
+                    "echo hi # <<EOF\nrm ~/.loom/state/k/e.jsonl\nEOF",
+                    "bash -c 'rm ~/.loom/state/k/e.jsonl'",
+                    "sh -ec 'cd /tmp; loom off'",
+                    "eval 'rm ~/.loom/state/k/e.jsonl'",
+                    'echo "$(rm ~/.loom/state/k/e.jsonl)"',
+                    "echo `rm ~/.loom/state/k/e.jsonl`",
+                    "(rm ~/.loom/state/k/e.jsonl)",
+                    "x=1; rm ~/.loom/state/k/e.jsonl",
+                    "ls &&rm ~/.loom/state/k/e.jsonl",
+                    "python3 -c \"import os; os.system('echo x > ~/.loom/state/k/e.jsonl')\""):
+            r = self.bash(cmd)
+            self.assertEqual(r.returncode, 2, cmd)
+
+    def test_unbalanced_quote_falls_back_to_blind_scan(self):
+        self.assert_denied("echo 'unclosed ; rm ~/.loom/state/k/e.jsonl")
+        self.assert_denied("echo \"it's ; loom off", b"Ask them to run ! loom off.")
+        self.assert_denied("echo 'x ; cp /tmp/x ~/.loom/state/k/e.jsonl 2>/dev/null")
+
+    def test_writers_on_protected_paths(self):
+        for cmd in ("echo x >| ~/.loom/state/k/e.jsonl",
+                    "echo x 2>> ~/.loom/state/k/e.jsonl",
+                    "echo x &> ~/.claude/projects/p/s.jsonl",
+                    "dd if=/dev/zero of=~/.loom/state/k/e.jsonl",
+                    "echo x | tee -a ~/.claude/projects/p/s.jsonl",
+                    "truncate -s 0 ~/.loom/state/k/e.jsonl",
+                    "mv /tmp/x ~/.loom/state/k/e.jsonl",
+                    "mv ~/.claude/projects/p/s.jsonl /tmp/x",
+                    "rm -f ~/.loom/state/k/e.jsonl",
+                    "rm ~/.claude/projects/p/s.jsonl",
+                    "cp /tmp/x ~/.loom/state/k/e.jsonl 2>/dev/null",
+                    "cp -t ~/.loom/state/k /tmp/e.jsonl",
+                    "cp /tmp/x ~/.loom/state",
+                    "sed -i 's/a/b/' .claude/workflow.json"):
+            self.assert_denied(cmd)
+
+    def test_ordinary_background_and_pipe_commands_allowed(self):
+        for cmd in ("sleep 1 & ls", "ls | wc -l", "git log --oneline | head -3 && echo done",
+                    "echo a > /tmp/out.txt", "rm -rf /tmp/scratch", "mv a.txt b.txt",
+                    "mv notes.md ~/", "cp a.txt ~/.loom-backup/a.txt", "rm -rf build",
+                    "tee /tmp/log < input.txt"):
+            self.assert_allowed(cmd)
+
+    def test_removing_a_protected_folder_or_its_parent_denied(self):
+        # Wiping state drops the "used" records, so one loom allow could be spent twice (I4).
+        for cmd in ("rm -rf ~/.loom/state", "rm -rf ~/.loom/state/", "rm -rf ~/.loom",
+                    "mv ~/.loom/state ~/.loom/old", "rm -rf ~/.claude/projects",
+                    "rm -rf ~/.claude", "rm -rf ~/.loom/logs", "rm -r $HOME/.loom",
+                    "mv ~/.loom /tmp/loom-old", "rm -rf ~", "rm -rf ~/.loom/state/.."):
+            self.assert_denied(cmd, b"which holds Loom's own state files.")
+
+    def test_reading_a_protected_folder_noted(self):
+        self.assert_allowed("ls ~/.loom/state", noted=True)
+        self.assert_allowed("du -sh ~/.claude/projects", noted=True)
+        self.assert_allowed("ls ~/.loom")
+        self.assert_allowed("ls ~")
+
+    def test_logs_protected(self):
+        # exceptions.grant trusts the deny records in the log (M1, Ruling 16).
+        log = self.home + "/.loom/logs/k/hooks.jsonl"
+        for tool in ("Edit", "Write", "MultiEdit"):
+            r = self.tool(tool, file_path=log)
+            self.assertEqual(r.returncode, 2, tool)
+            self.assertIn(b"Loom's own state files are off limits to tools.", r.stderr)
+        self.assertEqual(self.tool("Write", file_path=log + ".1").returncode, 2)
+        self.assert_denied("echo '{\"kind\":\"deny\"}' >> ~/.loom/logs/k/hooks.jsonl")
+        self.assert_denied("sed -i '/deny/d' ~/.loom/logs/k/hooks.jsonl")
+        self.assert_allowed("cat ~/.loom/logs/k/hooks.jsonl", noted=True)
+
+    def test_symlinked_logs_dir_still_protected(self):
+        self.link_dir(".loom")
+        self.assertEqual(self.tool("Write", file_path=self.home + "/.loom/logs/k/hooks.jsonl").returncode, 2)
+        self.assert_denied("rm -rf ~/.loom", b"which holds Loom's own state files.")
+
     def test_malformed_payloads_never_crash(self):
         cases = [
             {"tool_name": "Bash"},

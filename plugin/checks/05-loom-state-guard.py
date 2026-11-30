@@ -3,14 +3,18 @@
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
 # fail: closed
-# reason: An agent can't rewrite the files Loom trusts, which are session transcripts, exception records and the repo state.
+# reason: An agent can't rewrite the files Loom trusts, which are session transcripts, exception records, hook logs and the repo state.
 # added: 2026-11-29, intent layer phase 1 (loom-ypqm)
 """Deny agent writes to Loom's own state files.
 
 This check is fail closed and runs on every Edit, Write, MultiEdit and Bash
 call, so a crash here denies all of them. Every path that can't prove a
 violation allows instead. The caller is the dispatcher, which only needs the
-exit code and one stderr line."""
+exit code and one stderr line.
+
+Bash is read with shell quoting rules (plugin/spine/shellwords.py), so quoted
+prose and heredoc bodies aren't commands. A command it can't read that way,
+like one with an unbalanced quote, gets the older quote-blind scan."""
 import json
 import os
 import re
@@ -19,35 +23,50 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)),
                                 "..", "spine"))
 
-WRITERS = ("rm", "mv", "tee", "truncate")
+WRITERS = ("tee", "truncate")
+SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
+# A heredoc that feeds one of these is a command stream, so its body is read.
+INTERPRETERS = SHELLS + ("python3", "python", "node", "perl", "ruby", "eval", "source")
+SHELL_CODE = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
+OTHER_CODE = re.compile(r"^(?:-[A-Za-z]*[ceE][A-Za-z]*|--eval|--print)$")
+LINE_WORDS = re.compile(r"[\s;&|()<>`'\"]+")
 SPLIT = re.compile(r"&&|\|\||[;|&\n]")
 REDIRECT = re.compile(r"^(?:\d*|&)>[>|]?")
 MAX_TOKENS = 20000
+MAX_AWARE = 200000
+MAX_DEPTH = 8
+
+LOOM_OFF = "Switching Loom off is the owner's move. Ask them to run ! loom off."
+WRITE = "This command would write %s, one of Loom's own state files."
+TREE = "This command would remove or move %s, which holds Loom's own state files."
+INTO = "This command would write into %s, which holds Loom's own state files."
 
 
 class Guard:
     def __init__(self, home, cwd):
         # Resolve the protected roots once, so a symlinked ~/.claude or
         # ~/.loom (stow, chezmoi) still matches after realpath on the target.
-        self.projects = self.state = ""
+        self.projects = self.state = self.logs = ""
         if home:
             try:
                 self.projects = os.path.realpath(home + "/.claude/projects")
                 self.state = os.path.realpath(home + "/.loom/state")
+                self.logs = os.path.realpath(home + "/.loom/logs")
             except (ValueError, OSError):
                 pass
+        self.roots = [r for r in (self.state, self.logs, self.projects) if r]
         self.raw_home = home or ""
         self.cwd = cwd
         self.cache = {}
 
-    def protected(self, text):
-        """The resolved path if text names a protected file, else None."""
+    def resolve(self, text):
+        """The real path text names, or None when it can't name one of ours."""
         if text in self.cache:
             return self.cache[text]
-        self.cache[text] = out = self._protected(text)
+        self.cache[text] = out = self._resolve(text)
         return out
 
-    def _protected(self, text):
+    def _resolve(self, text):
         if not text or ("/" not in text and "~" not in text and "$" not in text):
             return None
         try:
@@ -56,16 +75,36 @@ class Guard:
                 p = self.raw_home + p[1:]
             if not os.path.isabs(p):
                 p = os.path.join(self.cwd, p)
-            p = os.path.realpath(p)
+            return os.path.realpath(p)
         except (ValueError, OSError):
+            return None
+
+    def protected(self, text):
+        """The resolved path if text names a protected file, else None."""
+        p = self.resolve(text)
+        if p is None:
             return None
         if p.endswith("/.claude/workflow.json"):
             return p
-        if self.state and p.startswith(self.state + "/"):
-            return p
+        for root in (self.state, self.logs):
+            if root and p.startswith(root + "/"):
+                return p
         if self.projects and p.startswith(self.projects + "/") and p.endswith(".jsonl"):
             return p
         return None
+
+    def root(self, text):
+        """The resolved path if text names a protected folder itself, else None."""
+        p = self.resolve(text)
+        return p if p is not None and p in self.roots else None
+
+    def above(self, text):
+        """The resolved path if text names a folder that holds a protected one."""
+        p = self.resolve(text)
+        if p is None:
+            return None
+        prefix = p.rstrip("/") + "/"
+        return p if any(r.startswith(prefix) for r in self.roots) else None
 
 
 def tokens(segment):
@@ -75,53 +114,186 @@ def tokens(segment):
     return out
 
 
-def arg_path(guard, tok):
-    """Protected path named by a token, also looking after `=` and a redirect."""
-    tok = REDIRECT.sub("", tok, count=1).strip("\"'")
-    hit = guard.protected(tok)
+def _after_eq(guard, fn, tok):
+    """fn on a token, then on the text after its `=`, as in `--file=PATH`."""
+    hit = fn(tok)
     if hit is None and "=" in tok:
-        hit = guard.protected(tok.split("=", 1)[1].strip("\"'"))
+        hit = fn(tok.split("=", 1)[1].strip("\"'"))
     return hit
 
 
-def write_target(guard, toks):
-    """The protected path a simple command writes, or None."""
-    if not toks:
-        return None
-    cmd = os.path.basename(toks[0])
-    args = toks[1:]
-    # redirects
-    for i, t in enumerate(toks):
-        m = REDIRECT.match(t)
-        if not m:
-            continue
-        rest = t[m.end():]
-        target = rest if rest else (toks[i + 1] if i + 1 < len(toks) else "")
-        hit = guard.protected(target.strip("\"'"))
+def arg_path(guard, tok):
+    """Protected path named by a token, also looking after `=` and a redirect."""
+    tok = REDIRECT.sub("", tok, count=1).strip("\"'")
+    return _after_eq(guard, guard.protected, tok)
+
+
+def _plain(args):
+    """Arguments that aren't flags, and the destination a -t flag names."""
+    plain, dest, i = [], None, 0
+    while i < len(args):
+        a = args[i]
+        i += 1
+        if a in ("-t", "--target-directory") and i < len(args):
+            dest = args[i]
+            i += 1
+        elif a.startswith("--target-directory="):
+            dest = a.split("=", 1)[1]
+        elif not a.startswith("-"):
+            plain.append(a)
+    return plain, dest
+
+
+def command_deny(guard, words, targets):
+    """The deny line for one simple command, or None."""
+    if len(words) >= 2 and os.path.basename(words[0]) == "loom" and words[1] == "off":
+        return LOOM_OFF
+    for t in targets:
+        hit = guard.protected(t.strip("\"'"))
         if hit:
-            return hit
-    if cmd in WRITERS:
+            return WRITE % hit
+    if not words:
+        return None
+    cmd = os.path.basename(words[0])
+    args = words[1:]
+    if cmd in ("rm", "mv"):
+        plain, dest = _plain(args)
+        if cmd == "mv" and dest is None and plain:
+            dest = plain.pop()
+        # Removing or moving a folder takes everything under it.
+        for a in plain:
+            hit = arg_path(guard, a)
+            if hit:
+                return WRITE % hit
+            hit = _after_eq(guard, guard.root, a) or _after_eq(guard, guard.above, a)
+            if hit:
+                return TREE % hit
+        if dest is not None:
+            return dest_deny(guard, dest)
+    elif cmd in WRITERS:
         for a in args:
             hit = arg_path(guard, a)
             if hit:
-                return hit
+                return WRITE % hit
     elif cmd == "cp":
-        plain = [a for a in args if not a.startswith("-")]
-        if plain:
-            return arg_path(guard, plain[-1])
+        plain, dest = _plain(args)
+        if dest is None and plain:
+            dest = plain[-1]
+        if dest is not None:
+            return dest_deny(guard, dest)
     elif cmd == "dd":
         for a in args:
             if a.startswith("of="):
                 hit = guard.protected(a[3:].strip("\"'"))
                 if hit:
-                    return hit
+                    return WRITE % hit
     elif cmd == "sed":
         if any(a.startswith("--in-place") or re.match(r"^-[A-Za-z]*i", a) for a in args):
             for a in args:
                 hit = arg_path(guard, a)
                 if hit:
-                    return hit
+                    return WRITE % hit
     return None
+
+
+def dest_deny(guard, dest):
+    """A copy or move into a protected file or folder."""
+    hit = arg_path(guard, dest)
+    if hit:
+        return WRITE % hit
+    hit = _after_eq(guard, guard.root, dest.strip("\"'"))
+    return INTO % hit if hit else None
+
+
+def blind_command(toks):
+    """Split quote-blind tokens into words and the targets of `>` redirects."""
+    words, targets, i = [], [], 0
+    while i < len(toks):
+        t = toks[i]
+        i += 1
+        m = REDIRECT.match(t)
+        if not m:
+            words.append(t)
+            continue
+        rest = t[m.end():]
+        if rest:
+            targets.append(rest)
+        elif i < len(toks):
+            targets.append(toks[i])
+            i += 1
+    return words, targets
+
+
+def blind(guard, text):
+    """The older quote-blind scan. It splits at separators even inside quotes."""
+    for seg in SPLIT.split(text.replace(">|", ">")):
+        line = command_deny(guard, *blind_command(tokens(seg)))
+        if line:
+            return line
+    return None
+
+
+def feeds_interpreter(line):
+    return any(os.path.basename(w) in INTERPRETERS for w in LINE_WORDS.split(line))
+
+
+def code_args(words):
+    """Code a command carries in its arguments, as (text, is_shell) pairs."""
+    for j, w in enumerate(words):
+        base = os.path.basename(w)
+        if base == "eval":
+            return [(" ".join(words[j + 1:]), True)]
+        pat = SHELL_CODE if base in SHELLS else OTHER_CODE if base in INTERPRETERS else None
+        if pat is None:
+            continue
+        for k in range(j + 1, len(words)):
+            if pat.match(words[k]):
+                return [(a, base in SHELLS) for a in words[k + 1:]]
+    return []
+
+
+def aware(guard, sw, command, depth=0):
+    """The deny line for a command read with shell quoting rules, or None."""
+    if depth > MAX_DEPTH or len(command) > MAX_AWARE:
+        return blind(guard, command)
+    rest, docs = sw.heredocs(command)
+    try:
+        marked = sw.marked_tokens(rest)
+    except ValueError:
+        return blind(guard, command)
+    for body, line in docs:
+        if feeds_interpreter(line):
+            hit = blind(guard, body)
+            if hit:
+                return hit
+    for words, targets in sw.commands(marked):
+        hit = command_deny(guard, words, targets)
+        if hit:
+            return hit
+        for code, shell in code_args(words):
+            hit = aware(guard, sw, code, depth + 1) if shell else blind(guard, code)
+            if hit:
+                return hit
+    # A $(...) or backtick inside double quotes still runs.
+    for t, _ in marked:
+        if "$(" in t or "`" in t:
+            hit = aware(guard, sw, t, depth + 1)
+            if hit:
+                return hit
+    return None
+
+
+def bash_deny(guard, command):
+    try:
+        import shellwords
+    except Exception:
+        return blind(guard, command)
+    try:
+        return aware(guard, shellwords, command)
+    except Exception:
+        # The quote-aware read is new code on every Bash call. If it ever
+        # breaks, fall back to the scan it replaced rather than allow.
+        return blind(guard, command)
 
 
 def deny(line):
@@ -138,6 +310,11 @@ def note(command):
                              "note": "names-protected", "target": command[:200]})
     except Exception:
         pass
+
+
+def names(guard, tok):
+    """A token that names a protected file or folder, read or write."""
+    return arg_path(guard, tok) or _after_eq(guard, guard.root, REDIRECT.sub("", tok, count=1))
 
 
 def inspect(payload):
@@ -163,16 +340,12 @@ def inspect(payload):
     command = inp.get("command")
     if not isinstance(command, str):
         return
-    segments = [tokens(s) for s in SPLIT.split(command.replace(">|", ">"))]
-    for toks in segments:
-        if len(toks) >= 2 and os.path.basename(toks[0]) == "loom" and toks[1] == "off":
-            deny("Switching Loom off is the owner's move. Ask them to run ! loom off.")
-    for toks in segments:
-        hit = write_target(guard, toks)
-        if hit:
-            deny("This command would write %s, one of Loom's own state files." % hit)
-    for toks in segments:
-        if any(arg_path(guard, t) for t in toks):
+    line = bash_deny(guard, command)
+    if line:
+        deny(line)
+    # The note pass stays quote-blind, so prose that names a file counts too.
+    for seg in SPLIT.split(command.replace(">|", ">")):
+        if any(names(guard, t) for t in tokens(seg)):
             note(command)
             return
 
