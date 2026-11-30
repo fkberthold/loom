@@ -135,18 +135,28 @@ def _granted(st, payload, name):
 
 def run_tool_event(event, payload, st):
     checks, _errors = registry.load(checks_dir(), event)
-    todo = [c for c in checks if registry.matches(c, payload, st.root)]
+    todo, match_errors = [], {}
+    for c in checks:
+        try:
+            if registry.matches(c, payload, st.root):
+                todo.append(c)
+        except Exception as e:
+            match_errors[c.name] = "matcher failed: %s: %s" % (type(e).__name__, e)
+            todo.append(c)
     base = _base(payload, event)
     contexts, deny_line, deny_name, had_error = [], None, None, False
     crashed = False
     env = check_env(st, payload) if todo else None
     for c in todo:
         t0 = _now_ms()
-        try:
-            res = run_check(c, payload, env)
-            outcome, text = res.kind, res.text
-        except Exception as e:
-            outcome, text = "error", "%s: %s" % (type(e).__name__, e)
+        if c.name in match_errors:
+            outcome, text = "error", match_errors[c.name]
+        else:
+            try:
+                res = run_check(c, payload, env)
+                outcome, text = res.kind, res.text
+            except Exception as e:
+                outcome, text = "error", "%s: %s" % (type(e).__name__, e)
         if outcome == "deny" and event == "PreToolUse" and _granted(
                 st, payload, c.name):
             outcome = "exception"

@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 EVENTS = ("PreToolUse", "PostToolUse", "SessionStart")
 TOOL_EVENTS = ("PreToolUse", "PostToolUse")
 REQUIRED = ("check", "event", "fail", "reason", "added")
+KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
+         "priority")
 _NAME_RE = re.compile(r"^\d+-(.+?)(\.[^.]+)?$")
 
 
@@ -45,7 +47,12 @@ def _read_header(path):
             m = re.match(r"^#\s*([A-Za-z_][\w-]*):\s?(.*)$", line)
             if not m:
                 break
-            fields.setdefault(m.group(1), m.group(2).strip())
+            key = m.group(1)
+            if key not in KNOWN:
+                raise HeaderError(path, "unknown field: %s" % key)
+            if key in fields:
+                raise HeaderError(path, "field %s is given twice" % key)
+            fields[key] = m.group(2).strip()
     return fields
 
 
@@ -85,6 +92,8 @@ def parse_header(path):
         except ValueError:
             raise HeaderError(path, "field priority must be an integer")
     kind = value = None
+    if "match" in f and not f["match"]:
+        raise HeaderError(path, "field match is empty")
     if f.get("match"):
         parts = f["match"].split(" ", 1)
         kind = parts[0]

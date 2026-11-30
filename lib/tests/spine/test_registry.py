@@ -171,6 +171,22 @@ class RegistryTest(unittest.TestCase):
             with self.assertRaises(registry.HeaderError):
                 registry.parse_header(write_check(d, "10-x.sh", text))
 
+    def header_error(self, replace, with_text, key):
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(replace, with_text)
+            with self.assertRaises(registry.HeaderError) as cm:
+                registry.parse_header(write_check(d, "10-x.sh", text))
+            self.assertIn(key, str(cm.exception))
+
+    def test_empty_match_rejected(self):
+        self.header_error("# fail: open", "# match:\n# fail: open", "match")
+
+    def test_duplicate_key_rejected(self):
+        self.header_error("# fail: open", "# fail: open\n# fail: closed", "fail")
+
+    def test_unknown_key_rejected(self):
+        self.header_error("# fail: open", "# fail: open\n# colour: red", "colour")
+
     def test_target_forms(self):
         self.assertEqual(registry.target({
             "tool_name": "Bash", "tool_input": {"command": "  ls -l \n"}}),
