@@ -103,6 +103,26 @@ class GuardTest(unittest.TestCase):
             self.assertEqual(r.stdout, b"")
         self.assertEqual(self.records(), [])
 
+    def link_dir(self, name):
+        """Make ~/<name> a symlink to a directory outside HOME."""
+        real = os.path.join(self.tmp, "dotfiles", name)
+        os.makedirs(real)
+        os.symlink(real, os.path.join(self.home, name))
+
+    def test_symlinked_claude_dir_still_protected(self):
+        self.link_dir(".claude")
+        path = self.home + "/.claude/projects/p/s.jsonl"
+        self.assertEqual(self.tool("Edit", file_path=path).returncode, 2)
+        self.assertEqual(self.bash("echo x >> ~/.claude/projects/p/s.jsonl").returncode, 2)
+        r = self.tool("Edit", file_path=self.home + "/.claude/projects/p/memory/MEMORY.md")
+        self.assertEqual(r.returncode, 0)
+
+    def test_symlinked_loom_dir_still_protected(self):
+        self.link_dir(".loom")
+        path = self.home + "/.loom/state/k/exceptions.jsonl"
+        self.assertEqual(self.tool("Write", file_path=path).returncode, 2)
+        self.assertEqual(self.bash("echo x >> ~/.loom/state/k/exceptions.jsonl").returncode, 2)
+
     def test_malformed_payloads_never_crash(self):
         cases = [
             {"tool_name": "Bash"},

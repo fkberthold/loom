@@ -27,7 +27,15 @@ MAX_TOKENS = 20000
 
 class Guard:
     def __init__(self, home, cwd):
-        self.home = os.path.realpath(home) if home else ""
+        # Resolve the protected roots once, so a symlinked ~/.claude or
+        # ~/.loom (stow, chezmoi) still matches after realpath on the target.
+        self.projects = self.state = ""
+        if home:
+            try:
+                self.projects = os.path.realpath(home + "/.claude/projects")
+                self.state = os.path.realpath(home + "/.loom/state")
+            except (ValueError, OSError):
+                pass
         self.raw_home = home or ""
         self.cwd = cwd
         self.cache = {}
@@ -53,11 +61,10 @@ class Guard:
             return None
         if p.endswith("/.claude/workflow.json"):
             return p
-        if self.home:
-            if p.startswith(self.home + "/.loom/state/"):
-                return p
-            if p.startswith(self.home + "/.claude/projects/") and p.endswith(".jsonl"):
-                return p
+        if self.state and p.startswith(self.state + "/"):
+            return p
+        if self.projects and p.startswith(self.projects + "/") and p.endswith(".jsonl"):
+            return p
         return None
 
 
