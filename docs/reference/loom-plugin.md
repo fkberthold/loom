@@ -105,7 +105,7 @@ The last step links `loom` into `~/.local/bin` and installs the git hooks. After
 4. matches each check on tool name plus an optional pattern, before starting it
 5. runs the matching checks in order
 
-Measured on 2026-11-29, a call that matches no check costs a median of 35 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
+Measured on 2026-11-29, a Bash call with the state guard running costs a median of 58 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
 
 The first deny wins and ends the run. Context text from several checks is combined. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
 
@@ -147,6 +147,26 @@ A check reads the parsed input on stdin. Its exit code is the answer.
 
 A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field.
 
+## Shipped checks
+
+### loom-state-guard
+
+`plugin/checks/05-loom-state-guard.py` is fail closed and has no `match` line, so it runs on every Edit, Write, MultiEdit and Bash call in an adopted or guest repo. It protects the files Loom trusts:
+
+- any `.jsonl` file under `~/.claude/projects/`, which holds session and worker transcripts. Other files there, like memory notes, stay writable.
+- anything under `~/.loom/state/`
+- any path ending in `/.claude/workflow.json`
+
+Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run through `realpath`. The rules run in order.
+
+1. Edit, Write or MultiEdit on a protected path is denied.
+2. A Bash simple command of `loom off` is denied. Owner `!` commands never reach PreToolUse (Q10), so the deny line tells the agent to ask the owner to run `! loom off`.
+3. Bash that names a protected path and writes it is denied. A write is a `>`, `>>` or `>|` redirect, `rm`, `mv`, `tee` or `truncate` on the path, `cp` with the path last, `dd of=`, or `sed -i`.
+4. Any other Bash that names a protected path is allowed, and the check logs a `note` record (`names-protected`). The report counts these as `noted`.
+5. Everything else is allowed silently.
+
+A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a `cd` into the directory followed by a bare filename, or a command substitution are all outside what a string scan can see. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
@@ -166,7 +186,7 @@ Requests live in `~/.loom/state/<repo-key>/exceptions.jsonl`.
 
 Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean.
 
-`loom-hook-report` summarizes each check: fires, denies, exceptions, errors and dodges. A dodge is a deny followed within 3 calls by a switch to another tool.
+`loom-hook-report` summarizes each check: fires, denies, exceptions, errors, noted and dodges. A `noted` count is the number of allowed calls the check logged a `note` record for. A dodge is a deny followed within 3 calls by a switch to another tool.
 
 ```
 loom-hook-report [--repo-key KEY] [--since DATE] [--json]

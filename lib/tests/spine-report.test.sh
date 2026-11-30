@@ -36,9 +36,9 @@ PY
 
 echo "report_table"
 OUT="$(cd "$REPO" && "$REPORT")"
-check "header columns" 'echo "$OUT" | head -1 | grep -qE "^check +fires +denies +exceptions +errors +dodges$"'
+check "header columns" 'echo "$OUT" | head -1 | grep -qE "^check +fires +denies +exceptions +errors +noted +dodges$"'
 check "one row per check" '[ "$(echo "$OUT" | tail -n +2 | wc -l)" = 2 ]'
-check "alpha row" 'echo "$OUT" | grep -qE "^alpha +3 +0 +3 +0 +0$"'
+check "alpha row" 'echo "$OUT" | grep -qE "^alpha +3 +0 +3 +0 +0 +0$"'
 OUT="$("$REPORT" --repo-key "$KEY" --json)"
 check "json parses" 'printf "%s" "$OUT" | python3 -I -c "import json,sys; d=json.load(sys.stdin); assert d[\"alpha\"][\"exceptions\"]==3"'
 OUT="$("$REPORT" --repo-key "$KEY" --since 2999-01-01)"
