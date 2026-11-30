@@ -223,5 +223,61 @@ class LatestShowingTest(unittest.TestCase):
         self.assertFalse(owner.owner_said(self.p, "approved", None))
 
 
+class TranscriptTest(unittest.TestCase):
+    """The one-pass reader answers as the per-call helpers do (I1)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_matches_the_per_call_helpers(self):
+        write_transcript(self.p, [
+            assistant("Proposal: loom-REQ-1@1", "2026-11-27T10:00:00Z"),
+            assistant("loom-REQ-1@1", "2026-11-27T12:00:00Z", isSidechain=True),
+            assistant("loom-REQ-1@1", "2026-11-27T12:00:00Z", block_type="tool_use"),
+            assistant("loom-REQ-1@1 again", "garbage"),
+            human("meta yes", ts="2026-11-27T10:05:00Z", isMeta=True),
+            human("summary yes", ts="2026-11-27T10:05:00Z", isCompactSummary=True),
+            human("worker yes", ts="2026-11-27T10:05:00Z", isSidechain=True),
+            human("suggested yes", ts="2026-11-27T10:05:00Z", promptSource="suggestion_accepted"),
+            {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+             "timestamp": "2026-11-27T10:05:00Z", "toolUseResult": {"x": 1},
+             "message": {"content": "tool yes"}},
+            human("Accept   it.", ts="2026-11-27T10:05:00Z"),
+            human("queued yes", ts="2026-11-27T10:06:00Z", promptSource="queued"),
+            human("undated yes", ts="garbage"),
+            "not json",
+        ])
+        t = owner.Transcript(self.p)
+        self.assertEqual(t.format_ok, owner.format_ok(self.p))
+        self.assertTrue(t.format_ok)
+        for needle in ("loom-REQ-1@1", "loom-REQ-1", "Proposal:", "nothing", "", None):
+            self.assertEqual(t.latest_showing(needle), owner.latest_showing(self.p, needle), needle)
+        self.assertEqual(t.latest_showing("loom-REQ-1@1"), "2026-11-27T10:00:00Z")
+        quotes = ("accept it.", "meta yes", "summary yes", "worker yes", "suggested yes",
+                  "tool yes", "queued yes", "undated yes", "Accept", "accept it", 1, "")
+        for q in quotes:
+            for after in (None, "2026-11-27T10:00:00Z", "2026-11-27T10:05:30Z", "bad"):
+                for day in (None, owner._local_date(owner.parse_ts("2026-11-27T10:05:00Z")),
+                            "1999-01-01"):
+                    self.assertEqual(t.owner_said(q, after, on_date=day),
+                                     owner.owner_said(self.p, q, after, on_date=day),
+                                     (q, after, day))
+        self.assertTrue(t.owner_said("accept it.", "2026-11-27T10:00:00Z"))
+        self.assertTrue(t.owner_said("queued yes", "2026-11-27T10:05:30Z"))
+        self.assertFalse(t.owner_said("meta yes", None))
+
+    def test_missing_file_and_format_drift(self):
+        self.assertFalse(owner.Transcript(os.path.join(self.tmp.name, "nope")).format_ok)
+        self.assertFalse(owner.Transcript("").format_ok)
+        e = human("approved")
+        del e["promptSource"]
+        write_transcript(self.p, [e])
+        t = owner.Transcript(self.p)
+        self.assertFalse(t.format_ok)
+        self.assertFalse(t.owner_said("approved", None))
+
+
 if __name__ == "__main__":
     unittest.main()

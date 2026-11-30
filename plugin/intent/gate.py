@@ -380,8 +380,13 @@ def _shown(change):
 
 
 def verify(change, transcript):
-    """The deny line for a change whose reply doesn't check out, or None."""
-    if not owner.format_ok(transcript):
+    """The deny line for a change whose reply doesn't check out, or None.
+
+    The transcript is a path or an owner.Transcript. Pass a Transcript to check
+    many changes against one read."""
+    if not isinstance(transcript, owner.Transcript):
+        transcript = owner.Transcript(transcript)
+    if not transcript.format_ok:
         return FORMAT_DENY
     label = _label(change)
     entry = change.entry if isinstance(change.entry, dict) else {}
@@ -391,13 +396,25 @@ def verify(change, transcript):
     if not isinstance(text, str) or not text.strip() or not isinstance(date, str) or not date:
         return "%s has no reply with text and date in its new history entry. %s" % (label, NEXT)
     shown = _shown(change)
-    when = owner.latest_showing(transcript, change.needle) if change.needle else None
+    when = transcript.latest_showing(change.needle) if change.needle else None
     if when is None:
         return "%s was never shown with %s in this session. %s" % (label, shown, NEXT)
-    if not owner.owner_said(transcript, text, after=when, on_date=date):
+    if not transcript.owner_said(text, after=when, on_date=date):
         quote = _flat(text)
         if len(quote) > 60:
             quote = quote[:57] + "..."
         return ('%s has no owner reply "%s" on %s after %s was last shown. %s'
                 % (label, quote, date, shown, NEXT))
+    return None
+
+
+def verify_all(changes, transcript_path):
+    """The first deny line among the changes, or None. Reads the transcript once."""
+    if not changes:
+        return None
+    transcript = owner.Transcript(transcript_path)
+    for c in changes:
+        line = verify(c, transcript)
+        if line:
+            return line
     return None

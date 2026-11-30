@@ -102,10 +102,9 @@ def check_edit(tool, inp, cwd, transcript):
         changes = gate.binding_changes(before, after)
     except gate.GateDeny as e:
         raise Deny(e.line)
-    for c in changes:
-        line = gate.verify(c, transcript)
-        if line:
-            raise Deny(line)
+    line = gate.verify_all(changes, transcript)
+    if line:
+        raise Deny(line)
 
 
 def inspect(payload):

@@ -5,8 +5,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
@@ -434,6 +436,42 @@ class GateTest(unittest.TestCase):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 
+def batch_records(n_items=5, n_terms=15):
+    """A record before and after a batch activates n_items items and n_terms terms."""
+    texts = ["The SKILL shall log search number %d." % i for i in range(1, n_items + 1)]
+    defs = ["The name for thing number %d." % i for i in range(1, n_terms + 1)]
+    names = ["THING %d" % i for i in range(1, n_terms + 1)]
+    reply = "Accept all twenty."
+    before = record([item(i + 1, text=t) for i, t in enumerate(texts)],
+                    [term(n, definition=d) for n, d in zip(names, defs)])
+    after = record(
+        [item(i + 1, "active", text=t, history=[propose(), entry("activate", reply=reply)])
+         for i, t in enumerate(texts)],
+        [term(n, "active", d, [{"date": DAY, "change": "propose", "reason": "seed"},
+                               {"date": DAY, "change": "activate", "reason": "review",
+                                "reply": {"text": reply, "date": DAY}}])
+         for n, d in zip(names, defs)])
+    return before, after, texts + defs, reply
+
+
+def big_transcript(path, shown, reply, megabytes):
+    """Write a transcript of about the given size, with the batch shown and answered.
+
+    Most of the bulk is tool output and long assistant prose, as in a real session."""
+    tool = {"type": "user", "timestamp": ts(9, 30), "toolUseResult": {"stdout": "x"},
+            "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t", "content": "output line\n" * 80}]}}
+    prose = assistant("Some working notes about the code. " * 10, ts(9, 40))
+    filler = json.dumps(tool) + "\n" + json.dumps(prose) + "\n"
+    rounds = int(megabytes * 1024 * 1024 / len(filler))
+    with open(path, "w") as f:
+        f.write(json.dumps(human("Let's review the batch.", ts(9))) + "\n")
+        f.write(filler * (rounds // 2))
+        f.write(json.dumps(assistant("\n".join(shown), ts(10))) + "\n")
+        f.write(json.dumps(human(reply, ts(10, 5))) + "\n")
+        f.write(filler * (rounds - rounds // 2))
+
+
 class CheckTest(unittest.TestCase):
     """The check end to end on one payload, without the dispatcher."""
 
@@ -522,6 +560,40 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(r.stderr.decode().strip(), "Workers can't change the requirements record.")
         r = self.run_check("Bash", agent="a1", command="cat .claude/requirements.yaml")
         self.assertEqual(r.returncode, 0)
+
+    def test_batch_against_big_transcript_is_fast(self):
+        # Twenty changes against a 16 MB transcript. Reading it three times per
+        # change took 3.8 s here and timed out at the dispatcher's 10 s limit on
+        # a real 32 MB one (loom-luvy final review, I1).
+        before, after, shown, reply = batch_records()
+        self.write(json.dumps(before))
+        big_transcript(self.t, shown, reply, 16)
+        self.assertGreater(os.path.getsize(self.t), 15 * 1024 * 1024)
+        start = time.monotonic()
+        r = self.run_check("Write", file_path=self.rec, content=json.dumps(after))
+        took = time.monotonic() - start
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertLess(took, 3.0)
+
+    def test_batch_verify_all_reads_once(self):
+        before, after, shown, reply = batch_records()
+        changes = gate.binding_changes(before, after)
+        self.assertEqual(len(changes), 20)
+        big_transcript(self.t, shown, reply, 1)
+        self.assertIsNone(gate.verify_all(changes, self.t))
+        opened = []
+        real_open = open
+
+        def counting_open(path, *a, **k):
+            if path == self.t:
+                opened.append(path)
+            return real_open(path, *a, **k)
+        with mock.patch("builtins.open", counting_open):
+            self.assertIsNone(gate.verify_all(changes, self.t))
+        self.assertEqual(len(opened), 1)
+        big_transcript(self.t, shown[:-1], reply, 1)
+        line = gate.verify_all(changes, self.t)
+        self.assertIn("Term THING 15 was never shown with its exact definition", line)
 
     def test_bad_payload_denied(self):
         env = {"PATH": os.environ.get("PATH", ""), "LOOM_TRANSCRIPT": self.t}
