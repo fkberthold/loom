@@ -153,6 +153,22 @@ for cmd in "sed -i s/proposed/active/ .claude/requirements.yaml;" \
   check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
+echo "bash_code_writes_refused"
+for cmd in "python3 -c 'open(\".claude/requirements.yaml\",\"w\").write(\"\")'" \
+           "python3 -c 'import pathlib; pathlib.Path(\".claude/requirements.yaml\").write_text(\"\")'" \
+           "node -e \"require('fs').writeFileSync('.claude/requirements.yaml','')\""; do
+  run "$(bash_payload "$cmd")"
+  check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_prose_naming_the_record_allowed"
+for cmd in 'bd update loom-x --notes "Batch 2 landed in .claude/requirements.yaml"' \
+           'echo "next: edit .claude/requirements.yaml"' \
+           "python3 -I $LOOM_ROOT/plugin/intent/check.py .claude/requirements.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
 echo "bash_read_allowed"
 run "$(bash_payload "yq '.requirements[] | select(.status == \"active\") | .id' .claude/requirements.yaml")"
 check "exit 0" '[ "$RC" = 0 ]'

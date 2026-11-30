@@ -435,6 +435,36 @@ class GateTest(unittest.TestCase):
                     "cat " + F + " >| " + F, "cat " + F + " <(rm " + F + ")"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_word_containing_the_path(self):
+        # loom-luvy final review, I3. A word that holds the path names the
+        # record, and commands that can't write a file they name pass.
+        F = ".claude/requirements.yaml"
+        for ok in ('bd update loom-x --notes "Batch 2 landed in ' + F + '"',
+                   'bd create "t" --description "Files: ' + F + '"',
+                   'echo "next: edit ' + F + '"', "printf '%s\\n' " + F,
+                   "ls -l " + F, "test -f " + F, "stat " + F, "diff " + F + " /tmp/r.yaml",
+                   "cmp " + F + " /tmp/r.yaml",
+                   "python3 -I plugin/intent/check.py " + F,
+                   "python3 -I plugin/intent/check.py " + F + " --rules .claude/rules/requirements.md",
+                   "python3 plugin/intent/check.py " + F,
+                   "python3 -I /home/u/loom/plugin/intent/check.py " + F,
+                   "python3 -I plugin/intent/generate.py " + F,
+                   "python3 -I plugin/intent/generate.py " + F + " --out /tmp/rules.md",
+                   "git show HEAD:" + F, "cat ./" + F):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("python3 -c 'open(\"" + F + "\",\"w\").write(\"\")'",
+                    "python3 -c 'import pathlib; pathlib.Path(\"" + F + "\").write_text(\"\")'",
+                    "node -e \"require('fs').writeFileSync('" + F + "','')\"",
+                    "python3 -I plugin/intent/generate.py x.yaml --out " + F,
+                    "python3 -I plugin/intent/generate.py x.yaml --out=" + F,
+                    "python3 -I plugin/intent/other.py " + F, "python3 -I -c x " + F,
+                    "python -I plugin/intent/check.py " + F,
+                    "bd export -o " + F, "bd export --output " + F, "bd export --output=" + F,
+                    "echo x > " + F, "printf x >> " + F, "bd show x > " + F,
+                    "cp /tmp/x " + F + ".tmp && mv " + F + ".tmp " + F,
+                    "perl -pi -e s/a/b/ " + F):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
 
 def batch_records(n_items=5, n_terms=15):
     """A record before and after a batch activates n_items items and n_terms terms."""

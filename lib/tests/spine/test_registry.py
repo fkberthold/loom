@@ -149,6 +149,21 @@ class RegistryTest(unittest.TestCase):
                 "tool_name": "Bash",
                 "tool_input": {"command": "cat .claude/requirements.yml;"}}, "/r"))
 
+    def test_bash_tokens_split_on_code_punctuation(self):
+        # A path glued to quotes, commas or brackets inside code still routes (I3).
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace(
+                "# fail: open", "# match: path *.claude/requirements.yaml\n# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            for cmd in ("python3 -c 'open(\".claude/requirements.yaml\",\"w\").write(\"\")'",
+                        "python3 -c 'import pathlib; pathlib.Path(\".claude/requirements.yaml\")"
+                        ".write_text(\"\")'",
+                        "node -e \"require('fs').writeFileSync('.claude/requirements.yaml','')\"",
+                        "ruby -e 'File.write(%[.claude/requirements.yaml], \"\")'",
+                        "perl -e '{open F, \">.claude/requirements.yaml\"}'"):
+                self.assertTrue(registry.matches(c, {
+                    "tool_name": "Bash", "tool_input": {"command": cmd}}, "/r"), cmd)
+
     def test_matches_normalizes_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root = os.path.realpath(d)

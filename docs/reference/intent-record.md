@@ -150,7 +150,7 @@ The newest showing counts, so a reply from before the text last changed doesn't.
 
 ### Bash commands
 
-A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. A simple command that names the record passes only when both of these hold:
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts. A simple command that names the record passes only when both of these hold:
 
 - It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.
@@ -159,11 +159,13 @@ The allowed commands:
 
 | Command | Condition |
 |---|---|
-| `cat`, `grep`, `head`, `tail`, `wc` | none |
+| `cat`, `grep`, `head`, `tail`, `wc`, `echo`, `printf`, `ls`, `test`, `stat`, `diff`, `cmp` | none. None of them can write a file it names except through a redirect. |
+| `bd` | No `-o` or `--output`, which write a file. |
+| `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
 | `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
 
-So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp` and `rm` on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too.
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 
 Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A word that's only an operator, like a quoted `';'` or `'>'`, still counts as one. Three more rules keep the scan closed:
 
@@ -171,7 +173,7 @@ Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|
 - A command with an unbalanced quote is refused.
 - Heredoc bodies get a stricter scan that reads every quote as a literal.
 
-The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command.
+The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A `<<` inside quotes or a comment doesn't start a heredoc.
 
 ### Deny lines
 
@@ -202,7 +204,7 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Only this session counts.** A batch answered in a session that ended gets shown again.
 
-**Indirect writes slip past.** A script that writes the record, a `cd` into `.claude` with a bare filename, a glob, or a variable all hide the path from the scan.
+**Indirect writes slip past.** A script that writes the record, a `cd` into `.claude` with a bare filename, a glob, or a variable all hide the path from the scan. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

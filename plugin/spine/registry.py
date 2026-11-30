@@ -14,7 +14,9 @@ REQUIRED = ("check", "event", "fail", "reason", "added")
 KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
          "priority")
 _NAME_RE = re.compile(r"^\d+-(.+?)(\.[^.]+)?$")
-BASH_SPLIT = re.compile(r"\$\(|[\s;&|()<>`]+")
+# Shell punctuation, plus the quotes, commas and brackets a path sits
+# between inside code, as in open(".claude/requirements.yaml","w").
+BASH_SPLIT = re.compile(r"\$\(|[\s;&|()<>`,'\"\[\]{}]+")
 
 
 @dataclass

@@ -27,8 +27,16 @@ FORMAT_DENY = ("Loom can't read this transcript's format, so the apply gate "
                "can't verify replies.")
 NEXT = "Show the owner the change, then record their reply word for word."
 
-READERS = ("cat", "grep", "head", "tail", "wc")
+RECORD = "requirements.yaml"
+# Commands that can't write a file they name, except through a redirect,
+# which the redirect rule catches. bd's -o and --output write a file, so
+# those are refused.
+READERS = ("bd", "echo", "printf", "ls", "test", "stat", "diff", "cmp", "wc",
+           "head", "tail", "cat", "grep")
 GIT_OK = ("add", "diff", "show", "status", "log", "blame", "commit")
+# Loom's own scripts that only read the record. generate.py writes only to
+# its --out path.
+READ_SCRIPTS = ("plugin/intent/check.py", "plugin/intent/generate.py")
 # The quote-blind scan, used only on heredoc bodies, where bash reads every
 # quote as a literal. Quiet redirects drop out first, since `&` splits.
 QUIET = re.compile(r"(?<!\S)(?:2>&1|2>/dev/null|>/dev/null)(?!\S)")
@@ -98,12 +106,9 @@ def after_text(tool_name, tool_input, current):
 # ----------------------------------------------------------------- bash_line
 
 def _names_record(tok):
-    tok = re.sub(r"^[\d&]*[<>]+[|&]?", "", tok).strip("\"'")
-    cands = [tok]
-    if "=" in tok:
-        cands.append(tok.split("=", 1)[1].strip("\"'"))
-    return any(c == "requirements.yaml" or c.endswith("/requirements.yaml")
-               for c in cands)
+    # Any word holding the path names it, so code like
+    # open(".claude/requirements.yaml","w") counts as well as a bare path.
+    return RECORD in tok
 
 
 def _yq_ok(args):
@@ -120,10 +125,33 @@ def _yq_ok(args):
     return True
 
 
+def _read_script(args):
+    """python3 [-I] running one of Loom's read-only intent scripts."""
+    if args[:1] == ["-I"]:
+        args = args[1:]
+    if not args:
+        return False
+    script = args[0]
+    if not any(script == s or script.endswith("/" + s) for s in READ_SCRIPTS):
+        return False
+    rest = args[1:]
+    for i, a in enumerate(rest):
+        out = rest[i + 1] if a == "--out" and i + 1 < len(rest) else (
+            a[len("--out="):] if a.startswith("--out=") else None)
+        if out is not None and _names_record(out):
+            return False
+    return True
+
+
 def _allowed(toks):
     cmd, args = toks[0], toks[1:]
+    if cmd == "bd":
+        return not any(a in ("-o", "--output") or a.startswith(("--output=", "-o"))
+                       for a in args)
     if cmd in READERS:
         return True
+    if cmd == "python3":
+        return _read_script(args)
     if cmd == "yq":
         return _yq_ok(args)
     if cmd == "git":
