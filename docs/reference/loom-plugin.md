@@ -164,12 +164,12 @@ Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run t
 
 1. Edit, Write or MultiEdit on a protected path is denied.
 2. A Bash simple command of `loom off` is denied. Owner `!` commands never reach PreToolUse (Q10), so the deny line tells the agent to ask the owner to run `! loom off`.
-3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
+3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. An input redirect and its file, like `</dev/null`, drop out before `cp` takes its last argument. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
 4. Bash that removes or moves a protected folder is denied. That's `rm` or `mv` on one of those three folders, on a protected file under them, or on a folder that holds them, like `~/.loom`, `~/.claude` or `~`. Wiping the state would drop the "used" marks on exception records, so one `loom allow` could be spent twice.
 5. Any other Bash that names a protected path or one of the three folders is allowed, and the check logs a `note` record (`names-protected`). The report counts these as `noted`.
 6. Everything else is allowed silently.
 
-The guard reads Bash with shell quoting rules (`plugin/spine/shellwords.py`, which the apply gate shares). Rules 2 to 4 look only at real simple commands, split at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Quoted text is one word, so `git commit -m "loom off is the owner's move"` and `grep -c ">"` on a transcript both pass. These parts are read as commands too:
+The guard reads Bash with shell quoting rules (`plugin/spine/shellwords.py`, which the apply gate shares). Rules 2 to 4 look only at real simple commands, split at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. A command's name is its first word after any reserved words (`if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`), `NAME=value` assignments and wrappers. The wrappers are `sudo`, `env`, `command`, `exec`, `nohup`, `nice`, `timeout` and `time`, along with their flags, and the duration for `timeout`. So `sudo rm -rf ~/.loom/state` and `FOO=1 loom off` are both denied. Quoted text is one word, so `git commit -m "loom off is the owner's move"` and `grep -c ">"` on a transcript both pass. These parts are read as commands too:
 
 - a `$(...)` or backtick, even inside double quotes
 - the string after a shell's `-c`, and the words after `eval`
@@ -178,7 +178,7 @@ The guard reads Bash with shell quoting rules (`plugin/spine/shellwords.py`, whi
 
 Other heredoc bodies, like a commit message or a file that `cat` writes, are text. A `<<` inside quotes or a comment doesn't start a heredoc, so it can't hide the lines after it.
 
-A command with an unbalanced quote, or one longer than 200,000 characters, gets the older quote-blind scan. It splits at separators even inside quotes, so it errs toward denying. The note pass (rule 5) is always quote-blind, so prose that names a protected file still counts.
+A command with an unbalanced quote, or one longer than 200,000 characters, gets the older quote-blind scan. So does any command if Python's `shlex` ever drops the private lookahead buffer the guard reads to tell a quoted `>` from a real one. It splits at separators even inside quotes, so it errs toward denying. The note pass (rule 5) is always quote-blind, so prose that names a protected file still counts.
 
 A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a path built from a variable or a command substitution, a glob, and a `cd` into the directory followed by a bare filename are all outside what a string scan can see. Removing a single project folder under `~/.claude/projects/`, or a repo's whole `.claude` folder, isn't caught either. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
 

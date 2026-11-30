@@ -32,6 +32,25 @@ OTHER_CODE = re.compile(r"^(?:-[A-Za-z]*[ceE][A-Za-z]*|--eval|--print)$")
 LINE_WORDS = re.compile(r"[\s;&|()<>`'\"]+")
 SPLIT = re.compile(r"&&|\|\||[;|&\n]")
 REDIRECT = re.compile(r"^(?:\d*|&)>[>|]?")
+# An input redirect, but not a `<(` process substitution or a `<>` open.
+INPUT = re.compile(r"^\d*<(?:<<?|&)?(?![(>])")
+# Words that can come before the real command name.
+RESERVED = ("if", "then", "else", "elif", "do", "while", "until", "!", "{")
+ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# Wrappers that run the command after them, with their short and long flags
+# that take a value. timeout's duration comes after its flags.
+WRAPPERS = {
+    "sudo": ("CDghpRrtTUu", ("--user", "--group", "--chdir", "--prompt", "--role",
+                             "--type", "--other-user", "--close-from", "--host",
+                             "--chroot", "--command-timeout")),
+    "env": ("uCS", ("--unset", "--chdir", "--split-string")),
+    "command": ("", ()),
+    "exec": ("a", ()),
+    "nohup": ("", ()),
+    "nice": ("n", ("--adjustment",)),
+    "timeout": ("sk", ("--signal", "--kill-after")),
+    "time": ("", ()),
+}
 MAX_TOKENS = 20000
 MAX_AWARE = 200000
 MAX_DEPTH = 8
@@ -144,8 +163,46 @@ def _plain(args):
     return plain, dest
 
 
+def _takes_value(flag, short, longs):
+    if flag.startswith("--"):
+        return flag in longs
+    for k, ch in enumerate(flag[1:], 1):
+        if ch in short:
+            return k == len(flag) - 1
+    return False
+
+
+def real_command(words):
+    """The words from the real command name on.
+
+    Skips reserved words like `if` and `then`, NAME=value assignments, and
+    wrappers like `sudo -u root` or `timeout 5` that run the next command."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        base = os.path.basename(w)
+        if w in RESERVED or ASSIGN.match(w):
+            i += 1
+            continue
+        if base not in WRAPPERS:
+            break
+        short, longs = WRAPPERS[base]
+        i += 1
+        while i < len(words) and words[i].startswith("-"):
+            flag = words[i]
+            i += 1
+            if flag == "--":
+                break
+            if _takes_value(flag, short, longs):
+                i += 1
+        if base == "timeout":
+            i += 1
+    return words[i:]
+
+
 def command_deny(guard, words, targets):
     """The deny line for one simple command, or None."""
+    words = real_command(words)
     if len(words) >= 2 and os.path.basename(words[0]) == "loom" and words[1] == "off":
         return LOOM_OFF
     for t in targets:
@@ -206,21 +263,28 @@ def dest_deny(guard, dest):
 
 
 def blind_command(toks):
-    """Split quote-blind tokens into words and the targets of `>` redirects."""
+    """Split quote-blind tokens into words and the targets of `>` redirects.
+
+    An input redirect and its file drop out, since they're neither."""
     words, targets, i = [], [], 0
     while i < len(toks):
         t = toks[i]
         i += 1
         m = REDIRECT.match(t)
-        if not m:
-            words.append(t)
+        if m:
+            rest = t[m.end():]
+            if rest:
+                targets.append(rest)
+            elif i < len(toks):
+                targets.append(toks[i])
+                i += 1
             continue
-        rest = t[m.end():]
-        if rest:
-            targets.append(rest)
-        elif i < len(toks):
-            targets.append(toks[i])
-            i += 1
+        m = INPUT.match(t)
+        if m:
+            if not t[m.end():]:
+                i += 1
+            continue
+        words.append(t)
     return words, targets
 
 

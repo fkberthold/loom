@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import shutil
@@ -5,11 +6,25 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 CHECK = os.path.join(ROOT, "plugin", "checks", "05-loom-state-guard.py")
 KEY = "repo-key"
+
+
+class HiddenBuffer:
+    """A working shlex lexer that hides its _pushback_chars, as a future
+    Python that renames it would."""
+
+    def __init__(self, lex):
+        self._lex = lex
+
+    def __getattr__(self, name):
+        if name == "_pushback_chars":
+            raise AttributeError(name)
+        return getattr(self._lex, name)
 
 
 class GuardTest(unittest.TestCase):
@@ -232,6 +247,54 @@ class GuardTest(unittest.TestCase):
         self.link_dir(".loom")
         self.assertEqual(self.tool("Write", file_path=self.home + "/.loom/logs/k/hooks.jsonl").returncode, 2)
         self.assert_denied("rm -rf ~/.loom", b"which holds Loom's own state files.")
+
+    def test_input_redirects_dont_hide_cp_destination(self):
+        # An input redirect's file isn't cp's destination (second review, D).
+        for cmd in ("cp /tmp/x ~/.loom/state/k/e.jsonl </dev/null",
+                    "cp /tmp/x ~/.loom/state/k/e.jsonl < /dev/null",
+                    "cp /tmp/x ~/.loom/state/k/e.jsonl 2>/dev/null </dev/null",
+                    "cp /tmp/x ~/.loom/state/k/e.jsonl 0</dev/null",
+                    "cp /tmp/x ~/.loom/state/k/e.jsonl <<< x",
+                    "echo 'x ; cp /tmp/x ~/.loom/state/k/e.jsonl </dev/null",
+                    "echo 'x ; cp /tmp/x ~/.loom/state/k/e.jsonl < /dev/null"):
+            self.assert_denied(cmd)
+        self.assert_allowed("cp ~/.loom/state/k/e.jsonl /tmp/x </dev/null", noted=True)
+
+    def test_command_name_after_wrappers_and_reserved_words(self):
+        # The command is the first word past reserved words, assignments and
+        # wrappers (second review, E).
+        for cmd in ("sudo rm -rf ~/.loom/state", "if true; then rm -rf ~/.loom/state; fi",
+                    "command rm -rf ~/.loom", "{ rm -rf ~/.loom/state; }", "time rm -rf ~/.loom",
+                    "LC_ALL=C rm -rf ~/.loom", "sudo -u root rm -rf ~/.loom",
+                    "nice -n 5 rm -rf ~/.loom", "timeout -s KILL 5 rm -rf ~/.loom",
+                    "nohup rm -rf ~/.loom &", "exec rm -rf ~/.loom", "env -i FOO=1 rm -rf ~/.loom",
+                    "while true; do rm -rf ~/.loom; done", "! rm -rf ~/.loom",
+                    "if false; then :; else rm -rf ~/.loom; fi", "time -p sudo -E rm -rf ~/.loom"):
+            self.assert_denied(cmd, b"which holds Loom's own state files.")
+        for cmd in ("FOO=1 loom off", "env loom off", "then loom off", "sudo loom off",
+                    "if true; then loom off; fi"):
+            self.assert_denied(cmd, b"Ask them to run ! loom off.")
+        self.assert_denied("sudo tee ~/.loom/state/k/e.jsonl < /tmp/x")
+        for cmd in ("sudo ls ~/.loom", "env FOO=1 ls", "timeout 5 cat /tmp/x", "if true; then ls; fi"):
+            self.assert_allowed(cmd)
+
+    def test_guard_denies_when_shlex_lacks_its_lookahead_buffer(self):
+        # Without the buffer, token spans run one character long and a real
+        # `>` before a quote reads as a quoted word (second review, C).
+        spec = importlib.util.spec_from_file_location("state_guard", CHECK)
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        import shellwords
+        g = guard.Guard(self.home, self.cwd)
+        cmd = 'echo x >"$HOME/.loom/state/k/e.jsonl"'
+        want = "This command would write %s/.loom/state/k/e.jsonl" % self.home
+        self.assertIn(want, guard.bash_deny(g, cmd))
+        real = shellwords._lexer
+
+        def lexer_without(text):
+            return HiddenBuffer(real(text))
+        with mock.patch.object(shellwords, "_lexer", lexer_without):
+            self.assertIn(want, guard.bash_deny(g, cmd) or "")
 
     def test_malformed_payloads_never_crash(self):
         cases = [
