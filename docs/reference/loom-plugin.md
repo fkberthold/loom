@@ -17,6 +17,7 @@ Probed 2026-11-28 on Claude Code 2.1.332 with a throwaway plugin (`loom-probe`, 
 | Q7 | Does `CLAUDE_ENV_FILE` work at SessionStart? | Yes. The hook wrote `export LOOM_PROBE=1` and the Bash tool printed `probe=1`. |
 | Q8 | Do edits in a folder marketplace need an update? | No. `claude plugin update` said the plugin "is read from its folder" and "Edits there take effect at the next session start or /reload-plugins." The next session ran the edited hook. |
 | Q9 | Does a project's GitHub `extraKnownMarketplaces` entry replace a same-name folder marketplace? | No. `claude plugin marketplace list` still showed the folder source, and hooks still ran from the folder. |
+| Q10 | Does a `!` command the owner types reach hooks? | Not in bash mode. Probed 2026-11-29 with logging hooks in a scratch repo. The transcript held `<bash-input>` and `<bash-stdout>` entries, and neither PreToolUse nor UserPromptSubmit fired. A line that didn't switch the prompt into bash mode (one try had a leading space) arrived as an ordinary message. The model then ran it with the Bash tool, which did fire PreToolUse. |
 
 Two side facts:
 
@@ -27,6 +28,7 @@ Two side facts:
 
 - Install once at user scope. The plugin stays off everywhere until a repo's settings say `true`, and a repo's `true` beats the user `false` that install writes (Q2, Q5).
 - Worker exceptions verify against `transcript_path` as given, since a worker's hook already gets the main transcript (Q4).
+- A check can refuse a Bash tool call of `loom off` without blocking the owner's own `! loom off` (Q10).
 - Developing loom: add `~/repos/loom` as the `loom` marketplace at user scope. Edits load at the next session or `/reload-plugins` (Q8), and a committed GitHub declaration doesn't displace it (Q9).
 
 ## Repo states
