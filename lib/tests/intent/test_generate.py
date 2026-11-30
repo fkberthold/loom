@@ -119,6 +119,12 @@ class RulesFlagTest(unittest.TestCase):
         self.assertIn("/nonexistent/requirements.md", r.stdout)
         self.assertEqual(r.stderr, "")
 
+    def test_empty_rules_path_fails(self):
+        r = self.run_check("--rules", "")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("can't read rules file", r.stdout)
+        self.assertEqual(r.stderr, "")
+
     def test_rules_without_value_fails(self):
         r = self.run_check("--rules")
         self.assertEqual(r.returncode, 1)

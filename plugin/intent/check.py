@@ -280,7 +280,7 @@ def main(argv):
         print(f"check.py crashed: {type(e).__name__}: {e}")
         return 1
     rules_text = None
-    if rules:
+    if rules is not None:
         try:
             with open(rules, encoding="utf-8") as f:
                 rules_text = f.read()
