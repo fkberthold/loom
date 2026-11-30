@@ -1,8 +1,8 @@
 """Checker for the requirements record.
 
 Stdlib only. problems() returns one line per failure. flags() returns the
-advisory weak-word smells and never gates. Drift against the generated file
-is Task 7's job, so rules_text is accepted and unused for now.
+advisory weak-word smells and never gates. When rules_text is given and the
+record is otherwise clean, it must equal a fresh render.
 
 Caps terms: glossary terms are found first, by exact case. What caps text is
 left is a run of 2+ letter all-caps words. A name with an underscore (LOOM_STATE)
@@ -15,6 +15,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ears  # noqa: E402
+import generate  # noqa: E402
 import record  # noqa: E402
 
 STATUS = ("proposed", "active", "retired")
@@ -236,6 +237,8 @@ def problems(rec, rules_text=None):
     n_active = sum(1 for it in reqs if isinstance(it, dict) and it.get("status") == "active")
     if _int(rec.get("budget")) and n_active > rec["budget"]:
         out.append(f"record: {n_active} active items exceed budget {rec['budget']}")
+    if rules_text is not None and not out and rules_text != generate.render(rec):
+        out.append("generated file is stale, run plugin/intent/generate.py")
     return out
 
 
@@ -260,7 +263,10 @@ def main(argv):
     rules = None
     if "--rules" in args:
         i = args.index("--rules")
-        rules = args[i + 1] if i + 1 < len(args) else None
+        if i + 1 >= len(args):
+            print("check.py: --rules needs a path")
+            return 1
+        rules = args[i + 1]
         del args[i:i + 2]
     if len(args) != 1:
         print("usage: check.py RECORD [--rules RULES]")
@@ -278,8 +284,9 @@ def main(argv):
         try:
             with open(rules, encoding="utf-8") as f:
                 rules_text = f.read()
-        except OSError:
-            rules_text = None
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"check.py: can't read rules file {rules}: {type(e).__name__}")
+            return 1
     try:
         probs = problems(rec, rules_text)
     except Exception as e:  # backstop, the pre-commit never shows a traceback
