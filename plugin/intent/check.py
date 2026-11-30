@@ -136,7 +136,11 @@ def _item(it, i, project, terms, items, ids, out):
     if st not in STATUS:
         out.append(f"{label}: status '{st}' is out of range")
         return
+    _missing(label, it, ["type", "rev", "text", "verify"], out)
+    if not _blank(it.get("rev")) and (not _int(it["rev"]) or it["rev"] < 1):
+        out.append(f"{label}: rev must be an integer of 1 or more")
     if st == "retired":
+        # Retired items keep their base fields but skip the EARS and term checks.
         r = it.get("retired")
         if not isinstance(r, dict):
             out.append(f"{label}: field 'retired' is missing")
@@ -150,9 +154,6 @@ def _item(it, i, project, terms, items, ids, out):
             if b not in ids:
                 out.append(f"{label}: 'by' {b} points nowhere")
         return
-    _missing(label, it, ["type", "rev", "text", "verify"], out)
-    if not _blank(it.get("rev")) and (not _int(it["rev"]) or it["rev"] < 1):
-        out.append(f"{label}: rev must be an integer of 1 or more")
     if st == "active":
         if it.get("source") not in SOURCES:
             out.append(f"{label}: source '{it.get('source')}' is out of range")

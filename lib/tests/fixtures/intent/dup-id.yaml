@@ -65,7 +65,11 @@ requirements:
           text: Accept.
           date: "2026-11-28"
   - id: demo-REQ-2
+    type: ears
     status: retired
+    rev: 1
+    text: The SKILL shall cache every search.
+    verify: none
     retired:
       date: "2026-11-28"
       reason: rejected
@@ -81,7 +85,11 @@ requirements:
           text: Not now.
           date: "2026-11-28"
   - id: demo-REQ-3
+    type: ears
     status: retired
+    rev: 1
+    text: The SKILL shall name the hub.
+    verify: none
     retired:
       date: "2026-11-29"
       reason: superseded

@@ -31,6 +31,7 @@ FAILURES = {
     "activate-no-reply": ("reply", {4}),
     "bad-status": ("status", {4}),
     "retired-term-in-use": ("OLD THING", {4}),
+    "retired-no-text": ("'text' is missing", {2}),
     "over-budget": ("budget", set()),
 }
 
