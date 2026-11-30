@@ -92,22 +92,57 @@ def _norm(s):
     return " ".join(s.split()).casefold()
 
 
-def owner_said(transcript_path, quote, after):
-    if not isinstance(quote, str):
+def _pattern(text):
+    """Compile the word-bounded, folded matcher, or None for empty text."""
+    if not isinstance(text, str):
+        return None
+    n = _norm(text)
+    if not n:
+        return None
+    return re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])")
+
+
+def _local_date(ts):
+    return ts.astimezone().strftime("%Y-%m-%d")
+
+
+def owner_said(transcript_path, quote, after, on_date=None):
+    pat = _pattern(quote)
+    if pat is None:
         return False
-    q = _norm(quote)
-    if not q:
-        return False
-    pat = re.compile(r"(?<![\w-])" + re.escape(q) + r"(?![\w-])")
     bound = parse_ts(after) if after is not None else None
     if after is not None and bound is None:
         return False
     for ts, text in owner_entries(transcript_path):
         if bound is not None and (ts is None or ts <= bound):
             continue
+        if on_date is not None and (ts is None or _local_date(ts) != on_date):
+            continue
         if pat.search(_norm(text)):
             return True
     return False
+
+
+def latest_showing(transcript_path, needle):
+    """Return the timestamp string of the newest assistant text showing needle."""
+    pat = _pattern(needle)
+    if pat is None:
+        return None
+    best, best_dt = None, None
+    for e in _read(transcript_path):
+        if e.get("type") != "assistant" or e.get("isSidechain"):
+            continue
+        msg = e.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not pat.search(_norm(_text(content))):
+            continue
+        raw = e.get("timestamp")
+        dt = parse_ts(raw)
+        if dt is None:
+            continue
+        if best_dt is None or dt >= best_dt:
+            best, best_dt = raw, dt
+    return best
 
 
 def format_ok(transcript_path):

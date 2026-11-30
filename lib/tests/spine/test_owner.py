@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -150,6 +151,76 @@ class OwnerTest(unittest.TestCase):
             f.write("not json\n")
             f.write(json.dumps(human("ok")) + "\n")
         self.assertTrue(owner.owner_said(self.p, "ok", None))
+
+
+def assistant(text, ts, block_type="text", **extra):
+    block = {"type": block_type}
+    if block_type == "text":
+        block["text"] = text
+    else:
+        block["input"] = {"command": text}
+    e = {"type": "assistant", "timestamp": ts, "isSidechain": False,
+         "message": {"role": "assistant", "content": [block]}}
+    e.update(extra)
+    return e
+
+
+class LatestShowingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_latest_showing_newest_wins(self):
+        write_transcript(self.p, [
+            assistant("see loom-REQ-1", "2026-11-27T10:00:00Z"),
+            assistant("see loom-REQ-1 again", "2026-11-27T11:00:00Z"),
+        ])
+        self.assertEqual(owner.latest_showing(self.p, "loom-REQ-1"),
+                         "2026-11-27T11:00:00Z")
+
+    def test_latest_showing_skips_sidechain_and_tool_use(self):
+        write_transcript(self.p, [
+            assistant("loom-REQ-1", "2026-11-27T10:00:00Z", isSidechain=True),
+            assistant("loom-REQ-1", "2026-11-27T11:00:00Z", block_type="tool_use"),
+        ])
+        self.assertIsNone(owner.latest_showing(self.p, "loom-REQ-1"))
+
+    def test_latest_showing_folds_whitespace(self):
+        write_transcript(self.p, [
+            assistant("Given a USER   When X", "2026-11-27T10:00:00Z")])
+        self.assertEqual(owner.latest_showing(self.p, "Given a USER\nWhen X"),
+                         "2026-11-27T10:00:00Z")
+
+    def test_latest_showing_curly_quotes_differ(self):
+        write_transcript(self.p, [
+            assistant("say \u201chi\u201d", "2026-11-27T10:00:00Z")])
+        self.assertIsNone(owner.latest_showing(self.p, 'say "hi"'))
+
+    def test_latest_showing_id_boundary(self):
+        write_transcript(self.p, [
+            assistant("loom-REQ-2@31", "2026-11-27T10:00:00Z")])
+        self.assertIsNone(owner.latest_showing(self.p, "loom-REQ-2@3"))
+
+    def test_owner_said_on_date_local(self):
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Chicago"
+        time.tzset()
+
+        def restore():
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
+        self.addCleanup(restore)
+        write_transcript(self.p, [human("approved", ts="2026-11-30T05:30:00Z")])
+        self.assertTrue(owner.owner_said(self.p, "approved", None, on_date="2026-11-29"))
+        self.assertFalse(owner.owner_said(self.p, "approved", None, on_date="2026-11-30"))
+
+    def test_owner_said_skips_compact_summary(self):
+        write_transcript(self.p, [human("approved", isCompactSummary=True)])
+        self.assertFalse(owner.owner_said(self.p, "approved", None))
 
 
 if __name__ == "__main__":
