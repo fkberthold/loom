@@ -48,6 +48,8 @@ FAILURES = {
     "bad-reason": ("retired reason 'dropped'", {2}),
     "bad-outcome": ("revisit outcome 'maybe'", {3}),
     "over-budget": ("budget", set()),
+    "glossary-not-list": ("glossary must be a list", set()),
+    "requirements-not-list": ("requirements must be a list", set()),
 }
 
 
@@ -90,7 +92,8 @@ class TestCheck(unittest.TestCase):
         self.assertIn("demo-REQ-4", bad.stdout)
 
     def test_malformed_fields_never_crash_the_cli(self):
-        for name in ("text-not-text", "id-list", "term-not-text", "by-not-list"):
+        for name in ("text-not-text", "id-list", "term-not-text", "by-not-list",
+                     "glossary-not-list", "requirements-not-list"):
             with self.subTest(name):
                 r = self.run_cli(name)
                 self.assertEqual(r.returncode, 1)
@@ -106,6 +109,12 @@ class TestCheck(unittest.TestCase):
         with mock.patch.object(check, "problems", side_effect=TypeError("boom")), redirect_stdout(buf):
             rc = check.main(["check.py", os.path.join(FIX, "valid.yaml")])
         self.assertEqual((rc, buf.getvalue()), (1, "check.py crashed: TypeError: boom\n"))
+
+    def test_both_lists_reported(self):
+        probs = check.problems({"project": "demo", "budget": 40,
+                                "glossary": {"SKILL": "x"}, "requirements": "none"})
+        self.assertEqual(probs, ["record: glossary must be a list",
+                                 "record: requirements must be a list"])
 
     def test_cli_record_error(self):
         r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "plugin", "intent", "check.py"), "/nonexistent.yaml"],

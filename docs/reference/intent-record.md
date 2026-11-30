@@ -222,4 +222,6 @@ The step does nothing unless the commit stages `.claude/requirements.yaml` or `.
 
 The checker runs before the render, so a bad record never stages a generated file.
 
+`git commit <path>` commits the fresh rules file but leaves the old one staged, so `git status` shows it as `MM` until the next hooked commit. Stage the record with `git add` and run a plain `git commit` instead.
+
 A commit with a record staged and no `yq` is refused with the install line. `loom status` shows a `yq:` line when a record exists, and the SessionStart status line carries the same install line when `yq` is missing.

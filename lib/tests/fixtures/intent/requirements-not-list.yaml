@@ -1,0 +1,12 @@
+project: demo
+budget: 40
+glossary:
+  - term: SKILL
+    status: proposed
+    definition: A markdown file that tells Claude how to do one kind of task.
+    history:
+      - date: "2026-11-29"
+        change: propose
+        reason: seed
+requirements:
+  demo-REQ-1: The SKILL shall log every search.

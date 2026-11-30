@@ -16,7 +16,8 @@ import check  # noqa: E402
 import generate  # noqa: E402
 import record  # noqa: E402
 
-STALE = "generated file is stale, run plugin/intent/generate.py"
+STALE = ("generated file is stale. Stage .claude/requirements.yaml and commit, "
+         "and the pre-commit regenerates it.")
 
 
 def valid():

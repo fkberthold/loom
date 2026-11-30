@@ -147,7 +147,7 @@ A check reads the parsed input on stdin. Its exit code is the answer.
 | 2 | Deny. The one stderr line names the next step. |
 | anything else | A crash. The check's `fail` field decides, and the run is logged as an error. |
 
-A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field.
+A check that runs past 10 seconds counts as a crash. A deny is exit 2 plus stderr. A check never emits `permissionDecision: "allow"`, since that would skip the user's own permission prompts. A suite test fails on any check file with a missing header field. An empty `match:`, a repeated key, or a key outside the eight known ones also makes the header invalid, and the suite rejects such a check. At run time the dispatcher skips a check whose header is invalid, so it never runs, and the next SessionStart logs a header error.
 
 ## Shipped checks
 
@@ -209,7 +209,7 @@ Requests live in `~/.loom/state/<repo-key>/exceptions.jsonl`.
 
 ## Log and report
 
-Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean.
+Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean. `hooks.jsonl` rotates to `hooks.jsonl.1` at 2 MB, keeping one old file.
 
 `loom-hook-report` summarizes each check: fires, denies, exceptions, errors, noted and dodges. A `noted` count is the number of allowed calls the check logged a `note` record for. A dodge is a deny followed within 3 calls by a switch to another tool.
 

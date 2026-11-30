@@ -41,6 +41,15 @@ class YqIssueTest(unittest.TestCase):
         st = _repo(True)
         self.assertNotIn(LINE, status.issues(st))
 
+    def test_status_loads_without_the_intent_module(self):
+        # A broken intent module must not drop the SessionStart line (M4).
+        self.assertFalse(hasattr(status, "_record"))
+        st = _repo(True)
+        with mock.patch.dict(sys.modules, {"record": None}):
+            self.assertFalse(status.yq_ok())
+            self.assertIn(LINE, status.issues(st))
+            self.assertTrue(status.line(st, 2).startswith("Loom: adopted. Checks: 2."))
+
 
 if __name__ == "__main__":
     unittest.main()

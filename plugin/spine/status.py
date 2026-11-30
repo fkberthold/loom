@@ -11,8 +11,7 @@ import log  # noqa: E402
 import report  # noqa: E402
 import rules  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intent"))
-import record as _record  # noqa: E402
+INTENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "intent")
 
 MAX_ISSUES = 3
 
@@ -73,10 +72,16 @@ YQ_MISSING = ("This repo has a requirements record, and yq v4 (mikefarah) is mis
 
 
 def yq_ok():
-    """A mikefarah v4 yq runs. Returns False otherwise."""
+    """A mikefarah v4 yq runs. Returns False otherwise.
+
+    The intent module loads here, not at import, so a broken one can't take
+    down the SessionStart line. A failed import counts as no yq."""
     try:
-        _record._yq()
-    except _record.RecordError:
+        if INTENT not in sys.path:
+            sys.path.insert(0, INTENT)
+        import record
+        record._yq()
+    except Exception:
         return False
     return True
 

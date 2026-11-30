@@ -202,6 +202,9 @@ def problems(rec, rules_text=None):
     if not _blank(rec.get("budget")) and not _int(rec["budget"]):
         out.append("record: budget must be an integer")
     gl, reqs = rec.get("glossary"), rec.get("requirements")
+    for field, value in (("glossary", gl), ("requirements", reqs)):
+        if not _blank(value) and not isinstance(value, list):
+            out.append(f"record: {field} must be a list")
     if not isinstance(gl, list) or not isinstance(reqs, list):
         return out
     terms = {}
@@ -238,7 +241,8 @@ def problems(rec, rules_text=None):
     if _int(rec.get("budget")) and n_active > rec["budget"]:
         out.append(f"record: {n_active} active items exceed budget {rec['budget']}")
     if rules_text is not None and not out and rules_text != generate.render(rec):
-        out.append("generated file is stale, run plugin/intent/generate.py")
+        out.append("generated file is stale. Stage .claude/requirements.yaml and commit, "
+                   "and the pre-commit regenerates it.")
     return out
 
 
