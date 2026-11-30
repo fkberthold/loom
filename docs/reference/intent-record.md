@@ -158,7 +158,7 @@ Simple commands that can feed each other form a chain. A chain ends at `;`, `&`,
 - A `$(...)`, backtick or `<(...)` belongs to the chain of the command that uses it. Everything inside it joins that chain.
 - A subshell `( ... )`, a `{ ...; }` group, or an `if`, `while`, `until`, `for` or `select` block splits into its own chains when it stands alone. Once it's piped, everything in it joins the pipeline.
 
-Redirects to `/dev/null`, and descriptor copies like `2>&1`, `<&0` or `<&-`, drop out. A `NAME=` before `$(...)` is an assignment, not a command, and a `$((...))` is arithmetic. When any command in a chain names the record, every command in that chain must pass both of these:
+Redirects to `/dev/null`, and descriptor copies like `2>&1`, `<&0` or `<&-`, drop out. A `NAME=` before `$(...)` is an assignment, not a command. A `$((...))` that closes with `))` is arithmetic. One whose first `)` stands alone, like `$((ls .claude/requirements.yaml) | xargs rm)`, is a command substitution to bash, so the gate refuses it, as it does any command nested more than 50 deep. When any command in a chain names the record, every command in that chain must pass both of these:
 
 - It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.

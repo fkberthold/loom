@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -266,6 +267,25 @@ class GuardTest(unittest.TestCase):
                     "cp /tmp/x 0<&- ~/.loom/state/k/e.jsonl",
                     "echo 'x ; cp /tmp/x <&0 ~/.loom/state/k/e.jsonl"):
             self.assert_denied(cmd)
+
+    def test_command_substitution_that_looks_like_arithmetic_denied(self):
+        # bash reads `$((cmd) )` as a command substitution. The reader raises
+        # on it, and the blind scan, which splits at `$(` and parentheses,
+        # still finds the command (fourth review).
+        self.assert_denied('echo "$((loom off) )"', b"Ask them to run ! loom off.")
+        self.assert_denied('echo "$((rm -rf ~/.loom/state/k/e.jsonl) )"')
+        self.assert_denied('git commit -m "x $((loom off) ) y"', b"Ask them to run ! loom off.")
+        self.assert_denied("echo $((loom off) )", b"Ask them to run ! loom off.")
+        for cmd in ("echo $(( (1+2)*3 ))", 'echo "$(( (1+2)*3 ))"', "cat /tmp/x $((1+2))"):
+            self.assert_allowed(cmd)
+
+    def test_deep_substitution_nesting_doesnt_crash(self):
+        deep = 'echo "' + "$((" * 1200 + "1" + "))" * 1200 + '"'
+        start = time.monotonic()
+        self.assert_allowed(deep)
+        self.assertLess(time.monotonic() - start, 1.0)
+        deep_write = 'echo "' + "$((" * 1200 + "1" + "))" * 1200 + '" > ~/.loom/state/k/e.jsonl'
+        self.assert_denied(deep_write)
 
     def test_only_a_substitution_inside_a_quoted_word_is_a_command(self):
         # The prose around a $(...) is part of the word, so it isn't read as

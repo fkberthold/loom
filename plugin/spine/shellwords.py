@@ -189,7 +189,7 @@ GROUP_WORDS = {"{": "}", "if": "fi", "while": "done", "until": "done", "for": "d
 # Reserved words that can start a command inside a compound one.
 LEAD_WORDS = ("then", "do", "else", "elif", "!")
 ASSIGN_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=$")
-MAX_NEST = 100
+MAX_NEST = 50
 
 
 def _split_op(t):
@@ -202,8 +202,11 @@ def _split_op(t):
 
 
 def _items(marked):
-    """Words and single operators, with `$(` and `$((` joined into one item."""
-    items = []
+    """Words and single operators, with `$(` and `$((` joined into one item.
+
+    Also returns the indexes of each `)` that touches the `)` after it, with
+    no space between, since only that pair closes a `$((`."""
+    items, glued = [], set()
     for t, is_op_token in marked:
         if not is_op_token:
             items.append(("w", t))
@@ -213,6 +216,8 @@ def _items(marked):
         while k < len(subs):
             sub = subs[k]
             k += 1
+            if sub == ")" and k < len(subs) and subs[k] == ")":
+                glued.add(len(items))
             if (sub == "(" and k == 1 and items and items[-1][0] == "w"
                     and items[-1][1].endswith("$")):
                 # The `$` closes the word before it. A NAME= left over is an
@@ -226,7 +231,7 @@ def _items(marked):
                 else:
                     sub = "$("
             items.append(("op", sub))
-    return items
+    return items, glued
 
 
 class _Cmd:
@@ -237,8 +242,8 @@ class _Cmd:
 class _Parser:
     """A recursive reader of lists, pipelines, groups and substitutions."""
 
-    def __init__(self, items):
-        self.items, self.i = items, 0
+    def __init__(self, items, glued):
+        self.items, self.glued, self.i = items, glued, 0
 
     def _peek_word(self):
         if self.i < len(self.items) and self.items[self.i][0] == "w":
@@ -306,11 +311,19 @@ class _Parser:
         return pipelines
 
     def _arith(self, depth):
-        """Skip a `$((...))`. Its words are numbers, but a substitution inside runs."""
+        """Skip a `$((...))`. Its words are numbers, but a substitution inside runs.
+
+        bash reads `$((` as arithmetic only when it closes with a `))` that
+        has no space in it. Otherwise it's a command substitution that opens
+        with a subshell, as in `$((ls f) | xargs rm)`. That reading is left
+        alone: this raises ValueError, so a caller takes its conservative
+        path."""
         if depth > MAX_NEST:
             raise ValueError("commands nest too deeply")
         inner, level = _Cmd(), 0
-        while self.i < len(self.items):
+        while True:
+            if self.i >= len(self.items):
+                raise ValueError("a $(( never closes with ))")
             kind, v = self.items[self.i]
             self.i += 1
             if kind == "w":
@@ -319,8 +332,9 @@ class _Parser:
                 level += 1
             elif v == ")":
                 if level == 0:
-                    if self.i < len(self.items) and self.items[self.i] == ("op", ")"):
-                        self.i += 1
+                    if self.i - 1 not in self.glued:
+                        raise ValueError("a $(( closes with ) alone, so bash reads a command")
+                    self.i += 1
                     break
                 level -= 1
             elif v == "$(":
@@ -364,28 +378,33 @@ def chains(marked):
     block, that stands alone splits at `;`, `&&` and the rest like the top
     level. Once it's piped, everything in it joins the pipeline. Redirects to
     /dev/null and descriptor copies like 2>&1 or <&0 drop out. Raises
-    ValueError when commands nest too deeply to read."""
+    ValueError when commands nest too deeply to read, or when a `$((` isn't
+    clean arithmetic."""
     out = []
-    _collect(_Parser(_items(marked)).parse(), out)
+    _collect(_Parser(*_items(marked)).parse(), out)
     return out
 
 
-def substitutions(text):
+def substitutions(text, depth=0):
     """The contents of each `$(...)` and backtick substitution in a word.
 
-    A `$((...))` is arithmetic, not a substitution, but one nested inside
-    it still counts. An unclosed substitution runs to the end."""
+    A `$((...))` that closes with `))` is arithmetic, not a substitution, but
+    one nested inside it still counts. A `$((` that doesn't close that way is
+    one bash reads as a command, and this raises ValueError for it, as it
+    does past MAX_NEST levels of nesting. An unclosed `$(` runs to the end."""
+    if depth > MAX_NEST:
+        raise ValueError("substitutions nest too deeply")
     out, i, n = [], 0, len(text)
     while i < n:
         c = text[i]
         if c == "\\":
             i += 2
         elif text.startswith("$((", i):
-            j = _close(text, i + 3, "))")
-            out.extend(substitutions(text[i + 3:j]))
+            j = _arith_end(text, i + 3)
+            out.extend(substitutions(text[i + 3:j], depth + 1))
             i = j + 2
         elif text.startswith("$(", i):
-            j = _close(text, i + 2, ")")
+            j = _close(text, i + 2)
             out.append(text[i + 2:j])
             i = j + 1
         elif c == "`":
@@ -399,8 +418,8 @@ def substitutions(text):
     return out
 
 
-def _close(text, i, closer):
-    """The index of the closer that matches at paren depth 0, or the end."""
+def _close(text, i):
+    """The index of the `)` that matches at paren depth 0, or the end."""
     level, quote, n = 0, "", len(text)
     while i < n:
         c = text[i]
@@ -416,11 +435,41 @@ def _close(text, i, closer):
         elif c == "(":
             level += 1
         elif c == ")":
-            if level == 0 and text.startswith(closer, i):
+            if level == 0:
                 return i
-            level = max(0, level - 1)
+            level -= 1
         i += 1
     return n
+
+
+def _arith_end(text, i):
+    """The index of the `))` that closes a `$((` started before i.
+
+    The first `)` at depth 0 must touch a second one. If it doesn't, or the
+    span never closes, bash reads a command substitution, so this raises
+    ValueError."""
+    level, quote, n = 0, "", len(text)
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == quote:
+                quote = ""
+            elif c == "\\" and quote == '"':
+                i += 1
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote = c
+        elif c == "(":
+            level += 1
+        elif c == ")":
+            if level == 0:
+                if text.startswith("))", i):
+                    return i
+                raise ValueError("a $(( closes with ) alone, so bash reads a command")
+            level -= 1
+        i += 1
+    raise ValueError("a $(( never closes with ))")
 
 
 def commands(marked):

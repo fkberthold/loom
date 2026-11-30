@@ -30,7 +30,9 @@ INTERPRETERS = SHELLS + ("python3", "python", "node", "perl", "ruby", "eval", "s
 SHELL_CODE = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 OTHER_CODE = re.compile(r"^(?:-[A-Za-z]*[ceE][A-Za-z]*|--eval|--print)$")
 LINE_WORDS = re.compile(r"[\s;&|()<>`'\"]+")
-SPLIT = re.compile(r"&&|\|\||[;|&\n]")
+# The blind scan's separators. `$(`, parentheses and backticks start a
+# command too, so a command a parse error hid still comes out.
+SPLIT = re.compile(r"&&|\|\||\$\(|[;|&\n()`]")
 REDIRECT = re.compile(r"^(?:\d*|&)>[>|]?")
 # An input redirect, but not a `<(` process substitution or a `<>` open.
 INPUT = re.compile(r"^\d*<(?:<<?|&)?(?![(>])")
@@ -327,7 +329,7 @@ def aware(guard, sw, command, depth=0):
     rest, docs = sw.heredocs(command)
     try:
         marked = sw.marked_tokens(rest)
-    except ValueError:
+    except (ValueError, RecursionError):
         return blind(guard, command)
     for body, line in docs:
         if feeds_interpreter(line):
@@ -346,7 +348,16 @@ def aware(guard, sw, command, depth=0):
     # inside it is a command. The prose around it is part of the word.
     for t, _ in marked:
         if "$(" in t or "`" in t:
-            for inner in sw.substitutions(t):
+            try:
+                inners = sw.substitutions(t)
+            except (ValueError, RecursionError):
+                # A `$((` bash reads as a command, or nesting too deep to
+                # read. The blind scan splits at `$(` and parentheses.
+                hit = blind(guard, t)
+                if hit:
+                    return hit
+                continue
+            for inner in inners:
                 hit = aware(guard, sw, inner, depth + 1)
                 if hit:
                     return hit

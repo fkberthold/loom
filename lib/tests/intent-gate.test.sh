@@ -188,6 +188,15 @@ for cmd in $'cat .claude/requirements.yaml |\nsh' \
   check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
+echo "bash_substitution_that_looks_like_arithmetic_refused"
+for cmd in "echo \$((ls .claude/requirements.yaml) | xargs rm)" \
+           "echo \"\$((ls .claude/requirements.yaml) | xargs rm)\"" \
+           "x=\$((ls .claude/requirements.yaml) | xargs rm)" \
+           "echo \$((cat .claude/requirements.yaml)|sh)"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
 echo "bash_groups_assignments_and_prose_allowed"
 for cmd in "(cd /tmp && cat .claude/requirements.yaml)" \
            "n=\$(grep -c active .claude/requirements.yaml)" \

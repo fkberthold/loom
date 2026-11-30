@@ -159,6 +159,32 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(sw.substitutions("$(unclosed"), ["unclosed"])
         self.assertEqual(sw.substitutions("no subs \\$(x)"), [])
 
+    def test_only_a_clean_double_paren_closes_arithmetic(self):
+        # bash reads `$((cmd) ...)` as a command substitution that opens with
+        # a subshell. The reader refuses to guess and raises (fourth review).
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        for cmd in ("echo $((ls f) | xargs rm)", "x=$((ls f) | xargs rm)",
+                    "echo $((cat f)|sh)", "echo $((loom off) )", "echo $((1+2"):
+            with self.assertRaises(ValueError, msg=cmd):
+                chains(cmd)
+        self.assertEqual(chains("cat f $((1+2))"), [[(["cat", "f"], False), ([], False)]])
+        self.assertEqual(chains("echo $(( (1+2)*3 ))"), [[(["echo"], False), ([], False)]])
+        self.assertEqual(chains("echo $(echo $((1+2)))"),
+                         [[(["echo"], False), (["echo"], False), ([], False)]])
+        for word in ("$((ls f) | xargs rm)", "$((loom off) )", "x $((loom off) ) y", "$((1+2"):
+            with self.assertRaises(ValueError, msg=word):
+                sw.substitutions(word)
+        self.assertEqual(sw.substitutions("$(( (1+2)*3 ))"), [])
+        self.assertEqual(sw.substitutions("n $((1+$(echo 2))) m"), ["echo 2"])
+
+    def test_substitution_nesting_is_capped(self):
+        deep = "$((" * 1200 + "1" + "))" * 1200
+        with self.assertRaises(ValueError):
+            sw.substitutions(deep)
+        shallow = "$((" * 40 + "1" + "))" * 40
+        self.assertEqual(sw.substitutions(shallow), [])
+
     def test_deep_nesting_raises(self):
         with self.assertRaises(ValueError):
             sw.chains(sw.marked_tokens("(" * 200 + "x" + ")" * 200))

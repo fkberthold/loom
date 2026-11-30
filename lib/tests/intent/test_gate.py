@@ -550,6 +550,29 @@ class GateTest(unittest.TestCase):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 
+class ArithmeticTest(unittest.TestCase):
+    """A `$((` counts as arithmetic only when it closes with `))` (fourth review)."""
+
+    F = ".claude/requirements.yaml"
+
+    def test_command_substitution_that_looks_like_arithmetic_denied(self):
+        F = self.F
+        for bad in ("echo $((ls " + F + ") | xargs rm)", 'echo "$((ls ' + F + ') | xargs rm)"',
+                    "x=$((ls " + F + ") | xargs rm)", "echo $((cat " + F + ")|sh)",
+                    "echo $((cat " + F + ") )", 'cat ' + F + ' "$((ls x) )"'):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        for ok in ("cat " + F + " $((1+2))", "cat " + F + ' "$((1+2))"',
+                   "echo $(( (1+2)*3 ))", "cat " + F + " $(( (1+2)*3 ))"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+
+    def test_deep_nesting_denies_fast(self):
+        # 1,200 levels used to raise RecursionError, which crashed the check.
+        deep = "cat " + self.F + ' "' + "$((" * 1200 + "1" + "))" * 1200 + '"'
+        start = time.monotonic()
+        self.assertEqual(gate.bash_line(deep), BASH_DENY)
+        self.assertLess(time.monotonic() - start, 1.0)
+
+
 def batch_records(n_items=5, n_terms=15):
     """A record before and after a batch activates n_items items and n_terms terms."""
     texts = ["The SKILL shall log search number %d." % i for i in range(1, n_items + 1)]
@@ -708,6 +731,14 @@ class CheckTest(unittest.TestCase):
         big_transcript(self.t, shown[:-1], reply, 1)
         line = gate.verify_all(changes, self.t)
         self.assertIn("Term THING 15 was never shown with its exact definition", line)
+
+    def test_deep_substitution_denies_without_crashing(self):
+        deep = 'cat .claude/requirements.yaml "' + "$((" * 1200 + "1" + "))" * 1200 + '"'
+        start = time.monotonic()
+        r = self.run_check("Bash", command=deep)
+        self.assertLess(time.monotonic() - start, 1.0)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(r.stderr.decode().strip(), BASH_DENY)
 
     def test_bad_payload_denied(self):
         env = {"PATH": os.environ.get("PATH", ""), "LOOM_TRANSCRIPT": self.t}

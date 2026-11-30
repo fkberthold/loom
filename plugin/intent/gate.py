@@ -217,16 +217,16 @@ def bash_line(command, depth=0):
     # literal, the way bash does there.
     if any(_blind_line(body) for body, _ in docs):
         return BASH_DENY
+    # A command the reader can't parse is refused. That covers an unbalanced
+    # quote, nesting past the reader's limit, and a `$((` that bash would read
+    # as a command rather than arithmetic.
     try:
         marked = shellwords.marked_tokens(rest)
-    except ValueError:
-        return BASH_DENY
-    # A pipe or a substitution can carry the record's path or its text into
-    # the next command, so when one command in a chain names the record,
-    # every command in that chain has to pass.
-    try:
+        # A pipe or a substitution can carry the record's path or its text
+        # into the next command, so when one command in a chain names the
+        # record, every command in that chain has to pass.
         chains = shellwords.chains(marked)
-    except ValueError:
+    except (ValueError, RecursionError):
         return BASH_DENY
     for chain in chains:
         if not any(_names_record(w) for words, _ in chain for w in words):
@@ -238,7 +238,11 @@ def bash_line(command, depth=0):
     # inside it. The prose around it is part of the word, not a command.
     for t, _ in marked:
         if "$(" in t or "`" in t:
-            for inner in shellwords.substitutions(t):
+            try:
+                inners = shellwords.substitutions(t)
+            except (ValueError, RecursionError):
+                return BASH_DENY
+            for inner in inners:
                 if bash_line(inner, depth + 1):
                     return BASH_DENY
     return None
