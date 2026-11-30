@@ -441,7 +441,7 @@ class GateTest(unittest.TestCase):
         F = ".claude/requirements.yaml"
         for ok in ('bd update loom-x --notes "Batch 2 landed in ' + F + '"',
                    'bd create "t" --description "Files: ' + F + '"',
-                   'echo "next: edit ' + F + '"', "printf '%s\\n' " + F,
+                   'echo "next: edit ' + F + '"',
                    "ls -l " + F, "test -f " + F, "stat " + F, "diff " + F + " /tmp/r.yaml",
                    "cmp " + F + " /tmp/r.yaml",
                    "python3 -I plugin/intent/check.py " + F,
@@ -463,6 +463,44 @@ class GateTest(unittest.TestCase):
                     "echo x > " + F, "printf x >> " + F, "bd show x > " + F,
                     "cp /tmp/x " + F + ".tmp && mv " + F + ".tmp " + F,
                     "perl -pi -e s/a/b/ " + F):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_pipes_and_substitutions(self):
+        # A pipe or a substitution can feed the record into a writer, so every
+        # command linked to one that names it must pass (second review, A).
+        F = ".claude/requirements.yaml"
+        for ok in ("yq '.requirements | length' " + F, "cat " + F + " | head -5",
+                   "grep -c active " + F + " | cat", "cat " + F + " 2>&1 | grep -n REQ | head",
+                   "git diff " + F + " | cat", "cat " + F + " | wc -l && rm -rf /tmp/x",
+                   "cat " + F + "; echo x | sh", "rm /tmp/x || cat " + F,
+                   "grep ';' " + F, "cat " + F + " '>' x"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("echo \"yq -i '.requirements[0].status=\\\"active\\\"' " + F + "\" | bash",
+                    "echo 'rm " + F + "' | sh", "echo " + F + " | xargs rm",
+                    "ls " + F + " | xargs truncate -s0", "rm $(echo " + F + ")",
+                    "rm $(ls " + F + ")", "grep -l . " + F + " | xargs rm", "cat " + F + " | sh",
+                    "rm `ls " + F + "`", "rm \"$(ls " + F + ")\"", "(cat " + F + ") | sh",
+                    "cat " + F + " | tee /tmp/x", "cat " + F + " | head > /tmp/x",
+                    "cat " + F + " |& python3", "cat " + F + " | grep x | bash",
+                    "cat " + F + " ';' | sh", "cat " + F + " | cat > $(echo x)",
+                    "cat <<EOF\nls " + F + " | xargs rm\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_prose_only_for_bd_echo_printf(self):
+        # A bare path word could be a file argument, as --mem-profile's is (second review, B).
+        F = ".claude/requirements.yaml"
+        for ok in ('bd update loom-x --notes "Batch 2 landed in ' + F + '"',
+                   'bd create "t" --description "Files: ' + F + '"',
+                   'echo "next: edit ' + F + '"', "printf '%s\\n' 'see " + F + "'",
+                   'bd list --mem-profile /tmp/heap --notes "about ' + F + '"'):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("bd list --mem-profile " + F, "bd list --mem-profile=" + F,
+                    "bd init --agents-file " + F, "bd create --body-file " + F,
+                    "bd x --cpu-profile " + F, "bd x --file " + F,
+                    "bd list --mem-profile '/my dir/" + F + "'",
+                    "bd list --mem-profile='/my dir/" + F + "'",
+                    "bd export -o'/my dir/" + F + "'", "bd show " + F,
+                    "echo " + F, "printf '%s\\n' " + F, "echo ./" + F):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 

@@ -29,10 +29,14 @@ NEXT = "Show the owner the change, then record their reply word for word."
 
 RECORD = "requirements.yaml"
 # Commands that can't write a file they name, except through a redirect,
-# which the redirect rule catches. bd's -o and --output write a file, so
-# those are refused.
-READERS = ("bd", "echo", "printf", "ls", "test", "stat", "diff", "cmp", "wc",
-           "head", "tail", "cat", "grep")
+# which the redirect rule catches.
+READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "grep")
+# Commands that may mention the record in prose but not take it as a file.
+# A bare path word could be a file argument, so only a word with whitespace
+# in it, as in a quoted note, may name the record.
+PROSE = ("bd", "echo", "printf")
+# bd flags that write the file they're given, such as --mem-profile.
+BD_FILE_FLAG = re.compile(r"^(?:-o|--output|--(?:[\w-]*-)?file|--[\w-]*profile)$")
 GIT_OK = ("add", "diff", "show", "status", "log", "blame", "commit")
 # Loom's own scripts that only read the record. generate.py writes only to
 # its --out path.
@@ -40,7 +44,10 @@ READ_SCRIPTS = ("plugin/intent/check.py", "plugin/intent/generate.py")
 # The quote-blind scan, used only on heredoc bodies, where bash reads every
 # quote as a literal. Quiet redirects drop out first, since `&` splits.
 QUIET = re.compile(r"(?<!\S)(?:2>&1|2>/dev/null|>/dev/null)(?!\S)")
-SPLIT = re.compile(r"&&|\|\||\$\(|[;|&\n()`]")
+# A chain ends at these. Within one, pipes, parentheses and backticks link
+# commands that can feed each other.
+SEQ = re.compile(r"&&|\|\||[;&\n]")
+LINK = re.compile(r"\$\(|[|()`]")
 MAX_DEPTH = 8
 # yq short flags that take a value. The rest of a cluster after one is that value.
 YQ_VALUE = "fIpos"
@@ -143,11 +150,29 @@ def _read_script(args):
     return True
 
 
+def _prose_ok(cmd, args):
+    """bd, echo or printf may name the record only inside prose."""
+    for k, a in enumerate(args):
+        if _names_record(a) and not any(ch.isspace() for ch in a):
+            return False
+        if cmd != "bd":
+            continue
+        # A path with a space in it still names a file, so check bd's file
+        # flags by their value too.
+        flag, eq, val = a.partition("=")
+        if eq and BD_FILE_FLAG.match(flag) and _names_record(val):
+            return False
+        if BD_FILE_FLAG.match(a) and k + 1 < len(args) and _names_record(args[k + 1]):
+            return False
+        if a.startswith("-o") and not a.startswith("--") and _names_record(a[2:]):
+            return False
+    return True
+
+
 def _allowed(toks):
     cmd, args = toks[0], toks[1:]
-    if cmd == "bd":
-        return not any(a in ("-o", "--output") or a.startswith(("--output=", "-o"))
-                       for a in args)
+    if cmd in PROSE:
+        return _prose_ok(cmd, args)
     if cmd in READERS:
         return True
     if cmd == "python3":
@@ -161,12 +186,15 @@ def _allowed(toks):
 
 
 def _blind_line(text):
-    for seg in SPLIT.split(QUIET.sub(" ", text)):
-        toks = [t.strip("\"'") for t in seg.split()]
-        if not toks or not any(_names_record(t) for t in toks):
+    for part in SEQ.split(QUIET.sub(" ", text)):
+        pieces = LINK.split(part)
+        segs = [[t.strip("\"'") for t in p.split()] for p in pieces]
+        if not any(_names_record(t) for toks in segs for t in toks):
             continue
-        if ">" in seg or not _allowed(toks):
-            return BASH_DENY
+        # Every command linked to one that names the record must pass too.
+        for piece, toks in zip(pieces, segs):
+            if toks and (">" in piece or not _allowed(toks)):
+                return BASH_DENY
     return None
 
 
@@ -180,15 +208,20 @@ def bash_line(command, depth=0):
     if any(_blind_line(body) for body, _ in docs):
         return BASH_DENY
     try:
-        tokens = shellwords.tokens(rest)
+        marked = shellwords.marked_tokens(rest)
     except ValueError:
         return BASH_DENY
-    for words, redirect in shellwords.segments(tokens):
-        if words and any(_names_record(w) for w in words):
-            if redirect or not _allowed(words):
+    # A pipe or a substitution can carry the record's path or its text into
+    # the next command, so when one command in a chain names the record,
+    # every command in that chain has to pass.
+    for chain in shellwords.chains(marked):
+        if not any(_names_record(w) for words, _ in chain for w in words):
+            continue
+        for words, redirect in chain:
+            if redirect or (words and not _allowed(words)):
                 return BASH_DENY
     # A $(...) or backtick inside double quotes still runs, so check it too.
-    for t in tokens:
+    for t, _ in marked:
         if ("$(" in t or "`" in t) and bash_line(t, depth + 1):
             return BASH_DENY
     return None

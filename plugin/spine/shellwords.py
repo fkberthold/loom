@@ -155,66 +155,109 @@ def marked_tokens(text):
 
     An operator is punctuation outside quotes, so a quoted ">" is a word.
     shlex doesn't say whether a token was quoted, so this reads the source
-    span each token came from. Raises ValueError on an unbalanced quote."""
+    span each token came from. That needs shlex's lookahead buffer, which is
+    private. Without it the spans run one character long, so this raises
+    ValueError and callers take their conservative path. Also raises
+    ValueError on an unbalanced quote."""
     lex = _lexer(text)
+    if not hasattr(lex, "_pushback_chars"):
+        raise ValueError("shlex has no _pushback_chars, so token spans can't be read")
     out, start = [], 0
     while True:
         tok = lex.get_token()
         if tok is None:
             break
         # shlex reads one character ahead and keeps it after a punctuation run.
-        end = lex.instream.tell() - len(getattr(lex, "_pushback_chars", ""))
+        end = lex.instream.tell() - len(lex._pushback_chars)
         raw = text[start:end]
         out.append((tok, is_op(tok) and not any(q in raw for q in "'\"\\")))
         start = end
     return out
 
 
-def segments(toks):
-    """Each simple command as (words, has_redirect). Quiet redirects drop out."""
-    segs, words, redirect, i = [], [], False, 0
-    while i < len(toks):
-        t = toks[i]
-        nxt = toks[i + 1] if i + 1 < len(toks) else None
+def _flat(op):
+    """An operator with its redirect forms folded to `>`, and `|&` to `|`."""
+    return op.replace(">|", ">").replace(">&", ">").replace("&>", ">").replace("|&", "|")
+
+
+def chains(marked):
+    """Simple commands from marked_tokens, grouped by data flow.
+
+    Returns a list of chains, each a list of (words, has_redirect). A chain
+    ends only at `;`, `&`, `&&`, `||` or a newline outside parentheses and
+    backticks. A pipe, a subshell or a substitution keeps its commands in
+    the chain around it, since one can feed the next. Redirects to
+    /dev/null and file descriptor copies like 2>&1 drop out, and so does
+    the `$` before a `$(`."""
+    out, chain, words, redirect = [], [], [], False
+    depth, tick, i = 0, False, 0
+    while i < len(marked):
+        t, op = marked[i]
+        nxt = marked[i + 1][0] if i + 1 < len(marked) and not marked[i + 1][1] else None
         i += 1
-        if not is_op(t):
+        if not op:
             words.append(t)
-        elif t == ">" and nxt == "/dev/null":
-            i += 1
-        elif t == ">&" and nxt == "1" and words and words[-1] == "2":
+            continue
+        if t[0] in "<>" and words and words[-1].isdigit():
             words.pop()
+        if t in (">", ">>", "&>", "&>>") and nxt == "/dev/null":
             i += 1
-        else:
-            redirect = redirect or ">" in t
-            if any(c in SEPS for c in t) or (">" not in t and "&" in t):
-                segs.append((words, redirect))
-                words, redirect = [], ">" in t
-    segs.append((words, redirect))
-    return segs
+            continue
+        if t == ">&" and nxt is not None and nxt.isdigit():
+            i += 1
+            continue
+        if t[0] == "(" and words and words[-1] == "$":
+            words.pop()
+        flat = _flat(t)
+        redirect = redirect or ">" in flat
+        if any(c in SEPS for c in flat) or "&" in flat:
+            chain.append((words, redirect))
+            words, redirect = [], ">" in flat
+        end = False
+        for k, c in enumerate(flat):
+            if c == "(":
+                depth += 1
+            elif c == ")":
+                depth = max(0, depth - 1)
+            elif c == "`":
+                tick = not tick
+            elif depth == 0 and not tick and (
+                    c in ";\n&" or (c == "|" and "||" in flat[max(0, k - 1):k + 2])):
+                end = True
+        if end:
+            out.append(chain)
+            chain = []
+    chain.append((words, redirect))
+    out.append(chain)
+    return out
 
 
 def commands(marked):
     """Each simple command, from marked_tokens, as (words, targets).
 
     Words leave out redirects. Targets are the words a `>` style redirect
-    writes to. A digit word just before a redirect is its file descriptor,
-    so it drops out too."""
-    cmds, words, targets, want = [], [], [], False
+    writes to. The word after an input redirect (`<`, `<<`, `<<<`) is input,
+    so it drops out, and so does a digit word just before any redirect,
+    which is its file descriptor."""
+    cmds, words, targets, want, drop = [], [], [], False, False
     for t, op_token in marked:
         if not op_token:
             if want:
                 targets.append(t)
-                want = False
-            else:
+            elif not drop:
                 words.append(t)
+            want = drop = False
             continue
         op = t.replace(">|", ">")
         if op[0] in "<>" and words and words[-1].isdigit():
             words.pop()
+        if op[0] == "(" and words and words[-1] == "$":
+            words.pop()
         if any(c in SEPS for c in op) or ("&" in op and ">" not in op):
             cmds.append((words, targets))
             words, targets = [], []
-        # A `>(` opens a process substitution, which is a command, not a file.
+        # A `>(` or `<(` opens a process substitution, which is a command.
         want = ">" in op and not op.endswith("(")
+        drop = not want and "<" in op and not op.endswith("(")
     cmds.append((words, targets))
     return cmds

@@ -150,28 +150,33 @@ The newest showing counts, so a reply from before the text last changed doesn't.
 
 ### Bash commands
 
-A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts. A simple command that names the record passes only when both of these hold:
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts.
+
+Simple commands that can feed each other form a chain. A chain ends only at `;`, `&`, `&&`, `||` or a newline outside parentheses and backticks. So a pipeline is one chain, and a `$(...)` or backtick substitution is part of the chain around it. When any command in a chain names the record, every command in that chain must pass both of these:
 
 - It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.
+
+That's what stops a reader from handing the record to a writer. `cat .claude/requirements.yaml | sh`, `echo .claude/requirements.yaml | xargs rm` and `rm $(ls .claude/requirements.yaml)` are all refused, while `cat .claude/requirements.yaml | head -5` passes.
 
 The allowed commands:
 
 | Command | Condition |
 |---|---|
-| `cat`, `grep`, `head`, `tail`, `wc`, `echo`, `printf`, `ls`, `test`, `stat`, `diff`, `cmp` | none. None of them can write a file it names except through a redirect. |
-| `bd` | No `-o` or `--output`, which write a file. |
+| `cat`, `grep`, `head`, `tail`, `wc`, `ls`, `test`, `stat`, `diff`, `cmp` | none |
+| `echo`, `printf`, `bd` | A word that names the record must also hold whitespace, as prose in a quoted argument does. A bare path word is refused, since it could be a file argument. |
+| `bd` | Also, no file flag may take the record as its value. That's `-o`, `--output`, `--file`, `--mem-profile`, `--agents-file`, and any other flag ending in `-file` or `profile`. bd writes the file some of these name. |
 | `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
 | `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
 
 So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 
-Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A word that's only an operator, like a quoted `';'` or `'>'`, still counts as one. Three more rules keep the scan closed:
+Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A quoted operator is a word too, so `grep ';'` passes. Three more rules keep the scan closed:
 
 - A `$(...)` or backtick inside double quotes still runs, so it gets the same check.
 - A command with an unbalanced quote is refused.
-- Heredoc bodies get a stricter scan that reads every quote as a literal.
+- Heredoc bodies get a stricter scan that reads every quote as a literal. It links commands within a body line the same way.
 
 The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A `<<` inside quotes or a comment doesn't start a heredoc.
 

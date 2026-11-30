@@ -161,6 +161,24 @@ for cmd in "python3 -c 'open(\".claude/requirements.yaml\",\"w\").write(\"\")'" 
   check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
+echo "bash_pipes_into_writers_refused"
+for cmd in "echo 'rm .claude/requirements.yaml' | sh" \
+           "echo .claude/requirements.yaml | xargs rm" \
+           "rm \$(ls .claude/requirements.yaml)" \
+           "cat .claude/requirements.yaml | sh" \
+           "bd list --mem-profile .claude/requirements.yaml" \
+           "bd init --agents-file .claude/requirements.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: $cmd" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_pipes_of_readers_allowed"
+for cmd in "cat .claude/requirements.yaml | head -5" \
+           "grep -c active .claude/requirements.yaml | cat"; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
 echo "bash_prose_naming_the_record_allowed"
 for cmd in 'bd update loom-x --notes "Batch 2 landed in .claude/requirements.yaml"' \
            'echo "next: edit .claude/requirements.yaml"' \

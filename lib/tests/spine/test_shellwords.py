@@ -2,10 +2,24 @@
 import os
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "plugin", "spine"))
 
 import shellwords as sw  # noqa: E402
+
+
+class HiddenBuffer:
+    """A working shlex lexer that hides its _pushback_chars, as a future
+    Python that renames it would."""
+
+    def __init__(self, lex):
+        self._lex = lex
+
+    def __getattr__(self, name):
+        if name == "_pushback_chars":
+            raise AttributeError(name)
+        return getattr(self._lex, name)
 
 
 class HeredocTest(unittest.TestCase):
@@ -68,10 +82,40 @@ class TokenTest(unittest.TestCase):
         self.assertEqual(cmds("tee >(rm f)"), [(["tee"], []), (["rm", "f"], []), ([], [])])
         self.assertEqual(cmds("x 2>&1"), [(["x"], ["1"])])
 
-    def test_segments_unchanged_for_the_gate(self):
-        toks = sw.tokens('cat f 2>&1 >/dev/null | grep ">" ; x')
-        self.assertEqual(sw.segments(toks),
-                         [(["cat", "f"], False), (["grep"], True), (["x"], False)])
+    def test_chains_link_pipes_and_substitutions(self):
+        def chains(text):
+            return sw.chains(sw.marked_tokens(text))
+        self.assertEqual(chains("cat f 2>&1 >/dev/null | grep '>' ; x"),
+                         [[(["cat", "f"], False), (["grep", ">"], False)], [(["x"], False)]])
+        self.assertEqual(chains("rm $(echo f) && ls"),
+                         [[(["rm"], False), (["echo", "f"], False), ([], False)], [(["ls"], False)]])
+        self.assertEqual(chains("a || b & c\nd"),
+                         [[(["a"], False)], [(["b"], False)], [(["c"], False)], [(["d"], False)]])
+        self.assertEqual(chains("(a; b) | c"),
+                         [[([], False), (["a"], False), (["b"], False), ([], False), (["c"], False)]])
+        self.assertEqual(chains("a `b; c` d; e"),
+                         [[(["a"], False), (["b"], False), (["c"], False), (["d"], False)],
+                          [(["e"], False)]])
+        self.assertEqual(chains("cat f > x | head"), [[(["cat", "f", "x"], True), (["head"], False)]])
+        self.assertEqual(chains("cat f >| x"), [[(["cat", "f", "x"], True)]])
+        self.assertEqual(chains("a |& b"), [[(["a"], False), (["b"], False)]])
+
+    def test_input_redirects_drop_out_of_commands(self):
+        for cmd in ("cp a b </dev/null", "cp a b < /dev/null", "cp a b 0</dev/null",
+                    "cp a b 2>/dev/null </dev/null"):
+            words, _ = sw.commands(sw.marked_tokens(cmd))[0]
+            self.assertEqual(words, ["cp", "a", "b"], cmd)
+        self.assertEqual(sw.commands(sw.marked_tokens("cat <<EOF"))[0][0], ["cat"])
+        self.assertEqual(sw.commands(sw.marked_tokens("rm $(x)"))[0][0], ["rm"])
+
+    def test_marked_tokens_refuse_without_the_lookahead_buffer(self):
+        real = sw._lexer
+
+        def lexer_without(text):
+            return HiddenBuffer(real(text))
+        with mock.patch.object(sw, "_lexer", lexer_without):
+            with self.assertRaises(ValueError):
+                sw.marked_tokens("echo x >\"$HOME/f\"")
 
 
 if __name__ == "__main__":
