@@ -150,7 +150,7 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-6
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall use the `minilm` embedding model."
@@ -158,9 +158,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-7
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall start only from a systemd user unit that runs `mempalace serve`."
@@ -168,9 +169,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-8
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The PROXY shall not carry `MEMPALACE_BACKEND` or any `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` variable in its environment."
@@ -178,9 +180,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-9
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall run with `MEMPALACE_MCP_IDLE_HOURS=0`."
@@ -188,9 +191,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-10
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "When a SKILL searches the LIVE PALACE, the SKILL shall ask for twice the drawers it wants."
@@ -198,6 +202,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-11
     type: ears
     status: proposed

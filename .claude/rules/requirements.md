@@ -31,3 +31,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-3@1 (ears, agreed): The HUB shall search at least as well as the OLD PALACE on the queries loom's workflow issued.
 - loom-REQ-4@1 (ears, agreed): The HUB shall run upstream MemPalace `3.12`.
 - loom-REQ-5@1 (ears, agreed): The HUB shall use the `sqlite_exact` backend.
+- loom-REQ-6@1 (ears, agreed): The HUB shall use the `minilm` embedding model.
+- loom-REQ-7@1 (ears, agreed): The HUB shall start only from a systemd user unit that runs `mempalace serve`.
+- loom-REQ-8@1 (ears, agreed): The PROXY shall not carry `MEMPALACE_BACKEND` or any `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` variable in its environment.
+- loom-REQ-9@1 (ears, agreed): The HUB shall run with `MEMPALACE_MCP_IDLE_HOURS=0`.
+- loom-REQ-10@1 (ears, agreed): When a SKILL searches the LIVE PALACE, the SKILL shall ask for twice the drawers it wants.
