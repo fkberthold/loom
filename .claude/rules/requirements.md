@@ -57,3 +57,6 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-29@1 (ears, agreed): The CUTOVER shall rewrite `~/.mempalace/config.json` to the LIVE PALACE and its `backend`.
 - loom-REQ-30@1 (ears, agreed): The CUTOVER shall swap the `mempalace` entry in `~/.claude.json` to the hub PROXY under the same name.
 - loom-REQ-31@1 (ears, agreed): The CUTOVER shall stop and disable `loom-memory-server.service` only after the burn-in on real sessions.
+- loom-REQ-32@1 (ears, agreed): The MIGRATION shall install MemPalace with `uv tool install mempalace`.
+- loom-REQ-33@1 (ears, agreed): The MIGRATION shall take MemPalace only from its GitHub repo or `PyPI` or `mempalaceofficial.com`.
+- loom-REQ-34@1 (ears, agreed): The MIGRATION shall not add memory surfacing between the CUTOVER and the REVIVAL.
