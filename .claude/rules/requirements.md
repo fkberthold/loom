@@ -46,3 +46,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-18@1 (ears, agreed): The LOADER shall not load LIZA CONTENT into the LIVE PALACE.
 - loom-REQ-19@1 (ears, agreed): If a `KG` triple cites a drawer in LIZA CONTENT or has a `source_closet` like `<timestamp>:liza:<n>`, then the LOADER shall leave the triple out of the LIVE PALACE.
 - loom-REQ-20@1 (ears, agreed): If a `KG` triple has `sir` or `liza` or `jen` or a `liza_…` or `liza-…` name as subject or object, then the LOADER shall leave the triple out of the LIVE PALACE.
+- loom-REQ-21@1 (ears, agreed): If a `KG` triple matches none of the Liza rules, then the LOADER shall load the triple into the LIVE PALACE.
+- loom-REQ-22@1 (ears, agreed): The LOADER shall carry every non-Liza DOLT STORE drawer and `KG` triple into the LIVE PALACE.
+- loom-REQ-23@1 (ears, agreed): The LOADER shall restore the OLD PALACE's non-Liza `KG` triples into the LIVE PALACE.
+- loom-REQ-24@1 (ears, agreed): If both endpoints of an OLD PALACE tunnel between non-Liza rooms still exist, then the LOADER shall carry the tunnel into the LIVE PALACE.
+- loom-REQ-25@1 (ears, agreed): The LOADER shall not load the OLD PALACE's mined conversation chunks into the LIVE PALACE.

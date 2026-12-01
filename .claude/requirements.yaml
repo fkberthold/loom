@@ -315,7 +315,7 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-21
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "If a `KG` triple matches none of the Liza rules, then the LOADER shall load the triple into the LIVE PALACE."
@@ -323,9 +323,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
   - id: loom-REQ-22
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall carry every non-Liza DOLT STORE drawer and `KG` triple into the LIVE PALACE."
@@ -333,9 +334,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
   - id: loom-REQ-23
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall restore the OLD PALACE's non-Liza `KG` triples into the LIVE PALACE."
@@ -343,9 +345,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
   - id: loom-REQ-24
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "If both endpoints of an OLD PALACE tunnel between non-Liza rooms still exist, then the LOADER shall carry the tunnel into the LIVE PALACE."
@@ -353,16 +356,18 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
   - id: loom-REQ-25
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
-    text: "The LOADER shall not load the OLD PALACE's 766,713 mined conversation chunks into the LIVE PALACE."
+    text: "The LOADER shall not load the OLD PALACE's mined conversation chunks into the LIVE PALACE."
     anchor: {quote: "Mined conversations are archived, not loaded.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 15"}
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8, with the proposed change that drops the snapshot count", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
   - id: loom-REQ-26
     type: ears
     status: proposed
