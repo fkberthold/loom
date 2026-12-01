@@ -8,6 +8,11 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 
 ## Glossary
 
+- **HUB**: The one upstream MemPalace server that owns the live palace. It runs `mempalace serve`.
+- **PROXY**: The stdio proxy each Claude session runs to reach the hub.
+- **SESSION**: A Claude Code session that uses memory.
+- **LIVE PALACE**: The MemPalace palace the hub serves after the move.
+- **OLD PALACE**: The original MemPalace store in `~/.mempalace`, from before the move to Dolt on 2026-07-09. It has nothing after 2026-09-29.
 
 ## Active requirements
 

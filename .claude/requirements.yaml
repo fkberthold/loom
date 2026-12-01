@@ -2,30 +2,35 @@ project: loom
 budget: 40
 glossary:
   - term: HUB
-    status: proposed
+    status: active
     definition: "The one upstream MemPalace server that owns the live palace. It runs `mempalace serve`."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: PROXY
-    status: proposed
+    status: active
     definition: "The stdio proxy each Claude session runs to reach the hub."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: SESSION
-    status: proposed
+    status: active
     definition: "A Claude Code session that uses memory."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: LIVE PALACE
-    status: proposed
+    status: active
     definition: "The MemPalace palace the hub serves after the move."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: OLD PALACE
-    status: proposed
+    status: active
     definition: "The original MemPalace store in `~/.mempalace`, from before the move to Dolt on 2026-07-09. It has nothing after 2026-09-29."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: DOLT STORE
     status: proposed
     definition: "The Dolt-backed memory server loom moved to on 2026-07-09. It runs as `loom-memory-server.service` and keeps its data in `~/.loom-memory-server`."
