@@ -51,3 +51,6 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-23@1 (ears, agreed): The LOADER shall restore the OLD PALACE's non-Liza `KG` triples into the LIVE PALACE.
 - loom-REQ-24@1 (ears, agreed): If both endpoints of an OLD PALACE tunnel between non-Liza rooms still exist, then the LOADER shall carry the tunnel into the LIVE PALACE.
 - loom-REQ-25@1 (ears, agreed): The LOADER shall not load the OLD PALACE's mined conversation chunks into the LIVE PALACE.
+- loom-REQ-26@1 (ears, agreed): The ARCHIVE shall keep recoverable everything the LOADER leaves out of the LIVE PALACE.
+- loom-REQ-27@1 (ears, agreed): The ARCHIVE shall hold full compressed `JSONL` exports of the DOLT STORE and the OLD PALACE taken at the CUTOVER.
+- loom-REQ-28@1 (ears, agreed): The ARCHIVE shall hold a tarball of `~/.loom-memory-server/data/doltdb` taken after `loom-memory-server.service` stops.
