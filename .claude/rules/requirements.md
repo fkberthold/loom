@@ -63,3 +63,6 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-35@1 (ears, agreed): The CLEANUP shall not delete `~/.mempalace` itself.
 - loom-REQ-36@1 (ears, agreed): When Frank confirms the CLEANUP, the CLEANUP shall delete only the `palace*` copies, the old `KG` files and `palace_export.json` inside `~/.mempalace`.
 - loom-REQ-37@1 (ears, agreed): The CLEANUP shall uninstall the disabled `mempalace@mempalace` plugin `3.5.0`.
+- loom-REQ-38@1 (ears, agreed): The MIGRATION shall not delete `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so.
+- loom-REQ-39@1 (ears, agreed): The MIGRATION shall not lose a decision drawer to a dedup or merge pass.
+- loom-REQ-40@1 (ears, agreed): The REVIVAL shall move explorations to an `explorations` room in the same commit that changes `lib/tests/loom-exploration-tag-discovery.test.sh`.

@@ -502,7 +502,7 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
   - id: loom-REQ-38
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The MIGRATION shall not delete `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so."
@@ -510,9 +510,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-39
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The MIGRATION shall not lose a decision drawer to a dedup or merge pass."
@@ -520,9 +521,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-40
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The REVIVAL shall move explorations to an `explorations` room in the same commit that changes `lib/tests/loom-exploration-tag-discovery.test.sh`."
@@ -530,3 +532,4 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
