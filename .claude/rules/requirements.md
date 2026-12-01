@@ -26,3 +26,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 
 ## Active requirements
 
+- loom-REQ-1@1 (ears, agreed): While the HUB serves the LIVE PALACE, the HUB shall be the only writer to the LIVE PALACE.
+- loom-REQ-2@1 (ears, agreed): The SESSION shall connect to the HUB through the stdio PROXY.
+- loom-REQ-3@1 (ears, agreed): The HUB shall search at least as well as the OLD PALACE on the queries loom's workflow issued.
+- loom-REQ-4@1 (ears, agreed): The HUB shall run upstream MemPalace `3.12`.
+- loom-REQ-5@1 (ears, agreed): The HUB shall use the `sqlite_exact` backend.

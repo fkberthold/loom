@@ -95,17 +95,18 @@ glossary:
 requirements:
   - id: loom-REQ-1
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
-    text: "The HUB shall be the only writer to the LIVE PALACE."
+    text: "While the HUB serves the LIVE PALACE, the HUB shall be the only writer to the LIVE PALACE."
     anchor: {quote: "A second writer touching the palace.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Anti-goals"}
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4, with the proposed change that scopes it to while the hub serves, so the load isn't forbidden", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-2
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The SESSION shall connect to the HUB through the stdio PROXY."
@@ -113,9 +114,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-3
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall search at least as well as the OLD PALACE on the queries loom's workflow issued."
@@ -123,9 +125,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-4
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall run upstream MemPalace `3.12`."
@@ -133,9 +136,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-5
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The HUB shall use the `sqlite_exact` backend."
@@ -143,6 +147,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
   - id: loom-REQ-6
     type: ears
     status: proposed
