@@ -60,3 +60,6 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-32@1 (ears, agreed): The MIGRATION shall install MemPalace with `uv tool install mempalace`.
 - loom-REQ-33@1 (ears, agreed): The MIGRATION shall take MemPalace only from its GitHub repo or `PyPI` or `mempalaceofficial.com`.
 - loom-REQ-34@1 (ears, agreed): The MIGRATION shall not add memory surfacing between the CUTOVER and the REVIVAL.
+- loom-REQ-35@1 (ears, agreed): The CLEANUP shall not delete `~/.mempalace` itself.
+- loom-REQ-36@1 (ears, agreed): When Frank confirms the CLEANUP, the CLEANUP shall delete only the `palace*` copies, the old `KG` files and `palace_export.json` inside `~/.mempalace`.
+- loom-REQ-37@1 (ears, agreed): The CLEANUP shall uninstall the disabled `mempalace@mempalace` plugin `3.5.0`.

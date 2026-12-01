@@ -469,7 +469,7 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 11", reply: {text: "Accept on all.", date: 2026-12-01}}
   - id: loom-REQ-35
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The CLEANUP shall not delete `~/.mempalace` itself."
@@ -477,9 +477,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
   - id: loom-REQ-36
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "When Frank confirms the CLEANUP, the CLEANUP shall delete only the `palace*` copies, the old `KG` files and `palace_export.json` inside `~/.mempalace`."
@@ -487,9 +488,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
   - id: loom-REQ-37
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The CLEANUP shall uninstall the disabled `mempalace@mempalace` plugin `3.5.0`."
@@ -497,6 +499,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
   - id: loom-REQ-38
     type: ears
     status: proposed
