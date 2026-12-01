@@ -10,9 +10,14 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 
 - **HUB**: The one upstream MemPalace server that owns the live palace. It runs `mempalace serve`.
 - **PROXY**: The stdio proxy each Claude session runs to reach the hub.
-- **SESSION**: A Claude Code session that uses memory.
+- **SESSION**: A Claude Code session.
 - **LIVE PALACE**: The MemPalace palace the hub serves after the move.
 - **OLD PALACE**: The original MemPalace store in `~/.mempalace`, from before the move to Dolt on 2026-07-09. It has nothing after 2026-09-29.
+- **DOLT STORE**: The Dolt-backed memory server loom moved to on 2026-07-09. It runs as `loom-memory-server.service` and keeps its data in `~/.loom-memory-server`.
+- **LOADER**: The migration step that fills the live palace from the Dolt store and the old palace, in upstream's native shape.
+- **ROOM MAP**: The file `~/mempalace-trial/migration/rooms-map.json`. It maps the Dolt store's wings and rooms onto fewer wings and rooms for the live palace.
+- **LIZA CONTENT**: Every Liza wing. That's `liza`, `liza_current` and every other liza-family wing, the Liza fact wings (`sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal`, `pataphysics`) and the Dolt store's `liza_base` wing.
+- **ARCHIVE**: The compressed exports and tarball that keep everything outside the live palace recoverable.
 
 ## Active requirements
 
