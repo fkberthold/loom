@@ -36,3 +36,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-8@1 (ears, agreed): The PROXY shall not carry `MEMPALACE_BACKEND` or any `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` variable in its environment.
 - loom-REQ-9@1 (ears, agreed): The HUB shall run with `MEMPALACE_MCP_IDLE_HOURS=0`.
 - loom-REQ-10@1 (ears, agreed): When a SKILL searches the LIVE PALACE, the SKILL shall ask for twice the drawers it wants.
+- loom-REQ-11@1 (ears, agreed): The LOADER shall load each drawer as chunk rows only, joined to the parent drawer by `parent_drawer_id`.
+- loom-REQ-12@1 (ears, agreed): The LOADER shall put closets in their own collection.
+- loom-REQ-13@1 (ears, agreed): The LOADER shall carry each drawer's tags over as metadata in a `,a,b,` string.
+- loom-REQ-14@1 (ears, agreed): If a diary row has no `agent` field, then the LOADER shall set `agent` from the ROOM MAP's `agent_if_missing` value for its wing.
+- loom-REQ-15@1 (ears, agreed): The LOADER shall apply the ROOM MAP at `~/mempalace-trial/migration/rooms-map.json` during the load.

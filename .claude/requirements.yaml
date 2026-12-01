@@ -205,17 +205,18 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
   - id: loom-REQ-11
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
-    text: "The LOADER shall keep only chunk rows joined to their parent by `parent_drawer_id`."
+    text: "The LOADER shall load each drawer as chunk rows only, joined to the parent drawer by `parent_drawer_id`."
     anchor: {quote: "Keep chunk rows only, joined to the parent by `parent_drawer_id`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 2"}
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6, with the proposed change so it can't read as dropping unjoined chunks", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-12
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall put closets in their own collection."
@@ -223,9 +224,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-13
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall carry each drawer's tags over as metadata in a `,a,b,` string."
@@ -233,9 +235,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-14
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "If a diary row has no `agent` field, then the LOADER shall set `agent` from the ROOM MAP's `agent_if_missing` value for its wing."
@@ -243,9 +246,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-15
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall apply the ROOM MAP at `~/mempalace-trial/migration/rooms-map.json` during the load."
@@ -253,6 +257,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-16
     type: ears
     status: proposed
