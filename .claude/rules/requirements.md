@@ -18,6 +18,11 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - **ROOM MAP**: The file `~/mempalace-trial/migration/rooms-map.json`. It maps the Dolt store's wings and rooms onto fewer wings and rooms for the live palace.
 - **LIZA CONTENT**: Every Liza wing. That's `liza`, `liza_current` and every other liza-family wing, the Liza fact wings (`sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal`, `pataphysics`) and the Dolt store's `liza_base` wing.
 - **ARCHIVE**: The compressed exports and tarball that keep everything outside the live palace recoverable.
+- **CUTOVER**: The step that points config and every session at the hub. It ends by retiring the Dolt store after a burn-in on real sessions.
+- **CLEANUP**: The old-store cleanup after cutover. It removes old data from `~/.mempalace` once Frank confirms.
+- **MIGRATION**: The whole move of loom's memory from the Dolt store to the hub, from install through cleanup.
+- **SKILL**: A Loom revival skill that searches memory.
+- **REVIVAL**: The later plan that brings Loom's workflow back one piece at a time, after the store has run well for a while.
 
 ## Active requirements
 

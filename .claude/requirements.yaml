@@ -63,30 +63,35 @@ glossary:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
   - term: CUTOVER
-    status: proposed
+    status: active
     definition: "The step that points config and every session at the hub. It ends by retiring the Dolt store after a burn-in on real sessions."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
   - term: CLEANUP
-    status: proposed
+    status: active
     definition: "The old-store cleanup after cutover. It removes old data from `~/.mempalace` once Frank confirms."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
   - term: MIGRATION
-    status: proposed
+    status: active
     definition: "The whole move of loom's memory from the Dolt store to the hub, from install through cleanup."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
   - term: SKILL
-    status: proposed
+    status: active
     definition: "A Loom revival skill that searches memory."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
   - term: REVIVAL
-    status: proposed
+    status: active
     definition: "The later plan that brings Loom's workflow back one piece at a time, after the store has run well for a while."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
 requirements:
   - id: loom-REQ-1
     type: ears
