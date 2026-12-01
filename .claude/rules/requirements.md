@@ -41,3 +41,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-13@1 (ears, agreed): The LOADER shall carry each drawer's tags over as metadata in a `,a,b,` string.
 - loom-REQ-14@1 (ears, agreed): If a diary row has no `agent` field, then the LOADER shall set `agent` from the ROOM MAP's `agent_if_missing` value for its wing.
 - loom-REQ-15@1 (ears, agreed): The LOADER shall apply the ROOM MAP at `~/mempalace-trial/migration/rooms-map.json` during the load.
+- loom-REQ-16@1 (ears, agreed): When the LOADER applies the ROOM MAP, the LOADER shall leave the drawer total unchanged.
+- loom-REQ-17@1 (ears, agreed): When the LOADER applies the ROOM MAP, the LOADER shall not move a `decisions` room.
+- loom-REQ-18@1 (ears, agreed): The LOADER shall not load LIZA CONTENT into the LIVE PALACE.
+- loom-REQ-19@1 (ears, agreed): If a `KG` triple cites a drawer in LIZA CONTENT or has a `source_closet` like `<timestamp>:liza:<n>`, then the LOADER shall leave the triple out of the LIVE PALACE.
+- loom-REQ-20@1 (ears, agreed): If a `KG` triple has `sir` or `liza` or `jen` or a `liza_…` or `liza-…` name as subject or object, then the LOADER shall leave the triple out of the LIVE PALACE.

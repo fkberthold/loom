@@ -260,7 +260,7 @@ requirements:
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
   - id: loom-REQ-16
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "When the LOADER applies the ROOM MAP, the LOADER shall leave the drawer total unchanged."
@@ -268,9 +268,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-17
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "When the LOADER applies the ROOM MAP, the LOADER shall not move a `decisions` room."
@@ -278,9 +279,10 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-18
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "The LOADER shall not load LIZA CONTENT into the LIVE PALACE."
@@ -288,19 +290,21 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-19
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
-    text: "If a `KG` triple cites a drawer in a Liza wing or has a `source_closet` like `<timestamp>:liza:<n>`, then the LOADER shall leave the triple out of the LIVE PALACE."
+    text: "If a `KG` triple cites a drawer in LIZA CONTENT or has a `source_closet` like `<timestamp>:liza:<n>`, then the LOADER shall leave the triple out of the LIVE PALACE."
     anchor: {quote: "A triple counts as Liza if it cites a drawer in a Liza wing, came from the Liza app's pipeline (`source_closet` like `<timestamp>:liza:<n>`)", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7, with the proposed change that ties Liza wings to the glossary term", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-20
     type: ears
-    status: proposed
+    status: active
     source: agreed
     rev: 1
     text: "If a `KG` triple has `sir` or `liza` or `jen` or a `liza_…` or `liza-…` name as subject or object, then the LOADER shall leave the triple out of the LIVE PALACE."
@@ -308,6 +312,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
+      - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
   - id: loom-REQ-21
     type: ears
     status: proposed
