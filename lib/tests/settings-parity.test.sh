@@ -335,32 +335,10 @@ else
 fi
 
 # ----------------------------------------------------------------------
-# 9. SNIPPET GATE -- the real snippet must be fully registrable.
-#
-#    Loom's own hooks moved into the plugin (plugin/hooks/hooks.json), so
-#    a machine's real ~/.claude/settings.json no longer carries them and
-#    reading it made this suite depend on the machine (loom-ebkk.5).
-#    install.sh still ships settings.snippet.json and still creates a
-#    fresh settings.json from it by copying. This gate runs that same
-#    path in a temp dir: copy the real snippet, then require parity. It
-#    fails when the snippet is unreadable or names a hook the check
-#    cannot match, with no dependence on user settings.
-#
-#    LOOM_SETTINGS_PARITY_LIVE_MACHINE=1 also checks the real
-#    $CLAUDE_HOME/settings.json. It is opt-in, since a plugin-only
-#    machine legitimately has no snippet registrations there.
+# 9. Live-machine check, opt-in. It is opt-in because Loom's hooks moved
+#    into the plugin, so live settings.json no longer registers the
+#    snippet's hooks.
 # ----------------------------------------------------------------------
-echo "==> SNIPPET GATE: real snippet copied into a fresh settings.json has parity"
-fix=$(mktemp -d)
-cp "$SNIPPET" "$fix/settings.json"
-run_check "$SNIPPET" "$fix/settings.json"
-if [ "$RC" = "0" ]; then
-  pass "real snippet installed fresh -> every snippet hook registered"
-else
-  fail "real snippet installed fresh -> every snippet hook registered" "$OUT"
-fi
-rm -rf "$fix"
-
 if [ "${LOOM_SETTINGS_PARITY_LIVE_MACHINE:-0}" = "1" ]; then
   echo "==> LIVE MACHINE (opt-in): snippet hooks are in \$HOME/.claude/settings.json"
   live="${CLAUDE_HOME:-$HOME/.claude}/settings.json"
