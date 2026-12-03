@@ -90,12 +90,14 @@ ROOT="$(mk_lint_project)"
 # is the form the bead brief named; we additionally assert shellcheck is
 # genuinely not reachable there before trusting the result (so a host
 # that happens to ship /usr/bin/shellcheck doesn't make the test vacuous).
-NOSC_PATH="/usr/bin"
-if PATH="$NOSC_PATH" command -v shellcheck >/dev/null 2>&1; then
-  # Fall back to a guaranteed-empty bin dir if the host has shellcheck
-  # on /usr/bin — keeps the test honest on any machine.
-  NOSC_PATH="$(mktemp -d)"
-fi
+# A tools dir of symlinks to the helpers the resolver needs (awk, sed...).
+# On NixOS /usr/bin has none of them, so a bare /usr/bin PATH would fail
+# the resolver for the wrong reason. shellcheck is deliberately not linked.
+TOOLS_DIR="$(mktemp -d)"
+for t in awk sed grep cat dirname basename bash env mktemp tr head; do
+  tp="$(command -v "$t" 2>/dev/null)" && [ -n "$tp" ] && ln -s "$tp" "$TOOLS_DIR/$t"
+done
+NOSC_PATH="$TOOLS_DIR"
 run_lint_with_path "$ROOT" "$NOSC_PATH"
 if [ "$RUN_RC" -ne 0 ]; then
   pass "lint returned non-zero (rc=$RUN_RC) when shellcheck is absent — no false green"
@@ -121,7 +123,7 @@ if command -v shellcheck >/dev/null 2>&1; then
   # Rewrite the constitution lint to target only the known-clean file.
   sed -i 's#  lint: .*#  lint: "shellcheck --severity=warning hooks/ok.sh"#' \
     "$ROOT2/.claude/project-constitution.md"
-  run_lint_with_path "$ROOT2" "$SC_DIR:/usr/bin:/bin"
+  run_lint_with_path "$ROOT2" "$SC_DIR:$TOOLS_DIR:/usr/bin:/bin"
   if [ "$RUN_RC" -eq 0 ]; then
     pass "lint returned 0 when shellcheck is present and target is clean — rc=0 path reachable"
   else
