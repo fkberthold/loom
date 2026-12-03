@@ -307,14 +307,30 @@ echo "==> 8. Fail-open paths: no bd on PATH, and a non-git cwd"
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 
-# Run the hook via "$BASH" (absolute), since bash is not in /usr/bin or /bin on NixOS.
 # bd absent -> cannot know whether a bead is claimed -> stay silent.
+# The PATH must still carry everything the hook needs to REACH its
+# `command -v bd` check (git, python3, coreutils), or it exits 0 earlier
+# and this case passes for the wrong reason. So build a PATH dir of
+# symlinks to those tools, deliberately without bd, and prove with a
+# control (same dir + the stub bd) that the hook gets that far and blocks.
+# "$BASH" is absolute because bash isn't in /usr/bin or /bin on NixOS.
 EMPTY_BIN=$(mktemp -d)
+for tool in git python3 jq env dirname head cut tr sed grep cat readlink realpath basename; do
+  tp=$(command -v "$tool" 2>/dev/null) || continue
+  [ -x "$tp" ] && ln -s "$tp" "$EMPTY_BIN/$tool"
+done
+ln -s "$BASH" "$EMPTY_BIN/bash"   # the stub bd's `#!/usr/bin/env bash` needs it
 payload=$(python3 -c '
 import json, sys
 print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
 ')
-out=$(cd "$MAIN" && env PATH="$EMPTY_BIN:/usr/bin:/bin" "$BASH" "$HOOK" <<<"$payload" 2>&1); rc=$?
+ctl=$(cd "$MAIN" && env PATH="$BIN:$EMPTY_BIN" "$BASH" "$HOOK" <<<"$payload" 2>&1); ctl_rc=$?
+if [ "$ctl_rc" -eq 2 ]; then
+  pass "bd-absent control: with stub bd the hook reaches the bd check and blocks"
+else
+  fail "bd-absent control: hook did not reach the bd check. rc=$ctl_rc" "$ctl"
+fi
+out=$(cd "$MAIN" && env PATH="$EMPTY_BIN" "$BASH" "$HOOK" <<<"$payload" 2>&1); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "bd absent: hook fails open"
 else
