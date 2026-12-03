@@ -45,9 +45,17 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # entry that contains a `bd` executable (covers a `bd` installed under
 # /usr/local/bin or similar).
 build_bdless_path() {
-  local candidate dir kept=""
-  for dir in /usr/bin /bin /usr/sbin /sbin; do
+  local candidate dir kept="" tool
+  # Also keep the dirs holding the tools the hooks need (bash, git, jq),
+  # since a NixOS box has no /bin/bash. Any dir carrying bd is pruned below.
+  local tool_dirs=""
+  for tool in bash git jq; do
+    candidate=$(command -v "$tool" 2>/dev/null) || continue
+    tool_dirs="$tool_dirs $(dirname "$candidate")"
+  done
+  for dir in /usr/bin /bin /usr/sbin /sbin $tool_dirs; do
     [ -d "$dir" ] || continue
+    case ":$kept:" in *":$dir:"*) continue ;; esac
     if [ -x "$dir/bd" ]; then continue; fi
     kept="${kept:+$kept:}$dir"
   done
