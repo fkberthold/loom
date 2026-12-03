@@ -78,6 +78,8 @@ def main():
     remaining = end - time.monotonic()
     bd_timeout = min(BD_MAX_S, remaining - 3.0)
     if bd_timeout < BD_MIN_S:
+        # No bead is known yet, since only bd can say. The hint is cheap, so
+        # it prints anyway.
         print(gate.SKIPPED)
         return
     beads = in_flight(bd_timeout)

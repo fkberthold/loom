@@ -248,6 +248,18 @@ class SavedResults(Base):
                                       is_error=False)])
         self.assertTrue(save.saved_since([self.main], T1))
 
+    def test_null_error_with_success_true_counts(self):
+        body = json.dumps({"success": True, "error": None})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}])])
+        self.assertTrue(save.saved_since([self.main], T1))
+
+    def test_truthy_error_without_success_does_not_count(self):
+        body = json.dumps({"error": "nope"})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}])])
+        self.assertFalse(save.saved_since([self.main], T1))
+
     def test_save_without_a_result_yet_counts(self):
         self.write(self.main, [asst(T2, [tool_id(self.W, "t1")])])
         self.assertTrue(save.saved_since([self.main], T1))

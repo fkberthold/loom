@@ -65,23 +65,25 @@ def closed_ids(command):
         if "close" not in rest:
             continue
         skip = None
-        reason = None
+        reasons = []
         these = []
         for w in rest[rest.index("close") + 1:]:
             if skip:
                 if skip in ("--reason", "-r"):
-                    reason = w
+                    reasons.append(w)
                 skip = None
             elif w in VALUE_FLAGS:
                 skip = w
             elif w.startswith("--reason="):
-                reason = w[len("--reason="):]
+                reasons.append(w[len("--reason="):])
             elif BEAD_ID.match(w) and w not in these:
                 these.append(w)
         for w in these:
             if w not in ids:
                 ids.append(w)
-            this = reason is not None and save.is_decline(reason)
+            # bd maps reasons to ids by position, so a decline covers its ids
+            # only when every reason value is the decline.
+            this = bool(reasons) and all(save.is_decline(r) for r in reasons)
             carries[w] = carries.get(w, True) and this
     return ids, {w for w in ids if carries.get(w)}
 

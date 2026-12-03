@@ -337,9 +337,9 @@ class BrainstormTest(Base):
 
     def test_brainstorm_empty_args_skipped_for_time_before_reading_transcript(self):
         self.hub_up()
-        # With 3 seconds of budget the skip line prints even though the
-        # transcript holds a query, so the clock is read before the transcript.
-        t = self.transcript([self.owner_line("memory in loom please")])
+        # The transcript holds no owner line, so reading it first would yield
+        # no query and print nothing. The skip line proves the clock came first.
+        t = self.transcript([asst(T0, [{"type": "text", "text": "hi"}])])
         r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", ""),
                            transcript=t, budget=3.0)
         self.assertEqual(r.returncode, 0)
@@ -606,6 +606,18 @@ class CloseTest(Base):
             CLOSE, cmd('bd close loom-a --reason "Done. Memory: nothing to save, x"'),
             transcript=t)
         self.assertEqual(r.returncode, 2)
+
+    def test_several_reasons_need_every_one_to_decline(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a", "loom-b"))
+        c = ('bd close loom-a loom-b -r "done" '
+             '-r "Memory: nothing to save, x"')
+        r = self.run_check(CLOSE, cmd(c), transcript=t)
+        self.assertEqual(r.returncode, 2)
+        c = ('bd close loom-a loom-b -r "Memory: nothing to save, x" '
+             '-r "Memory: nothing to save, y"')
+        r = self.run_check(CLOSE, cmd(c), transcript=t)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_decline_text_without_a_word_boundary_still_denies(self):
         self.hub_up()

@@ -100,9 +100,9 @@ For a fat proxy alone the last sentence reads `Restart the Claude Code session i
 
 A close passes in any of three ways:
 
-- a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count. A write whose result came back as an error doesn't count either. A write with no result yet counts, since a save sent in the same message as the close has none.
+- a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count. A write whose result came back as an error doesn't count either. A write whose result isn't in the transcript yet, or can't be read, counts as saved, so an unreadable transcript never blocks a close.
 - an assistant line starting `Memory: nothing to save`, written in the main session. A decline written by a subagent doesn't count. The text after `save` must not run on into a word, so `Memory: nothing to saved` doesn't count. A line indented 4 columns or more, or inside a code fence, doesn't count.
-- a `--reason` on the close command itself (`--reason`, `-r` or `--reason=<value>`) that starts with `Memory: nothing to save`, ignoring leading whitespace. It covers every id in that close, and the check exits at once without reading the transcript. When one command closes the same id twice, every close of it needs the decline.
+- a `--reason` on the close command itself (`--reason`, `-r` or `--reason=<value>`) that starts with `Memory: nothing to save`, ignoring leading whitespace. The same word boundary applies, so `Memory: nothing to saved` doesn't count. It covers every id in that close, and the check exits at once without reading the transcript. When a close carries several reason values, the decline covers its ids only if every value starts with it. When one command closes the same id twice, every close of it needs the decline.
 
 The values of `--reason`, `-r`, `--reason-file` and `--session` are never read as bead ids.
 

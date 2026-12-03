@@ -156,7 +156,8 @@ class RecoveryTest(unittest.TestCase):
             hub.HEALTH_TIMEOUT_S + recovery.RESTART_TIMEOUT_S, wait_s)
         # The checks stop at 9 s and the spine kills at 10 s.
         spine_kill_s = 10.0
-        self.assertLess(wait_s, gate.CHECK_BUDGET_S)
+        # open_hub runs one status call, then recover with wait_s.
+        self.assertLessEqual(hub.HEALTH_TIMEOUT_S + wait_s, gate.CHECK_BUDGET_S)
         self.assertLess(gate.CHECK_BUDGET_S, spine_kill_s)
 
     def test_recover_is_annotated(self):

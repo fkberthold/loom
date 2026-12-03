@@ -171,15 +171,16 @@ def _failed(block: dict) -> bool:
     except ValueError:
         return False
     return isinstance(body, dict) and (
-        body.get("success") is False or "error" in body)
+        body.get("success") is False
+        or (body.get("error") and body.get("success") is not True))
 
 
 def saved_since(paths: List[str], since: Optional[str],
                 deadline: Optional[float] = None) -> bool:
     """True when a write tool ran since the task started and didn't fail.
 
-    A write with no result in the transcript yet counts, because a save sent
-    in the same message as the close has no result when the check runs."""
+    A write whose result isn't in the transcript yet, or can't be read, counts
+    as saved, so an unreadable transcript never blocks a close."""
     cutoff = _parse(since)
     for path in paths:
         pending = {}  # tool_use id -> None, for writes whose result is unseen
