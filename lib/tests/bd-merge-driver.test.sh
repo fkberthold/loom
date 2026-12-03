@@ -217,6 +217,9 @@ WORK=$(mktemp -d)
 FIXTURE="$WORK/repo"
 mkdir -p "$FIXTURE"
 (cd "$FIXTURE" && git init -q && git config user.email t@t && git config user.name t)
+# A global excludes file may ignore .beads/ (it does on this machine), which
+# would make `git add -A` skip the seeded file. Neutralize it for the fixture.
+(cd "$FIXTURE" && git config core.excludesFile /dev/null)
 
 # Seed canonical bd state.
 mkdir -p "$FIXTURE/.beads"
