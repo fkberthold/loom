@@ -249,7 +249,7 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 ## The delta-first check
 
-The `intent-delta-first` check runs before the `superpowers:writing-plans` skill. It finds the design doc, reads the IDs named under its `## Requirements delta` heading, and looks each one up in the record. An item counts as answered when its status is `active` or `retired`. A `proposed` item is still waiting.
+The `intent-delta-first` check runs before the `superpowers:writing-plans` skill. It finds the design doc and reads the IDs named under its `## Requirements delta` heading. Then it looks each one up in the record. An item counts as answered when its status is `active` or `retired`. A `proposed` item is still waiting.
 
 The design doc is the one named in the skill's args, as a path under `docs/superpowers/specs/`. With no path, it's the newest spec in that folder that has a delta section. No spec, no section or no IDs means the check passes.
 
