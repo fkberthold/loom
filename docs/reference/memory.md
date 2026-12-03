@@ -10,10 +10,10 @@ All four checks run in Adopted and Guest repos alike. All four are fail open, so
 |---|---|---|---|
 | Session start | `memory-session` | SessionStart | Prints fix steps, never blocks |
 | `bd update --claim` | `memory-claim` | PreToolUse, Bash | Blocks the claim |
-| `superpowers:brainstorming` with args | `memory-brainstorm` | PreToolUse, Skill | Blocks the brainstorm |
+| `superpowers:brainstorming` | `memory-brainstorm` | PreToolUse, Skill | Blocks the brainstorm |
 | `bd close` | `memory-close` | PreToolUse, Bash | Blocks the close |
 
-At session start the check recalls for the two most recently updated in-progress beads in `LOOM_REPO_ROOT`. It lists them with `bd list --status in_progress --json --limit 0`. At a claim it runs `bd show <id> --json` and builds the query from the bead's title and description, falling back to the bead id. A brainstorm's query is its args.
+At session start the check recalls for the two most recently updated in-progress beads in `LOOM_REPO_ROOT`. It lists them with `bd list --status in_progress --json --limit 0`. At a claim it runs `bd show <id> --json` and builds the query from the bead's title and description, falling back to the bead id. A brainstorm's query is its args. With no args it's the latest message the owner typed in `LOOM_TRANSCRIPT`. With neither, the check skips the recall, but a down hub still blocks.
 
 ## What recall shows
 
@@ -37,7 +37,7 @@ Recall gets 4 seconds. Each replacement lookup gets at most 1 second. A replacem
 
 ## Time budget
 
-Each memory check keeps a 9-second budget inside the spine's fixed 10. Recovery spends at most 6 of it: a restart capped at 3 seconds, then health polls. A check skips recall when under 3.25 seconds remain, and prints:
+Each memory check keeps a 9-second budget inside the spine's fixed 10. The check's own health check runs first and can take 2 seconds. Recovery then spends at most 6: a restart capped at 3 seconds, then health polls. So the down path takes about 8 seconds. A check skips recall when under 3.25 seconds remain, and prints:
 
 ```
 Recall was skipped to stay inside the check's time limit. Run /recall <topic> to pull it in.
@@ -47,10 +47,10 @@ Recall was skipped to stay inside the check's time limit. Run /recall <topic> to
 
 MemPalace is down when any of these holds:
 
-- no `serverinfo.json` matches the palace in `~/.mempalace/config.json`, and the hub unit exists
+- no `serverinfo.json` matches the palace in `~/.mempalace/config.json`, and the hub unit exists. Both paths are compared after `realpath`, so a trailing slash or a symlink still matches
 - `serverinfo.json` has no valid port
 - the `/healthz` check fails or returns something other than 200
-- a `mempalace-mcp` proxy is over 60,000 KB resident
+- a process whose `/proc/<pid>/comm` is `mempalace-mcp` is over 60,000 KB resident
 
 MemPalace is not set up when there is no hub unit (`~/.config/systemd/user/mempalace-hub.service`) and no matching `serverinfo.json`. Tasks then run without memory. The claim, brainstorm and close checks print nothing. Session start prints:
 
@@ -60,9 +60,9 @@ Memory isn't set up on this machine (no MemPalace hub), so tasks run without it.
 
 ## Recovery
 
-Loom restarts the hub with `systemctl --user restart mempalace-hub.service`, then polls health. The restart is capped at 3 seconds. A fat proxy alone gets no restart, because restarting the hub can't fix a proxy in local mode. Only restarting that Claude Code session can.
+Loom restarts the hub with `systemctl --user restart mempalace-hub.service`, then polls health. The restart is capped at 3 seconds. A fat proxy alone gets no restart, because restarting the hub can't fix a proxy in local mode. Only restarting that Claude Code session can. Polling stops as soon as only a fat proxy is left. Hub calls ignore `http_proxy`.
 
-When recovery works, the check prints this line and carries on:
+When Loom restarts the hub and it comes back, the check prints this line and carries on. When the hub came back by itself before the restart, the check prints nothing and carries on:
 
 ```
 MemPalace was down (<detail>). Loom restarted mempalace-hub.service and it's back.
@@ -92,7 +92,7 @@ The claim, brainstorm and close checks deny with exit 2 and this line on stderr:
 MemPalace is down (<detail>), and that blocks tasks until it's fixed. Try systemctl --user restart mempalace-hub.service, and if it stays down see memory-server/docs/upstream-hub.md in the loom repo.
 ```
 
-For a fat proxy alone the last sentence reads `Restart the Claude Code session in <cwd>.` A search that fails after the hub looked healthy denies with the detail `the search failed`.
+For a fat proxy alone the last sentence reads `Restart the Claude Code session in <cwd>.` A search that fails after the hub looked healthy denies with the detail `the search failed`. The exception is a search that fails in a check where Loom just restarted the hub. The first search after a restart can be slow, so the claim and brainstorm checks print the skip line from the time budget section instead of denying, and exit 0.
 
 ## The save check
 
@@ -101,9 +101,11 @@ For a fat proxy alone the last sentence reads `Restart the Claude Code session i
 A close passes in either of two ways:
 
 - a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count.
-- an assistant line starting `Memory: nothing to save`
+- an assistant line starting `Memory: nothing to save`, written in the main session. A decline written by a subagent doesn't count.
 
 A task starts at this session's latest claim of the bead. When this session never claimed it, the task starts at the session's start. So closing a bead claimed in an earlier session needs a save or a decline line in this session.
+
+When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. A save or decline sent in the same message as the `bd close` isn't on disk when the check starts, and this wait catches it. If the 9-second budget runs out before the check can decide, the close passes without a word.
 
 Without either, the close is denied with this line on stderr, one per bead:
 
