@@ -90,7 +90,7 @@ mk_main_plus_worktree() {
 {"id":"loom-bbb","title":"Existing issue 2"}
 {"id":"loom-ccc","title":"Existing issue 3"}
 JSONL
-  (cd "$main" && git add . && git commit -q -m "seed")
+  (cd "$main" && git add -f . && git commit -q -m "seed" >/dev/null)
 
   # Create the worktree.
   (cd "$main" && git worktree add -q "$wt" -b test-worker 2>&1 >/dev/null)
