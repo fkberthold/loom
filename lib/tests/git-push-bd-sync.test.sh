@@ -11,6 +11,8 @@ set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HOOK="$LOOM_ROOT/hooks/git-push-bd-sync.sh"
+# Load the worktree's lib, not an installed ~/.claude/lib (loom-8ztk).
+export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
 
 passed=0
 failed=0
@@ -51,6 +53,7 @@ mk_dirty_beads_repo() {
     && git init -q \
     && git config user.email t@e.x \
     && git config user.name t \
+    && git config core.excludesFile /dev/null \
     && mkdir .beads \
     && printf '{"id":"a"}\n' > .beads/issues.jsonl \
     && git add . \
