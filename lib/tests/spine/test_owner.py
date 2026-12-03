@@ -248,6 +248,27 @@ class AnchorHelpersTest(unittest.TestCase):
         self.assertTrue(t.owner_said("ship it", None))
         self.assertFalse(t.owner_said("ship it", None, typed_only=True))
 
+    def test_strip_pasted_blocks_cross_paste_match(self):
+        # The typed words on either side of a paste don't join up, but a
+        # quote ending right at the paste still matches.
+        write_transcript(self.p, [
+            human('Log every <pasted_content id="4">x</pasted_content id="4"> search.'),
+            human('Ship it<pasted_content id="5">x</pasted_content id="5"> now.')])
+        for t in (owner.Transcript(self.p), None):
+            def said(quote):
+                if t is None:
+                    return owner.owner_said(self.p, quote, None, typed_only=True)
+                return t.owner_said(quote, None, typed_only=True)
+            self.assertFalse(said("Log every search."))
+            self.assertTrue(said("Log every"))
+            self.assertTrue(said("search."))
+            self.assertTrue(said("Ship it"))
+            self.assertTrue(said("now."))
+            self.assertFalse(said("it now."))
+            # A quote holding the NUL itself never matches a paste.
+            self.assertFalse(said("\x00"))
+            self.assertFalse(said("Log every \x00 search."))
+
     def test_owner_said_before_bound(self):
         write_transcript(self.p, [human("go", ts="2026-11-27T10:00:00Z")])
         self.assertTrue(owner.owner_said(self.p, "go", None, before="2026-11-27T11:00:00Z"))

@@ -111,8 +111,12 @@ _PASTED = re.compile(
 
 
 def strip_pasted(text):
-    """Remove each pasted span, matched by its id, and return the rest."""
-    return _PASTED.sub("", text)
+    """Replace each pasted span, matched by its id, with a NUL and return the result.
+
+    NUL isn't whitespace to str.split() and isn't a word character, so typed
+    words on either side of a paste never join into one match. A quote that
+    ends right at the paste still matches."""
+    return _PASTED.sub("\x00", text)
 
 
 def session_path(current_path, session_id):
@@ -125,11 +129,13 @@ def _norm(s):
 
 
 def _matcher(text):
-    """The folded text and its word-bounded matcher, or None for empty text."""
+    """The folded text and its word-bounded matcher, or None for empty text.
+
+    Text holding a NUL gets None too, since NUL marks where a paste was."""
     if not isinstance(text, str):
         return None
     n = _norm(text)
-    if not n:
+    if not n or "\x00" in n:
         return None
     return n, re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])")
 
