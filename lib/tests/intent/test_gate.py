@@ -32,6 +32,8 @@ NO_ANCHOR = ("loom-REQ-1 has no anchor quoting the owner. Quote the owner's word
 ORDER_DENY = ("loom-REQ-1's anchor comes from a message typed after its text was last "
               "shown, so the reply can't be its own anchor. Anchor it to what the owner "
               "said before.")
+UNNAMED = ("loom-REQ-1's anchor quote isn't in this session's transcript. Name the session "
+           "it came from in anchor.where, as `session <id>`.")
 
 
 def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):
@@ -539,10 +541,26 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
         self.assertIsNone(gate.verify_anchor_order(after, changes, t))
-        # Read from this session, the same anchor has no owner row, so the order check denies.
-        here = copy.deepcopy(after)
-        here["requirements"][0]["anchor"]["where"] = "chat"
-        self.assertEqual(gate.verify_anchor_order(here, changes, t), ORDER_DENY)
+
+    def test_anchor_from_earlier_unnamed_session_denied(self):
+        # Captured on the spot in an earlier session with where: chat, then
+        # activated here. No owner row here matches, so the line asks for the
+        # session, not the order line.
+        self.transcript(human("Log every search.", ts(9, 30)), sid=OTHER)
+        t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1, source="owner", anchor=anchor("Log every search."))])
+        after = record([item(1, "active", source="owner", anchor=anchor("Log every search."),
+                             history=[propose(), entry("activate")])])
+        changes = gate.binding_changes(before, after)
+        self.assertEqual(gate.anchor_changes(before, after), [])
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), UNNAMED)
+        # Naming the session it came from passes both anchor checks.
+        named = copy.deepcopy(after)
+        named["requirements"][0]["anchor"]["where"] = "chat, session " + OTHER
+        self.assertIsNone(gate.verify_anchors(named, gate.anchor_changes(before, named), t))
+        self.assertIsNone(gate.verify_anchor_order(named, changes, t))
 
     def test_after_text_edit_multiedit_write(self):
         cur = "a: 1\nb: 2\nc: 2\n"

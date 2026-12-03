@@ -39,6 +39,9 @@ NO_SESSION = ("%s's anchor names session %s, and Loom can't find its transcript 
 ORDER_DENY = ("%s's anchor comes from a message typed after its text was last shown, "
               "so the reply can't be its own anchor. Anchor it to what the owner said "
               "before.")
+# `session <id>` stays literal. It shows the form, not a real id.
+UNNAMED = ("%s's anchor quote isn't in this session's transcript. Name the session it "
+           "came from in anchor.where, as `session <id>`.")
 # An anchor's where names its session as `session <uuid>`, the transcript's
 # file name. Only lowercase hex counts, so the id is safe to join to a path.
 SESSION = re.compile(r"(?<![\w-])session\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
@@ -555,7 +558,8 @@ def verify_anchor_order(after, changes, transcript):
     Only item activations whose anchor names no session, or the current one,
     get this check. The owner's earliest message matching the anchor must come
     before the latest showing of the item's text, so the reply can't be its
-    own anchor."""
+    own anchor. With no match here, the anchor likely came from an earlier
+    session that its where doesn't name."""
     todo = [c for c in changes if c.kind == "activate" and not c.term]
     if not todo:
         return None
@@ -574,7 +578,9 @@ def verify_anchor_order(after, changes, transcript):
         if not t.format_ok:
             return FORMAT_DENY
         typed = owner.parse_ts(t.owner_said_when(quote, on_date=date, typed_only=True))
+        if typed is None:
+            return UNNAMED % label
         shown = owner.parse_ts(t.latest_showing(c.needle)) if c.needle else None
-        if typed is None or shown is None or not typed < shown:
+        if shown is None or not typed < shown:
             return ORDER_DENY % label
     return None
