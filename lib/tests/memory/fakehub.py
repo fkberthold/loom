@@ -12,6 +12,7 @@ DROP = object()  # marker: delete this key from a serverinfo
 class FakeHub:
     def __init__(self):
         self.reply = None  # dict returned as the JSON-RPC body
+        self.tool_replies = {}  # tool name -> dict, wins over reply
         self.hang = False
         self.requests = []  # (path, headers dict, body dict or None)
         hub = self
@@ -43,7 +44,12 @@ class FakeHub:
                     time.sleep(4)
                     return
                 if self.path == "/mcp":
-                    self._send(200, hub.reply if hub.reply is not None else {})
+                    name = ((body.get("params") or {}).get("name")
+                            if isinstance(body, dict) else None)
+                    if name in hub.tool_replies:
+                        self._send(200, tool_reply(hub.tool_replies[name]))
+                    else:
+                        self._send(200, hub.reply if hub.reply is not None else {})
                 else:
                     self._send(404, {})
 

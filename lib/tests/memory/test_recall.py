@@ -1,0 +1,163 @@
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..", "..")
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "plugin"))
+
+from memory import recall  # noqa: E402
+from memory.hub import HubError, Status  # noqa: E402
+import fakehub  # noqa: E402
+
+HEADER = ("Memory for the bead, from MemPalace. Each entry is dated. Check one "
+          "against the code or the record before acting on it. Full text: "
+          "mempalace_get_drawer with its id.")
+
+
+def entry(i, text="some text", **kw):
+    e = {"drawer_id": f"drawer_{i}", "text": text, "wing": "loom",
+         "room": "decisions", "filed_at": "2026-12-03T06:54:08.466175+00:00"}
+    e.update(kw)
+    return e
+
+
+class RecallTest(unittest.TestCase):
+    def test_bead_query_shape_and_cut(self):
+        q = recall.bead_query({"title": "Fix  the\nbug", "description": "It  breaks\n now"})
+        self.assertEqual(q, "Fix the bug. It breaks now")
+        long = recall.bead_query({"title": "t", "description": "x" * 1000})
+        self.assertEqual(len(long), 250)
+        self.assertEqual(recall.text_query("a   b\n" + "c" * 400)[:4], "a b ")
+        self.assertEqual(len(recall.text_query("c" * 400)), 250)
+        self.assertEqual(recall.bead_query({}), ".")
+
+    def test_distinct_folds_chunks(self):
+        rs = [{"drawer_id": "d1_chunk_000001"}, {"drawer_id": "d1_chunk_000002"},
+              {"drawer_id": "d1"}, {"drawer_id": "d2"}, {"drawer_id": "d2"}]
+        out = recall.distinct(rs)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(out[0]["drawer_id"], "d1_chunk_000001")
+        self.assertEqual(len(recall.distinct([entry(i) for i in range(9)])), 5)
+        self.assertEqual(len(recall.distinct([entry(i) for i in range(9)], n=3)), 3)
+
+    def test_render_empty(self):
+        self.assertEqual(recall.render([], "x"), "")
+
+    def test_render_line_shape(self):
+        out = recall.render([entry(1, "hello")], "the bead")
+        lines = out.split("\n")
+        self.assertEqual(lines[0], HEADER)
+        self.assertEqual(lines[1],
+                         "- drawer_1 (loom/decisions, filed 2026-12-03): hello")
+
+    def test_render_caps(self):
+        out = recall.render([entry(i, "y" * 2000) for i in range(8)], "the bead")
+        lines = out.split("\n")[1:]
+        self.assertTrue(lines)
+        for line in lines:
+            text = line.split("): ", 1)[1]
+            self.assertEqual(len(text), 400)
+            self.assertTrue(text.endswith("..."))
+        self.assertLessEqual(len(out), 2500)
+        self.assertLess(len(lines), 8)
+
+    def test_render_handles_odd_text(self):
+        es = [entry(1, "a\nb\n\n c"), entry(2, ""), {"drawer_id": "d3"},
+              entry(4, 42), entry(5, None, filed_at=None), entry(6, filed_at=7),
+              "junk", None]
+        out = recall.render(es, "x")
+        self.assertIn("a b c", out)
+        self.assertIn("filed unknown", out)
+        self.assertNotIn("\n- drawer_1 (loom/decisions, filed 2026-12-03): a\nb", out)
+
+    def test_render_marks_replaced(self):
+        out = recall.render([entry(1, replaced_by="drawer_9")], "x")
+        self.assertIn("filed 2026-12-03) replaced by drawer_9: some text", out)
+
+    def test_replaced_by_none_on_error(self):
+        calls = []
+
+        def boom(st, name, args, timeout=3.0):
+            calls.append((name, args, timeout))
+            raise HubError("down")
+        old = recall.call_tool
+        recall.call_tool = boom
+        try:
+            self.assertIsNone(recall.replaced_by(Status("ok", ""), "d1"))
+        finally:
+            recall.call_tool = old
+        self.assertEqual(calls[0][1], {"entity": "d1", "direction": "incoming"})
+        self.assertEqual(calls[0][2], 1.0)
+
+    def _replaced(self, reply):
+        old = recall.call_tool
+        recall.call_tool = lambda st, n, a, timeout=3.0: reply
+        try:
+            return recall.replaced_by(Status("ok", ""), "d1")
+        finally:
+            recall.call_tool = old
+
+    def test_replaced_by_reads_facts(self):
+        good = {"facts": [
+            {"subject": "x", "predicate": "mentions", "object": "d1", "current": True},
+            {"subject": "old", "predicate": "supersedes", "object": "d1", "current": False},
+            {"subject": "new", "predicate": "supersedes", "object": "d1", "current": True},
+        ]}
+        self.assertEqual(self._replaced(good), "new")
+        for bad in ({}, {"facts": None}, {"facts": "x"}, {"facts": [None, 3]},
+                    {"facts": [{"predicate": "supersedes", "object": "d1",
+                                "current": True}]},
+                    {"facts": [{"subject": 5, "predicate": "supersedes",
+                                "object": "d1", "current": True}]},
+                    {"facts": [{"subject": "n", "predicate": "supersedes",
+                                "object": "other", "current": True}]}):
+            self.assertIsNone(self._replaced(bad))
+
+    def test_recall_against_fake_hub(self):
+        fake = fakehub.FakeHub()
+        try:
+            fake.set_results([entry(i, "t%d" % i) for i in range(8)])
+            fake.tool_replies["mempalace_kg_query"] = {"facts": [
+                {"subject": "newer", "predicate": "supersedes",
+                 "object": "drawer_0", "current": True}]}
+            st = Status("ok", "", f"http://127.0.0.1:{fake.port}")
+            out = recall.recall(st, "q", "the bead")
+        finally:
+            fake.stop()
+        lines = out.split("\n")
+        self.assertEqual(lines[0], HEADER)
+        self.assertEqual(len(lines) - 1, 5)
+        self.assertIn(" replaced by newer: t0", lines[1])
+
+    def test_recall_raises_hub_error_from_search(self):
+        with self.assertRaises(HubError):
+            recall.recall(Status("ok", "", None), "q", "x")
+
+    def test_recall_respects_deadline(self):
+        now = [0.0]
+        calls = []
+
+        def fake_search(st, query, limit=10):
+            now[0] += 3.0
+            return [entry(i) for i in range(10)]
+
+        def fake_call(st, name, args, timeout=3.0):
+            calls.append(timeout)
+            now[0] += timeout
+            raise HubError("slow")
+        old = recall.search, recall.call_tool
+        recall.search, recall.call_tool = fake_search, fake_call
+        try:
+            out = recall.recall(Status("ok", ""), "q", "x", deadline_s=4.0,
+                                clock=lambda: now[0])
+        finally:
+            recall.search, recall.call_tool = old
+        self.assertLessEqual(now[0], 4.0 + 0.25)
+        self.assertEqual(calls, [1.0])
+        self.assertEqual(len(out.split("\n")) - 1, 5)
+
+
+if __name__ == "__main__":
+    unittest.main()
