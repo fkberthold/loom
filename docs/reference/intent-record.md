@@ -1,8 +1,8 @@
 # The intent record
 
-Each Loom project keeps a record of what its owner asked for or ratified, in `.claude/requirements.yaml`. A spine check called the apply gate refuses any edit that makes or changes a binding item. It lets one through only when the session transcript shows the owner's reply to that change. This page covers the record's fields and lifecycle, then the gate's rules and limits.
+Each Loom project keeps a record of its owner's intent in `.claude/requirements.yaml`. Every item hangs off words the owner typed. A spine check called the apply gate refuses any edit that makes or changes a binding item. It lets one through only when the session transcript shows the owner's reply to that change. It also refuses a new item whose anchor doesn't quote the owner. This page covers the record's fields and lifecycle, then the gate's rules and limits.
 
-The design behind it is `docs/superpowers/specs/2026-11-27-intent-layer-design.md`.
+The designs behind it are `docs/superpowers/specs/2026-11-27-intent-layer-design.md` and `docs/superpowers/specs/2026-12-02-intent-capture-design.md`. The second one added capture and the anchor rules.
 
 ## Files
 
@@ -36,7 +36,7 @@ YAML is read only through `yq -o=json` (mikefarah v4). Any repo with a record ne
 | `source` | `owner` or `agreed`. Set when the item binds. |
 | `rev` | An integer from 1. It goes up by one on every binding change. Citations pin it, as in `loom-REQ-1@2`. |
 | `text` | The exact text the owner ratified. Glossary terms appear in caps. |
-| `anchor` | `quote`, `date` and `where`. For `owner`, the owner's own words. For `agreed`, the source text they ratified. |
+| `anchor` | `quote`, `date` and `where`. For `owner`, the owner's statement. For `agreed`, the owner's reply agreeing to Claude's wording in discussion. Both must be words the owner typed. `where` names the session as `session <id>`. |
 | `clarifies` | A `bdd` or `ui` item's parents, each as `ID@rev`. |
 | `verify` | The test that checks the item, or `none`. Every item has one. |
 | `why` | Optional. A pointer to the reasoning, like a MemPalace drawer. |
@@ -65,7 +65,7 @@ The binding fields are `text`, `type`, `clarifies`, `source` and `anchor`. `veri
 | `reply` | `text` and `date`. The owner's reply, word for word, and the local date they typed it. Required on `activate`, `update`, `retire` and `reinstate`. |
 | `request`, `outcome` | On a `revisit` entry. The outcome is `kept-retired` or `reinstated`. |
 
-An item, from the checker's fixtures:
+An `agreed` item. The owner agreed to Claude's wording in a brainstorm session on 2026-11-26, and gave the yes/no two days later in the session that applied it:
 
 ```yaml
 - id: demo-REQ-1
@@ -74,11 +74,11 @@ An item, from the checker's fixtures:
   source: agreed
   rev: 1
   text: "When a SKILL searches memory, the SKILL shall request twice the drawers it needs."
-  anchor: {quote: "Callers ask for about twice the drawers they want.", date: 2026-11-26, where: "docs/design.md@74a5e97, decision 5"}
+  anchor: {quote: "Yes, twice the drawers they want sounds right.", date: 2026-11-26, where: "chat, session 3f2a9c4e-7b1d-4e8a-9c6f-2d5b8e1a7c30"}
   verify: lib/tests/search-limit.test.sh
   history:
-    - {rev: 1, date: 2026-11-28, change: propose, reason: "seed"}
-    - {rev: 1, date: 2026-11-28, change: activate, reason: "seed ratification", reply: {text: "Accept.", date: 2026-11-28}}
+    - {rev: 1, date: 2026-11-26, change: propose, reason: "brainstorm"}
+    - {rev: 1, date: 2026-11-28, change: activate, reason: "requirements delta", reply: {text: "Accept.", date: 2026-11-28}}
 ```
 
 ## Where items come from
@@ -90,11 +90,11 @@ Every item hangs off words the owner typed. There are two sources.
 
 A spec, plan or design doc can explain an item but never anchors one.
 
-The apply gate checks every new item, and every item whose `anchor` or `source` changed. The anchor's `quote` must appear in something the owner typed on the anchor's `date`. Pasted text is skipped when it matches, so a quote lifted from a pasted document doesn't count. Old items are never checked again.
+The apply gate checks every new item, and every item whose `anchor` or `source` changed. The anchor's `quote` must appear in something the owner typed on the anchor's `date`. Text inside a paste doesn't count, so a quote lifted from a pasted document fails. Typed words on either side of a paste don't join up either. Old items are never checked again.
 
 The anchor's `where` can name the session the quote came from, as `session <id>`. Without one, the gate reads the current session's transcript. A session from an earlier day or an earlier task needs that name, since the current transcript won't hold the words.
 
-On activation, the anchor's owner message must come before the item's text was last shown. The owner's yes/no reply can't be its own anchor.
+On activation, the anchor's owner message must come before the item's text was last shown. The owner's yes/no reply can't be its own anchor. This order check skips an anchor from another session, with one exception. An anchor equal to the activation's `reply.text` is always refused, whatever session it names. The comparison folds case and whitespace.
 
 ## Capture
 
@@ -135,10 +135,12 @@ It runs these steps in order, and the first failure denies.
 7. **A binding update or a reinstatement whose rev doesn't go up by exactly one.**
 8. **A missing or mismatched history entry.** The entry is the item's last history entry. It must be new, its `change` must match the move, and on an item its `rev` must equal the item's new rev.
 9. **A reply the transcript doesn't back.** See [How it checks a reply](#how-it-checks-a-reply).
+10. **An anchor the owner didn't type.** A new item, or one whose `anchor` or `source` changed, needs an anchor quoting the owner. See [Where items come from](#where-items-come-from).
+11. **An activation whose anchor is its own reply.** The anchor's owner message must come before the item's text was last shown, and it can't equal the reply. See [Where items come from](#where-items-come-from).
 
 ### How it finds binding changes
 
-The gate builds the file as the call would leave it and parses it. It parses the file as it is now too. When the current file doesn't parse, it uses the version at `HEAD` in the edited file's repo instead. When there's no file, or no committed version, it starts from an empty record. So writing a seed of proposed items passes.
+The gate builds the file as the call would leave it and parses it. It parses the file as it is now too. When the current file doesn't parse, it uses the version at `HEAD` in the edited file's repo instead. When there's no file, or no committed version, it starts from an empty record. So a write of proposed items passes the reply check. Each new item still needs an anchor the owner typed.
 
 It then compares each item and term by key. These are the binding changes:
 
