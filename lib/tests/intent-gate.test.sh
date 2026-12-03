@@ -59,10 +59,26 @@ requirements:
       - {rev: 1, date: 2026-11-29, change: activate, reason: "review", reply: {text: "Accept.", date: 2026-11-29}}
 YAML
 }
+# unanchored: the proposed record plus a new item whose anchor nobody typed
+unanchored() {
+  proposed
+  cat <<YAML
+  - id: demo-REQ-2
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "The SKILL shall log every miss."
+    anchor: {quote: "Log every miss.", date: 2026-11-29, where: "chat"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-11-29, change: propose, reason: "seed"}
+YAML
+}
 proposed > "$REPO/.claude/requirements.yaml"
 proposed > "$REPO/.worktrees/x/.claude/requirements.yaml"
 
-# transcript PATH SHOWN: an owner entry, then optionally the showing and the reply
+# transcript PATH SHOWN: the owner's entries, then optionally the showing and the reply
 transcript() {
   python3 -I - "$1" "$2" "$TEXT" <<'PY'
 import json, sys
@@ -73,7 +89,8 @@ def at(h, m):
 def human(t, ts):
     return {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
             "timestamp": ts, "message": {"role": "user", "content": t}}
-rows = [human("Let's review.", at(9, 0))]
+# The owner states the intent that demo-REQ-1's anchor quotes.
+rows = [human("Let's review.", at(9, 0)), human("Log every search.", at(9, 30))]
 if shown == "yes":
     rows.append({"type": "assistant", "timestamp": at(10, 0),
                  "message": {"content": [{"type": "text", "text": "1. demo-REQ-1@1: " + text}]}})
@@ -86,9 +103,10 @@ PY
 transcript "$TMP/bare.jsonl" no
 transcript "$TMP/shown.jsonl" yes
 
-# payload TRANSCRIPT FILE [extra-json]: a Write of the activated record
+# payload TRANSCRIPT FILE [extra-json] [content]: a Write of the record, the activated one by default
 payload() {
-  python3 -I - "$REPO" "$1" "$2" "$(activated)" "${3:-}" <<'PY'
+  local content="${4:-$(activated)}"
+  python3 -I - "$REPO" "$1" "$2" "$content" "${3:-}" <<'PY'
 import json, sys
 repo, t, f, content, extra = sys.argv[1:6]
 p = {"cwd": repo, "session_id": "s1", "transcript_path": t,
@@ -116,6 +134,12 @@ echo "verified_activation"
 run "$(payload "$TMP/shown.jsonl" "$REPO/.claude/requirements.yaml")"
 check "exit 0" '[ "$RC" = 0 ]'
 check "no stderr" '[ -z "$ERR" ]'
+
+echo "unanchored_item_refused"
+run "$(payload "$TMP/shown.jsonl" "$REPO/.claude/requirements.yaml" "" "$(unanchored)")"
+WANT="Loom check intent-apply-gate blocked this. demo-REQ-2's anchor quote \"Log every miss.\" isn't in anything the owner typed on 2026-11-29 in session shown."
+check "exit 2" '[ "$RC" = 2 ]'
+check "line starts with the item" 'printf "%s" "$ERR" | grep -qF "$WANT"'
 
 echo "worker_refused"
 run "$(payload "$TMP/shown.jsonl" "$REPO/.claude/requirements.yaml" '{"agent_id":"a1"}')"
