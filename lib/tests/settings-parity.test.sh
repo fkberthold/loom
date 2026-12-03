@@ -41,8 +41,8 @@
 #   LOOM_SETTINGS_PARITY_SNIPPET  -- snippet path (default: repo snippet)
 #   LOOM_SETTINGS_PARITY_LIVE     -- live settings path
 #                                    (default: $CLAUDE_HOME/settings.json)
-#   LOOM_SETTINGS_PARITY_SKIP_LIVE=1 -- skip ONLY the live-machine gate
-#                                    (the fixtures still run)
+#   LOOM_SETTINGS_PARITY_LIVE_MACHINE=1 -- also check the real
+#                                    $CLAUDE_HOME/settings.json (opt-in)
 #
 # Missing-vs-unreadable policy (asserted below):
 #   * live settings file ABSENT  -> SKIP, exit 0. loom is simply not
@@ -335,18 +335,12 @@ else
 fi
 
 # ----------------------------------------------------------------------
-# 9. THE LIVE GATE — every snippet-registered hook must be registered in
-#    the real ~/.claude/settings.json on THIS machine.
-#
-#    This is the gate the bead exists for. It reads the repo snippet and
-#    the real live settings; any snippet hook the harness would never
-#    run is a defect. Set LOOM_SETTINGS_PARITY_SKIP_LIVE=1 to run only
-#    the fixtures (e.g. when deliberately auditing the fixtures alone).
+# 9. Live-machine check, opt-in. It is opt-in because Loom's hooks moved
+#    into the plugin, so live settings.json no longer registers the
+#    snippet's hooks.
 # ----------------------------------------------------------------------
-echo "==> LIVE GATE: snippet hooks are registered in \$HOME/.claude/settings.json"
-if [ "${LOOM_SETTINGS_PARITY_SKIP_LIVE:-0}" = "1" ]; then
-  echo "  SKIP: LOOM_SETTINGS_PARITY_SKIP_LIVE=1"
-else
+if [ "${LOOM_SETTINGS_PARITY_LIVE_MACHINE:-0}" = "1" ]; then
+  echo "==> LIVE MACHINE (opt-in): snippet hooks are in \$HOME/.claude/settings.json"
   live="${CLAUDE_HOME:-$HOME/.claude}/settings.json"
   run_check "$SNIPPET" "$live"
   if [ "$RC" = "0" ]; then

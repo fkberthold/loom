@@ -22,6 +22,9 @@ set -uo pipefail
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HOOK="$LOOM_ROOT/hooks/workflow-mode-onboarding.sh"
 
+# Load the worktree's lib, not ~/.claude/lib (absent once hooks moved to the plugin).
+export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
+
 passed=0
 failed=0
 
