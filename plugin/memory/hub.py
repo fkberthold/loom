@@ -2,13 +2,13 @@
 import http.client
 import json
 import os
-import subprocess
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Optional
 
 FAT_KB = 60000
+HEALTH_TIMEOUT_S = 2.0  # recovery's poll budget reads this too
 UNIT = os.path.join(".config", "systemd", "user", "mempalace-hub.service")
 
 
@@ -87,8 +87,7 @@ def _find_serverinfo(home: str, palace: str):
     return None
 
 
-def status(home: Optional[str] = None, run=subprocess.run,
-           proc: str = "/proc") -> Status:
+def status(home: Optional[str] = None, proc: str = "/proc") -> Status:
     home = home or os.path.expanduser("~")
     unit = os.path.exists(os.path.join(home, UNIT))
     palace = None
@@ -120,7 +119,7 @@ def status(home: Optional[str] = None, run=subprocess.run,
         pass
     fat = fat_proxies(proc)
     try:
-        with OPENER.open(base + "/healthz", timeout=2) as r:
+        with OPENER.open(base + "/healthz", timeout=HEALTH_TIMEOUT_S) as r:
             if r.status != 200:
                 raise OSError(f"status {r.status}")
     except (OSError, ValueError, http.client.HTTPException) as e:

@@ -1,16 +1,16 @@
 """Restart a down MemPalace hub and give fix steps when that fails."""
 import subprocess
 import time
-from typing import Optional
+from typing import Optional, Tuple
 
-from .hub import status
+from .hub import HEALTH_TIMEOUT_S, Status, status
 
 RESTART = ["systemctl", "--user", "restart", "mempalace-hub.service"]
 RESTART_TEXT = "systemctl --user restart mempalace-hub.service"
 RUNBOOK = "memory-server/docs/upstream-hub.md"
 FAT_PREFIX = "fat mempalace-mcp proxy"
 POLL_S = 0.5
-HEALTH_S = 2.0  # the healthz timeout in hub.status
+HEALTH_S = HEALTH_TIMEOUT_S
 RESTART_TIMEOUT_S = 3.0  # killing systemctl doesn't cancel the systemd job
 
 
@@ -19,7 +19,8 @@ def _fat_only(st) -> bool:
 
 
 def recover(home: Optional[str] = None, run=subprocess.run, sleep=time.sleep,
-            wait_s: float = 6.0, proc: str = "/proc", clock=time.monotonic):
+            wait_s: float = 6.0, proc: str = "/proc", clock=time.monotonic
+            ) -> Tuple[Status, bool]:
     """Restart a down hub. wait_s is the total wall-time budget for the call."""
     start = clock()
     st = status(home=home, proc=proc)

@@ -31,64 +31,47 @@ if not isinstance(ARGS, str):
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-# The spine kills a check at 10 s, so this check stops itself at 9 s.
-# LOOM_MEMORY_BUDGET_S overrides it. It exists only for tests.
-CHECK_BUDGET_S = 9.0
-RECALL_MIN_S = 3.25
-SKIPPED = ("Recall was skipped to stay inside the check's time limit. "
-           "Run /recall <topic> to pull it in.")
-
-
-def budget():
-    try:
-        return float(os.environ["LOOM_MEMORY_BUDGET_S"])
-    except (KeyError, ValueError):
-        return CHECK_BUDGET_S
-
-
-def proc_dir():
-    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
-    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
-    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
-
-
 def owner_query(recall):
-    """With no args, the latest thing the owner typed. '' when there's none."""
+    """With no args, the latest thing the owner typed. '' when there's none.
+
+    Pasted spans are dropped first, so a pasted log doesn't become the query."""
     path = os.environ.get("LOOM_TRANSCRIPT")
     if not path:
         return ""
     sys.path.insert(0, os.path.join(HERE, "..", "spine"))
-    from owner import owner_entries
+    from owner import owner_entries, strip_pasted
     last = ""
     for _ts, text in owner_entries(path):
         last = text
-    return recall.text_query(last) if isinstance(last, str) else ""
+    if not isinstance(last, str):
+        return ""
+    return recall.text_query(strip_pasted(last).replace("\x00", " "))
 
 
 def main():
-    from memory import hub, recall, recovery
-    end = START + budget()
-    st = hub.status(proc=proc_dir())
-    if st.state == "not_set_up":
+    from memory import gate, hub, recall, recovery
+    end = START + gate.budget()
+    st, restarted, blocked = gate.open_hub()
+    if blocked:
+        sys.stderr.write(recovery.down_line(st) + "\n")
+        sys.exit(2)
+    if st.state != "ok":
         return
-    restarted = False
-    if st.state == "down":
-        was = st.detail
-        st, restarted = recovery.recover(proc=proc_dir())
-        if st.state != "ok":
-            sys.stderr.write(recovery.down_line(st) + "\n")
-            sys.exit(2)
-        if restarted:
-            print(f"MemPalace was down ({was}). Loom restarted "
-                  "mempalace-hub.service and it's back.")
-    elif st.state != "ok":
-        return
-    query = recall.text_query(ARGS) if ARGS.strip() else owner_query(recall)
+    if ARGS.strip():
+        query = recall.text_query(ARGS)
+    else:
+        # Reading the transcript can be slow, so look at the clock first.
+        if not os.environ.get("LOOM_TRANSCRIPT"):
+            return
+        if gate.time_left(end) < gate.RECALL_MIN_S:
+            print(gate.SKIPPED)
+            return
+        query = owner_query(recall)
     if not query:
         return
-    remaining = end - time.monotonic()
-    if remaining < RECALL_MIN_S:
-        print(SKIPPED)
+    remaining = gate.time_left(end)
+    if remaining < gate.RECALL_MIN_S:
+        print(gate.SKIPPED)
         return
     try:
         out = recall.recall(st, query, "this brainstorm",
@@ -96,7 +79,7 @@ def main():
     except hub.HubError:
         if restarted:
             # The first search after a restart can be slow, so don't block.
-            print(SKIPPED)
+            print(gate.SKIPPED)
             return
         sys.stderr.write(recovery.down_line(
             hub.Status("down", "the search failed")) + "\n")

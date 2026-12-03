@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from typing import Iterator, List, Optional, Tuple
 
@@ -15,6 +16,17 @@ WRITE_TOOLS = ("mempalace_add_drawer", "mempalace_kg_add",
 DECLINE = "Memory: nothing to save"
 
 SPLIT = re.compile(r"\|\||&&|;|\||\n")
+DECLINE_RE = re.compile(re.escape(DECLINE) + r"(?!\w)")
+FENCE = re.compile(r"(`{3,}|~{3,})")
+
+
+class Expired(Exception):
+    """The caller's deadline passed while a transcript was being read."""
+
+
+def is_decline(text: str) -> bool:
+    """True when text, ignoring leading whitespace, starts with the decline."""
+    return DECLINE_RE.match(text.lstrip()) is not None
 
 
 def _parse(ts) -> Optional[datetime]:
@@ -32,20 +44,26 @@ def _parse(ts) -> Optional[datetime]:
     return dt
 
 
-def _entries(path: str, assistant_only: bool = False
+def _entries(path: str, assistant_only: bool = False, line_ok=None,
+             deadline: Optional[float] = None
              ) -> Iterator[Tuple[datetime, str, dict]]:
     """Yield (time, raw timestamp, entry) for entries with a usable timestamp.
 
     With assistant_only, skip lines without the text "assistant" before
     parsing them. Only assistant entries carry claims, saves and declines,
-    and the skip is about 4 times faster on a big transcript."""
+    and the skip is about 4 times faster on a big transcript. A line that
+    line_ok(line) accepts is parsed anyway. A deadline is a time.monotonic()
+    value. Reading past it raises Expired."""
     try:
         f = open(path, encoding="utf-8", errors="replace")
     except OSError:
         return
     with f:
         for line in f:
-            if assistant_only and '"assistant"' not in line:
+            if deadline is not None and time.monotonic() > deadline:
+                raise Expired()
+            if (assistant_only and '"assistant"' not in line
+                    and not (line_ok and line_ok(line))):
                 continue
             try:
                 e = json.loads(line)
@@ -102,15 +120,18 @@ def _is_write_tool(name) -> bool:
     return any(name == t or name.endswith("__" + t) for t in WRITE_TOOLS)
 
 
-def _first_timestamp(path: str) -> Optional[str]:
-    for _dt, raw, _e in _entries(path):
+def _first_timestamp(path: str, deadline: Optional[float] = None
+                     ) -> Optional[str]:
+    for _dt, raw, _e in _entries(path, deadline=deadline):
         return raw
     return None
 
 
-def task_start(transcript_path: str, bead_id: str) -> Optional[str]:
+def task_start(transcript_path: str, bead_id: str,
+               deadline: Optional[float] = None) -> Optional[str]:
     best = None
-    for dt, raw, e in _entries(transcript_path, assistant_only=True):
+    for dt, raw, e in _entries(transcript_path, assistant_only=True,
+                               deadline=deadline):
         if e.get("type") != "assistant":
             continue
         for b in _blocks(e):
@@ -121,7 +142,7 @@ def task_start(transcript_path: str, bead_id: str) -> Optional[str]:
                     best = (dt, raw)
     if best:
         return best[1]
-    return _first_timestamp(transcript_path)
+    return _first_timestamp(transcript_path, deadline)
 
 
 def transcripts(transcript_path: str) -> List[str]:
@@ -134,23 +155,92 @@ def transcripts(transcript_path: str) -> List[str]:
     return [transcript_path] + subs
 
 
-def saved_since(paths: List[str], since: Optional[str]) -> bool:
+def _failed(block: dict) -> bool:
+    """True when a tool_result reports that its call failed."""
+    if block.get("is_error") is True:
+        return True
+    content = block.get("content")
+    if isinstance(content, list):
+        texts = [b.get("text") for b in content
+                 if isinstance(b, dict) and isinstance(b.get("text"), str)]
+        content = " ".join(texts)
+    if not isinstance(content, str) or not content.lstrip().startswith("{"):
+        return False
+    try:
+        body = json.loads(content)
+    except ValueError:
+        return False
+    return isinstance(body, dict) and (
+        body.get("success") is False or "error" in body)
+
+
+def saved_since(paths: List[str], since: Optional[str],
+                deadline: Optional[float] = None) -> bool:
+    """True when a write tool ran since the task started and didn't fail.
+
+    A write with no result in the transcript yet counts, because a save sent
+    in the same message as the close has no result when the check runs."""
     cutoff = _parse(since)
     for path in paths:
-        for dt, _raw, e in _entries(path, assistant_only=True):
+        pending = {}  # tool_use id -> None, for writes whose result is unseen
+        unnamed = False  # a write with no id, so no result can name it
+
+        def wants(line):
+            return '"tool_result"' in line and any(i in line for i in pending)
+
+        for dt, _raw, e in _entries(path, assistant_only=True, line_ok=wants,
+                                    deadline=deadline):
+            if e.get("type") == "user":
+                for b in _blocks(e):
+                    tid = b.get("tool_use_id")
+                    if b.get("type") == "tool_result" and tid in pending:
+                        if not _failed(b):
+                            return True
+                        del pending[tid]
+                continue
             if e.get("type") != "assistant":
                 continue
             if cutoff is not None and dt < cutoff:
                 continue
             for b in _blocks(e):
                 if b.get("type") == "tool_use" and _is_write_tool(b.get("name")):
-                    return True
+                    tid = b.get("id")
+                    if isinstance(tid, str) and tid:
+                        pending[tid] = None
+                    else:
+                        unnamed = True
+        if unnamed or pending:
+            return True
     return False
 
 
-def declined_since(transcript_path: str, since: Optional[str]) -> bool:
+def _declines(text: str) -> bool:
+    """True when a line of text is the decline, outside any code fence.
+
+    A line indented 4 columns or by a tab is a code block, so it doesn't count."""
+    fence = None
+    for line in text.splitlines():
+        m = FENCE.match(line.lstrip(" "))
+        if m and len(line) - len(line.lstrip(" ")) <= 3:
+            if fence is None:
+                fence = m.group(1)[0]
+            elif m.group(1)[0] == fence:
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        if line.startswith("\t") or len(line) - len(line.lstrip(" ")) >= 4:
+            continue
+        if is_decline(line):
+            return True
+    return False
+
+
+def declined_since(transcript_path: str, since: Optional[str],
+                   deadline: Optional[float] = None) -> bool:
     cutoff = _parse(since)
-    for dt, _raw, e in _entries(transcript_path, assistant_only=True):
+    for dt, _raw, e in _entries(transcript_path, assistant_only=True,
+                                deadline=deadline):
         if e.get("type") != "assistant" or e.get("isSidechain") is not False:
             continue
         if cutoff is not None and dt < cutoff:
@@ -159,6 +249,6 @@ def declined_since(transcript_path: str, since: Optional[str]) -> bool:
             t = b.get("text")
             if b.get("type") != "text" or not isinstance(t, str):
                 continue
-            if any(line.lstrip().startswith(DECLINE) for line in t.splitlines()):
+            if _declines(t):
                 return True
     return False

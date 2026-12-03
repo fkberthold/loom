@@ -14,7 +14,9 @@ class FakeHub:
         self.reply = None  # dict returned as the JSON-RPC body
         self.tool_replies = {}  # tool name -> dict, wins over reply
         self.hang = False
+        self.search_delay = 0  # seconds a search sleeps before it answers
         self.health_failures = 0  # next N /healthz calls answer 500
+        self.health_code = 200  # the status /healthz answers when it's healthy
         self.requests = []  # (path, headers dict, body dict or None)
         hub = self
 
@@ -37,7 +39,7 @@ class FakeHub:
                         hub.health_failures -= 1
                         self._send(500, {})
                     else:
-                        self._send(200, {"ok": True})
+                        self._send(hub.health_code, {"ok": True})
                 else:
                     self._send(404, {})
 
@@ -51,6 +53,8 @@ class FakeHub:
                 if self.path == "/mcp":
                     name = ((body.get("params") or {}).get("name")
                             if isinstance(body, dict) else None)
+                    if name == "mempalace_search":
+                        time.sleep(hub.search_delay)
                     if name in hub.tool_replies:
                         self._send(200, tool_reply(hub.tool_replies[name]))
                     else:

@@ -92,12 +92,16 @@ def render(entries: list, label: str, total: int = 2500, each: int = 400) -> str
     if not entries:
         return ""
     out = HEADER.format(label=label)
+    shown = 0
     for e in entries:
         line = _line(e, each)
         if len(out) + 1 + len(line) > total:
             break
         out += "\n" + line
-    return out
+        shown += 1
+    # A header with no entry under it, or one that passes the total alone,
+    # tells the reader nothing.
+    return out if shown else ""
 
 
 def recall(st: Status, query: str, label: str, total: int = 2500,

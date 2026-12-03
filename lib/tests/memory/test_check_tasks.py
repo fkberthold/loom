@@ -327,6 +327,45 @@ class BrainstormTest(Base):
         self.assertEqual(r.returncode, 2)
         self.assertTrue(r.stderr.startswith("MemPalace is down"))
 
+    def test_brainstorm_skipped_for_time(self):
+        self.hub_up()
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming",
+                                                  "memory in loom"), budget=3.0)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout.strip(), SKIPPED)
+        self.assertEqual(self.queries(), [])
+
+    def test_brainstorm_empty_args_skipped_for_time_before_reading_transcript(self):
+        self.hub_up()
+        # With 3 seconds of budget the skip line prints even though the
+        # transcript holds a query, so the clock is read before the transcript.
+        t = self.transcript([self.owner_line("memory in loom please")])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", ""),
+                           transcript=t, budget=3.0)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout.strip(), SKIPPED)
+        self.assertEqual(self.queries(), [])
+
+    def test_brainstorm_empty_args_drops_pasted_spans(self):
+        self.hub_up()
+        self.fake.set_results([entry(1, "alpha")])
+        msg = ('fix the hub <pasted_content id="1">TRACEBACK noise</pasted_content '
+               'id="1"> before friday')
+        t = self.transcript([self.owner_line(msg)])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", ""),
+                           transcript=t)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(self.queries(), ["fix the hub before friday"])
+
+    def test_brainstorm_empty_args_all_pasted_skips_recall(self):
+        self.hub_up()
+        msg = '<pasted_content id="1">only a log</pasted_content id="1">'
+        t = self.transcript([self.owner_line(msg)])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", ""),
+                           transcript=t)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(self.queries(), [])
+
     def test_brainstorm_search_error_after_restart_skips_recall(self):
         fakehub.write_home(self.home, unit=True)
         self.fake_systemctl(starts_hub=self.fake.port)
@@ -526,6 +565,82 @@ class CloseTest(Base):
             CLOSE, cmd('echo \'bd close loom-a --reason "Memory: nothing to save"\''),
             transcript=t)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_bare_second_close_of_the_same_id_is_not_covered(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        c = ('bd close loom-a --reason "Memory: nothing to save, x" '
+             '&& bd close loom-a')
+        r = self.run_check(CLOSE, cmd(c), transcript=t)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stderr.strip(), deny_line("loom-a"))
+
+    def test_every_close_of_the_same_id_with_a_decline_passes(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        c = ('bd close loom-a --reason "Memory: nothing to save, x" '
+             '&& bd close loom-a -r "Memory: nothing to save, y"')
+        r = self.run_check(CLOSE, cmd(c), transcript=t)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_echoed_decline_before_the_close_still_denies(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('echo "Memory: nothing to save" && bd close loom-a'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+
+    def test_decline_in_notes_still_denies(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --notes "Memory: nothing to save, x"'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+
+    def test_decline_mid_reason_still_denies(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --reason "Done. Memory: nothing to save, x"'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+
+    def test_decline_text_without_a_word_boundary_still_denies(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --reason "Memory: nothing to saved"'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+
+    def test_reason_file_and_session_values_are_not_ids(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a", extra=[self.save()]))
+        for c in ("bd close loom-a --reason-file loom-notes",
+                  "bd close loom-a --session loom-other",
+                  "bd close --session loom-other loom-a"):
+            r = self.run_check(CLOSE, cmd(c), transcript=t)
+            self.assertEqual((r.returncode, r.stderr), (0, ""), c)
+
+    def test_failed_save_does_not_pass_the_close(self):
+        self.hub_up()
+        failed = [asst(T2, [{"type": "tool_use", "id": "t1",
+                             "name": "mcp__mempalace__mempalace_add_drawer",
+                             "input": {}}]),
+                  {"type": "user", "timestamp": T2, "message": {"content": [
+                      {"type": "tool_result", "tool_use_id": "t1",
+                       "is_error": True, "content": "boom"}]}}]
+        t = self.transcript(self.claimed("loom-a", extra=failed))
+        r = self.run_check(CLOSE, cmd("bd close loom-a"), transcript=t)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stderr.strip(), deny_line("loom-a"))
+
+    def test_close_docstring_fits_79_columns(self):
+        with open(CLOSE) as f:
+            for n, line in enumerate(f, 1):
+                self.assertLessEqual(len(line.rstrip("\n")), 79, f"line {n}")
 
     def test_reason_decline_does_not_wait_for_the_retry(self):
         self.hub_up()

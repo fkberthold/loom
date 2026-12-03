@@ -64,6 +64,25 @@ class HubTest(unittest.TestCase):
         st = self.status()
         self.assertEqual(st.base_url, f"http://127.0.0.1:{self.fake.port}")
 
+    def test_ipv6_host_is_bracketed_in_the_base_url(self):
+        fakehub.write_home(self.home, port=self.fake.port, host="::1")
+        st = self.status()
+        self.assertEqual(st.base_url, f"http://[::1]:{self.fake.port}")
+
+    def test_down_when_healthz_answers_a_non_200_success(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        self.fake.health_code = 202
+        st = self.status()
+        self.assertEqual(st.state, "down")
+        self.assertIn("health check failed", st.detail)
+
+    def test_status_takes_no_run_argument(self):
+        with self.assertRaises(TypeError):
+            hub.status(home=self.home, run=None, proc=self.empty_proc)
+
+    def test_healthz_timeout_is_one_named_constant(self):
+        self.assertEqual(hub.HEALTH_TIMEOUT_S, 2.0)
+
     def test_token_sent_when_present(self):
         fakehub.write_home(self.home, port=self.fake.port, token="s3cret")
         self.fake.set_results([])

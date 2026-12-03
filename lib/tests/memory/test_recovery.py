@@ -10,7 +10,7 @@ ROOT = os.path.join(HERE, "..", "..", "..")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "plugin"))
 
-from memory import hub, recovery  # noqa: E402
+from memory import gate, hub, recovery  # noqa: E402
 import fakehub  # noqa: E402
 
 RESTART = ["systemctl", "--user", "restart", "mempalace-hub.service"]
@@ -144,6 +144,23 @@ class RecoveryTest(unittest.TestCase):
                     wait_s=wait_s, proc=self.proc, clock=self.clock)
             self.assertEqual((st.state, restarted), ("down", True))
             self.assertLessEqual(self.now, wait_s + 0.5)
+
+    def test_health_wait_is_the_hub_timeout(self):
+        self.assertIs(recovery.HEALTH_S, hub.HEALTH_TIMEOUT_S)
+
+    def test_default_wait_fits_inside_the_spine_kill(self):
+        import inspect
+        wait_s = inspect.signature(recovery.recover).parameters["wait_s"].default
+        # The first status call and the restart both run inside the wait.
+        self.assertLessEqual(
+            hub.HEALTH_TIMEOUT_S + recovery.RESTART_TIMEOUT_S, wait_s)
+        # The checks stop at 9 s and the spine kills at 10 s.
+        spine_kill_s = 10.0
+        self.assertLess(wait_s, gate.CHECK_BUDGET_S)
+        self.assertLess(gate.CHECK_BUDGET_S, spine_kill_s)
+
+    def test_recover_is_annotated(self):
+        self.assertIn("return", recovery.recover.__annotations__)
 
     def test_restart_timeout_is_short(self):
         self.assertLessEqual(recovery.RESTART_TIMEOUT_S, 3.0)

@@ -187,13 +187,46 @@ class CheckSessionTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout.strip(), SKIPPED)
 
-    def test_recall_skipped_when_budget_spent_after_bd(self):
+    def test_recall_skipped_when_budget_spent_after_the_first_bead(self):
+        # A slow search spends the budget, so the second bead is skipped.
+        # Only the search is slow here, so a slow bd on a loaded box can't
+        # tip the result. The old version leaned on bd taking 1.3 s of a
+        # 1.5 s window.
         fakehub.write_home(self.home, port=self.fake.port)
         self.fake.set_results([entry(1, "alpha")])
-        self.fake_bd([bead(1, "2026-12-03T10:00:00Z")], delay=1.3)
-        r = self.run_check(budget=4.5)
+        self.fake.search_delay = 2.5
+        self.fake_bd([bead(1, "2026-12-03T10:00:00Z"),
+                      bead(2, "2026-12-03T09:00:00Z")])
+        r = self.run_check(budget=5.6)
         self.assertEqual(r.returncode, 0)
-        self.assertEqual(r.stdout.strip(), SKIPPED)
+        self.assertIn("Memory for bead loom-1,", r.stdout)
+        self.assertTrue(r.stdout.strip().endswith(SKIPPED))
+
+    def test_bead_without_an_id_is_not_labelled_none(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        self.fake.set_results([entry(1, "alpha")])
+        b = bead(1, "2026-12-03T10:00:00Z")
+        b["id"] = None
+        self.fake_bd([b])
+        r = self.run_check()
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("None", r.stdout)
+        self.assertIn("Memory for a bead in flight,", r.stdout)
+
+    def test_a_broken_memory_module_fails_open(self):
+        plugin = os.path.join(self._tmp.name, "plugin")
+        shutil.copytree(os.path.join(ROOT, "plugin", "memory"),
+                        os.path.join(plugin, "memory"))
+        os.makedirs(os.path.join(plugin, "checks"))
+        check = os.path.join(plugin, "checks", "25-memory-session.py")
+        shutil.copy(CHECK, check)
+        with open(os.path.join(plugin, "memory", "hub.py"), "w") as f:
+            f.write("def broken(:\n")
+        env = {"HOME": self.home, "PATH": self.bin,
+               "LOOM_REPO_ROOT": self.repo, "LOOM_MEMORY_PROC": self.proc}
+        r = subprocess.run([sys.executable, "-I", check], input="{}",
+                           capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
 
 if __name__ == "__main__":
