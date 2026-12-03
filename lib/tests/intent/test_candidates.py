@@ -96,7 +96,7 @@ class Message(unittest.TestCase):
     def test_message_caps_long_lists(self):
         ids = [f"x-REQ-{i}" for i in range(1, 13)]
         out = candidates.message(ids, [], cap=10)
-        names = ", ".join(ids[:9]) + ", " + ids[9] + ", and 2 more"
+        names = ", ".join(ids[:10]) + " and 2 more"
         self.assertEqual(out, WAIT.format(names))
 
 

@@ -15,10 +15,10 @@ def waiting(rec: dict) -> tuple:
 
 def _join(names: list, more: int) -> str:
     if more:
-        return ", ".join(names) + f", and {more} more"
+        return ", ".join(names) + f" and {more} more"
     if len(names) <= 2:
         return " and ".join(names)
-    return ", ".join(names[:-1]) + ", and " + names[-1]
+    return ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def message(ids: list, terms: list, session_id: Optional[str] = None, cap: int = 10) -> str:
