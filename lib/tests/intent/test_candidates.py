@@ -1,0 +1,128 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "plugin", "intent"))
+CHECK = os.path.join(ROOT, "plugin", "checks", "20-intent-candidates.py")
+
+import candidates  # noqa: E402
+
+SESSION = "Anchors captured in this session name it in `where` as `session {}`."
+WAIT = ("Requirement candidates wait for the owner's yes/no: {}. Bring them to "
+        "the owner at the end of the current task, with each one's exact text.")
+
+RECORD = """project: demo
+budget: 40
+glossary:
+  - term: FOO
+    status: proposed
+    definition: A thing.
+requirements:
+  - id: demo-REQ-1
+    status: active
+  - id: demo-REQ-2
+    status: proposed
+  - id: demo-REQ-3
+    status: proposed
+  - id: demo-REQ-4
+    status: retired
+"""
+
+ONE = """project: demo
+budget: 40
+glossary: []
+requirements:
+  - id: demo-REQ-2
+    status: proposed
+"""
+
+NONE = """project: demo
+budget: 40
+glossary: []
+requirements:
+  - id: demo-REQ-1
+    status: active
+"""
+
+
+def run_check(text, session="abc", path=None):
+    with tempfile.TemporaryDirectory() as d:
+        if text is not None:
+            os.makedirs(os.path.join(d, ".claude"))
+            with open(os.path.join(d, ".claude", "requirements.yaml"), "w") as f:
+                f.write(text)
+        env = dict(os.environ, LOOM_REPO_ROOT=d)
+        if path is not None:
+            env["PATH"] = path
+        payload = json.dumps({"session_id": session} if session else {})
+        return subprocess.run([sys.executable, "-I", CHECK], input=payload,
+                              capture_output=True, text=True, env=env)
+
+
+class Waiting(unittest.TestCase):
+    def test_waiting_lists_proposed_only(self):
+        rec = {
+            "glossary": [{"term": "FOO", "status": "proposed"},
+                         {"term": "BAR", "status": "active"}],
+            "requirements": [
+                {"id": "a-REQ-1", "status": "active"},
+                {"id": "a-REQ-2", "status": "proposed"},
+                {"id": "a-REQ-3", "status": "proposed"},
+                {"id": "a-REQ-4", "status": "retired"}],
+        }
+        self.assertEqual(candidates.waiting(rec), (["a-REQ-2", "a-REQ-3"], ["FOO"]))
+
+
+class Message(unittest.TestCase):
+    def test_message_empty_when_none(self):
+        self.assertEqual(candidates.message([], []), "")
+
+    def test_message_session_line(self):
+        self.assertEqual(candidates.message([], [], session_id="abc"), SESSION.format("abc"))
+
+    def test_message_names_items_and_terms(self):
+        self.assertEqual(candidates.message(["loom-REQ-47"], ["FOO"]),
+                         WAIT.format("loom-REQ-47 and the term FOO"))
+
+    def test_message_session_then_candidates(self):
+        self.assertEqual(candidates.message(["x-REQ-1"], [], session_id="s1"),
+                         SESSION.format("s1") + "\n" + WAIT.format("x-REQ-1"))
+
+    def test_message_caps_long_lists(self):
+        ids = [f"x-REQ-{i}" for i in range(1, 13)]
+        out = candidates.message(ids, [], cap=10)
+        names = ", ".join(ids[:9]) + ", " + ids[9] + ", and 2 more"
+        self.assertEqual(out, WAIT.format(names))
+
+
+class Check(unittest.TestCase):
+    def test_check_silent_without_record(self):
+        p = run_check(None)
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+    def test_check_silent_on_bad_yaml(self):
+        p = run_check("a: [unclosed\n  - : :\n")
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        with tempfile.TemporaryDirectory() as empty:
+            p = run_check(RECORD, path=empty)
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+    def test_check_prints_message(self):
+        p = run_check(ONE)
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(p.stdout.rstrip("\n"),
+                         SESSION.format("abc") + "\n" + WAIT.format("demo-REQ-2"))
+
+    def test_check_prints_session_line_alone(self):
+        p = run_check(NONE)
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(p.stdout.rstrip("\n"), SESSION.format("abc"))
+
+
+if __name__ == "__main__":
+    unittest.main()
