@@ -237,13 +237,24 @@ def problems(rec, rules_text=None):
             _item(it, i, rec.get("project"), terms, items, seen, out)
         else:
             out.append(f"requirements[{i}]: isn't a mapping")
-    n_active = sum(1 for it in reqs if isinstance(it, dict) and it.get("status") == "active")
-    if _int(rec.get("budget")) and n_active > rec["budget"]:
-        out.append(f"record: {n_active} active items exceed budget {rec['budget']}")
     if rules_text is not None and not out and rules_text != generate.render(rec):
         out.append("generated file is stale. Stage .claude/requirements.yaml and commit, "
                    "and the pre-commit regenerates it.")
     return out
+
+
+def warnings(rec):
+    """Advisory lines that never gate. Today that's the budget."""
+    if not isinstance(rec, dict) or not _int(rec.get("budget")):
+        return []
+    reqs = rec.get("requirements")
+    if not isinstance(reqs, list):
+        return []
+    n = sum(1 for it in reqs if isinstance(it, dict) and it.get("status") == "active")
+    if n > rec["budget"]:
+        return [f"record: {n} active items exceed budget {rec['budget']}. "
+                "Check that each still sits at the owner's altitude."]
+    return []
 
 
 def flags(rec):
@@ -298,6 +309,12 @@ def main(argv):
         return 1
     for p in probs:
         print(p)
+    try:
+        for w in warnings(rec):
+            print("warning: " + w)
+    except Exception as e:  # backstop, a warning never crashes the CLI
+        print(f"check.py crashed: {type(e).__name__}: {e}")
+        return 1
     return 1 if probs else 0
 
 
