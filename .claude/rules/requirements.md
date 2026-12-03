@@ -33,3 +33,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-52@1 (ears, owner): The LOOM WORKFLOW shall give Frank a slash command that pulls memory on a topic into the SESSION.
 - loom-REQ-53@1 (ears, agreed): When the LOOM WORKFLOW saves memory at the end of a TASK, the SESSION shall tell Frank in one line what it saved.
 - loom-REQ-54@1 (ears, agreed): When a newer decision or fact replaces a remembered one, the LOOM WORKFLOW shall mark the older one as replaced in the LIVE PALACE.
+- loom-REQ-55@1 (ears, agreed): When the SESSION acts on a remembered detail, the SESSION shall first check it against the code or the record.
+- loom-REQ-56@1 (ears, owner): If the LIVE PALACE is down, then the LOOM WORKFLOW shall treat it as a blocker until it is fixed.
+- loom-REQ-57@1 (ears, owner): If the LIVE PALACE is down, then the LOOM WORKFLOW shall run its stock recovery routines and give Frank instructions to fix it when they fail.
+- loom-REQ-58@1 (ears, owner): The LOOM WORKFLOW shall bring its memory behavior to every repo that runs the current Loom.
+- loom-REQ-59@1 (ears, agreed): If the machine has no LIVE PALACE configured, then the LOOM WORKFLOW shall report memory as not set up and let tasks proceed.

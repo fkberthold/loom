@@ -809,3 +809,58 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}
+  - id: loom-REQ-55
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "When the SESSION acts on a remembered detail, the SESSION shall first check it against the code or the record."
+    anchor: {quote: "I agree on your proposal as being reasonable", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's staleness proposal"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
+  - id: loom-REQ-56
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "If the LIVE PALACE is down, then the LOOM WORKFLOW shall treat it as a blocker until it is fixed."
+    anchor: {quote: "require that we fix MemPalace and count it as a blocker if its down", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
+  - id: loom-REQ-57
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "If the LIVE PALACE is down, then the LOOM WORKFLOW shall run its stock recovery routines and give Frank instructions to fix it when they fail."
+    anchor: {quote: "have stock routines built in, down to when it fails, when possible, giving instructions on what to do to fix it", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
+  - id: loom-REQ-58
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "The LOOM WORKFLOW shall bring its memory behavior to every repo that runs the current Loom."
+    anchor: {quote: "any system running the current Loom should have what Loom is using", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
+  - id: loom-REQ-59
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "If the machine has no LIVE PALACE configured, then the LOOM WORKFLOW shall report memory as not set up and let tasks proceed."
+    anchor: {quote: "I agree on your pick.", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's proposal for machines without the hub"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
