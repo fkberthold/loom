@@ -106,6 +106,20 @@ def owner_entries(transcript_path):
             yield row
 
 
+_PASTED = re.compile(
+    r'<pasted_content id="([^"]*)">.*?</pasted_content id="\1">', re.DOTALL)
+
+
+def strip_pasted(text):
+    """Remove each pasted span, matched by its id, and return the rest."""
+    return _PASTED.sub("", text)
+
+
+def session_path(current_path, session_id):
+    """The transcript for session_id, in the same folder as current_path."""
+    return os.path.join(os.path.dirname(current_path), session_id + ".jsonl")
+
+
 def _norm(s):
     return " ".join(s.split()).casefold()
 
@@ -129,7 +143,7 @@ def _local_date(ts):
     return ts.astimezone().strftime("%Y-%m-%d")
 
 
-def _said(rows, quote, after, on_date):
+def _said(rows, quote, after, on_date, before=None):
     """Match quote in rows of (timestamp, local date, folded text)."""
     m = _matcher(quote)
     if m is None:
@@ -137,8 +151,13 @@ def _said(rows, quote, after, on_date):
     bound = parse_ts(after) if after is not None else None
     if after is not None and bound is None:
         return False
+    limit = parse_ts(before) if before is not None else None
+    if before is not None and limit is None:
+        return False
     for ts, day, folded in rows:
         if bound is not None and (ts is None or ts <= bound):
+            continue
+        if limit is not None and (ts is None or ts >= limit):
             continue
         if on_date is not None and day != on_date:
             continue
@@ -161,13 +180,17 @@ def _latest(rows, needle):
     return best
 
 
-def _owner_rows(transcript_path):
+def _owner_rows(transcript_path, typed_only=False):
     for ts, text in owner_entries(transcript_path):
+        if typed_only:
+            text = strip_pasted(text)
         yield ts, _local_date(ts) if ts is not None else None, _norm(text)
 
 
-def owner_said(transcript_path, quote, after, on_date=None):
-    return _said(_owner_rows(transcript_path), quote, after, on_date)
+def owner_said(transcript_path, quote, after, on_date=None, before=None,
+               typed_only=False):
+    return _said(_owner_rows(transcript_path, typed_only), quote, after,
+                 on_date, before)
 
 
 def latest_showing(transcript_path, needle):
@@ -195,7 +218,10 @@ class Transcript:
     """
 
     def __init__(self, transcript_path):
+        self.path = transcript_path
         self.owners = []
+        self.owners_typed = []
+        self.owner_raws = []
         self.assistants = []
         origin = source = False
         for e in _read(transcript_path):
@@ -205,8 +231,10 @@ class Transcript:
             row = _owner_row(e)
             if row is not None:
                 ts, text = row
-                self.owners.append(
-                    (ts, _local_date(ts) if ts is not None else None, _norm(text)))
+                day = _local_date(ts) if ts is not None else None
+                self.owners.append((ts, day, _norm(text)))
+                self.owners_typed.append((ts, day, _norm(strip_pasted(text))))
+                self.owner_raws.append(e.get("timestamp"))
                 continue
             row = _assistant_row(e)
             if row is not None and row[1] is not None:
@@ -215,8 +243,26 @@ class Transcript:
                     self.assistants.append((row[0], row[1], folded))
         self.format_ok = origin and source
 
-    def owner_said(self, quote, after, on_date=None):
-        return _said(self.owners, quote, after, on_date)
+    def owner_said(self, quote, after=None, on_date=None, before=None,
+                   typed_only=False):
+        rows = self.owners_typed if typed_only else self.owners
+        return _said(rows, quote, after, on_date, before)
+
+    def owner_said_when(self, quote, on_date=None, typed_only=False):
+        """The raw timestamp of the earliest owner row matching quote, or None."""
+        m = _matcher(quote)
+        if m is None:
+            return None
+        rows = self.owners_typed if typed_only else self.owners
+        best, best_dt = None, None
+        for raw, (ts, day, folded) in zip(self.owner_raws, rows):
+            if ts is None or (on_date is not None and day != on_date):
+                continue
+            if not _hit(m, folded):
+                continue
+            if best_dt is None or ts < best_dt:
+                best, best_dt = raw, ts
+        return best
 
     def latest_showing(self, needle):
         return _latest(self.assistants, needle)

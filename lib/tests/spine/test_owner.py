@@ -223,6 +223,58 @@ class LatestShowingTest(unittest.TestCase):
         self.assertFalse(owner.owner_said(self.p, "approved", None))
 
 
+class AnchorHelpersTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.p = os.path.join(self.tmp.name, "t.jsonl")
+
+    def test_strip_pasted_removes_matched_span(self):
+        out = owner.strip_pasted('a <pasted_content id="7">secret</pasted_content id="7"> b')
+        self.assertNotIn("secret", out)
+        self.assertIn("a", out)
+        self.assertIn("b", out)
+
+    def test_strip_pasted_leaves_unmatched_ids(self):
+        text = 'a <pasted_content id="7">secret</pasted_content id="8"> b'
+        self.assertEqual(owner.strip_pasted(text), text)
+
+    def test_owner_said_typed_only_skips_paste(self):
+        write_transcript(self.p, [human(
+            'x <pasted_content id="3">ship it</pasted_content id="3"> y')])
+        self.assertTrue(owner.owner_said(self.p, "ship it", None))
+        self.assertFalse(owner.owner_said(self.p, "ship it", None, typed_only=True))
+        t = owner.Transcript(self.p)
+        self.assertTrue(t.owner_said("ship it", None))
+        self.assertFalse(t.owner_said("ship it", None, typed_only=True))
+
+    def test_owner_said_before_bound(self):
+        write_transcript(self.p, [human("go", ts="2026-11-27T10:00:00Z")])
+        self.assertTrue(owner.owner_said(self.p, "go", None, before="2026-11-27T11:00:00Z"))
+        self.assertFalse(owner.owner_said(self.p, "go", None, before="2026-11-27T09:00:00Z"))
+        self.assertFalse(owner.owner_said(self.p, "go", None, before="2026-11-27T10:00:00Z"))
+        t = owner.Transcript(self.p)
+        self.assertTrue(t.owner_said("go", None, before="2026-11-27T11:00:00Z"))
+        self.assertFalse(t.owner_said("go", None, before="2026-11-27T09:00:00Z"))
+
+    def test_owner_said_when_earliest(self):
+        write_transcript(self.p, [
+            human("go now", ts="2026-11-27T12:00:00Z"),
+            human("go", ts="2026-11-27T10:00:00Z"),
+        ])
+        t = owner.Transcript(self.p)
+        self.assertEqual(t.owner_said_when("go"), "2026-11-27T10:00:00Z")
+        self.assertIsNone(t.owner_said_when("stop"))
+
+    def test_session_path_same_folder(self):
+        self.assertEqual(owner.session_path("/p/proj/abc.jsonl", "def"),
+                         "/p/proj/def.jsonl")
+
+    def test_transcript_keeps_path(self):
+        write_transcript(self.p, [human("go")])
+        self.assertEqual(owner.Transcript(self.p).path, self.p)
+
+
 class TranscriptTest(unittest.TestCase):
     """The one-pass reader answers as the per-call helpers do (I1)."""
 
