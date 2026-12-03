@@ -307,13 +307,14 @@ echo "==> 8. Fail-open paths: no bd on PATH, and a non-git cwd"
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 
+# Run the hook via "$BASH" (absolute), since bash is not in /usr/bin or /bin on NixOS.
 # bd absent -> cannot know whether a bead is claimed -> stay silent.
 EMPTY_BIN=$(mktemp -d)
 payload=$(python3 -c '
 import json, sys
 print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
 ')
-out=$(cd "$MAIN" && env PATH="$EMPTY_BIN:/usr/bin:/bin" bash "$HOOK" <<<"$payload" 2>&1); rc=$?
+out=$(cd "$MAIN" && env PATH="$EMPTY_BIN:/usr/bin:/bin" "$BASH" "$HOOK" <<<"$payload" 2>&1); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "bd absent: hook fails open"
 else
