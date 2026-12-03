@@ -27,6 +27,12 @@ SCHEMA="$LOOM_ROOT/references/project-constitution.schema.json"
 passed=0
 failed=0
 
+skipped=0
+skip() { echo "  SKIP: $1"; skipped=$((skipped + 1)); }
+
+# have_py_module <module>: true when python3 can import it.
+have_py_module() { python3 -c "import $1" >/dev/null 2>&1; }
+
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
@@ -136,7 +142,9 @@ assert_contains "schema canonical_commands declares deploy" "$SCHEMA" \
 #     This is RED against a schema whose canonical_commands has
 #     additionalProperties:false and no deploy property.
 echo "==> minimal front-matter with deploy validates against schema"
-if python3 -c "
+if ! have_py_module jsonschema; then
+  skip "front-matter with canonical_commands.deploy validates (python module jsonschema missing, needed for schema validation)"
+elif python3 -c "
 import json, sys
 import jsonschema
 schema = json.load(open('$SCHEMA'))
@@ -150,7 +158,7 @@ doc = {
   },
 }
 jsonschema.validate(doc, schema)
-" 2>/dev/null; then
+"; then
   pass "front-matter with canonical_commands.deploy validates"
 else
   fail "front-matter with canonical_commands.deploy validates" \
@@ -162,7 +170,11 @@ fi
 #     front-matter block (between the first two '---' fences) and runs
 #     jsonschema.validate.
 echo "==> loom dogfood constitution validates against schema (deploy present)"
-if python3 -c "
+if ! have_py_module jsonschema; then
+  skip "loom dogfood validates with canonical_commands.deploy present (python module jsonschema missing, needed for schema validation)"
+elif ! have_py_module yaml; then
+  skip "loom dogfood validates with canonical_commands.deploy present (python module yaml missing, needed for schema validation)"
+elif python3 -c "
 import json, sys
 import yaml, jsonschema
 text = open('$SAMPLE').read()
@@ -174,7 +186,7 @@ schema = json.load(open('$SCHEMA'))
 jsonschema.validate(fm, schema)
 cc = fm.get('canonical_commands', {})
 assert 'deploy' in cc, 'dogfood canonical_commands missing deploy key'
-" 2>/dev/null; then
+"; then
   pass "loom dogfood validates with canonical_commands.deploy present"
 else
   fail "loom dogfood validates with canonical_commands.deploy present" \
@@ -193,5 +205,5 @@ assert_contains "template documents workflow.json .deploy deprecation" \
 # Summary
 # =====================================================================
 echo
-echo "Tests: $passed passed, $failed failed"
+echo "Tests: $passed passed, $failed failed, $skipped skipped"
 [ "$failed" -eq 0 ]
