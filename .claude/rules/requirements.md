@@ -16,13 +16,15 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - **DOLT STORE**: The Dolt-backed memory server loom moved to on 2026-07-09. It runs as `loom-memory-server.service` and keeps its data in `~/.loom-memory-server`.
 - **LOADER**: The migration step that fills the live palace from the Dolt store and the old palace, in upstream's native shape.
 - **ROOM MAP**: The file `~/mempalace-trial/migration/rooms-map.json`. It maps the Dolt store's wings and rooms onto fewer wings and rooms for the live palace.
-- **LIZA CONTENT**: Every Liza wing. That's `liza`, `liza_current` and every other liza-family wing, the Liza fact wings (`sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal`, `pataphysics`) and the Dolt store's `liza_base` wing.
+- **LIZA CONTENT**: Anything from the Liza project: its wings, its drawers and the knowledge-graph facts about it.
 - **ARCHIVE**: The compressed exports and tarball that keep everything outside the live palace recoverable.
 - **CUTOVER**: The step that points config and every session at the hub. It ends by retiring the Dolt store after a burn-in on real sessions.
 - **CLEANUP**: The old-store cleanup after cutover. It removes old data from `~/.mempalace` once Frank confirms.
 - **MIGRATION**: The whole move of loom's memory from the Dolt store to the hub, from install through cleanup.
 - **SKILL**: A Loom revival skill that searches memory.
 - **REVIVAL**: The later plan that brings Loom's workflow back one piece at a time, after the store has run well for a while.
+- **MEMORY STORE**: Any store that holds or held loom's memory: the live palace, the old palace, the Dolt store and the archive.
+- **LOOM WORKFLOW**: Loom's skills, hooks, checks and processes, in any project that uses Loom.
 
 ## Active requirements
 
@@ -66,3 +68,5 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-38@1 (ears, agreed): The MIGRATION shall not delete `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so.
 - loom-REQ-39@1 (ears, agreed): The MIGRATION shall not lose a decision drawer to a dedup or merge pass.
 - loom-REQ-40@1 (ears, agreed): The REVIVAL shall move explorations to an `explorations` room in the same commit that changes `lib/tests/loom-exploration-tag-discovery.test.sh`.
+- loom-REQ-41@1 (ears, agreed): The SESSION shall pull up relevant memory at least as well as sessions did before the move to Dolt.
+- loom-REQ-42@1 (ears, agreed): The LIVE PALACE shall be one shared store, free of the corruption, hangs and bloat that drove Frank off the original MemPalace.

@@ -52,10 +52,11 @@ glossary:
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
   - term: LIZA CONTENT
     status: active
-    definition: "Every Liza wing. That's `liza`, `liza_current` and every other liza-family wing, the Liza fact wings (`sir`, `relationships`, `jen`, `people`, `world`, `technical`, `preferences`, `temporal`, `pataphysics`) and the Dolt store's `liza_base` wing."
+    definition: "Anything from the Liza project: its wings, its drawers and the knowledge-graph facts about it."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: update, reason: "intent capture record move, batch 1: covers Liza's KG facts too", reply: {text: "All look correct to me.", date: 2026-12-03}}
   - term: ARCHIVE
     status: active
     definition: "The compressed exports and tarball that keep everything outside the live palace recoverable."
@@ -92,6 +93,18 @@ glossary:
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+  - term: MEMORY STORE
+    status: active
+    definition: "Any store that holds or held loom's memory: the live palace, the old palace, the Dolt store and the archive."
+    history:
+      - {date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
+  - term: LOOM WORKFLOW
+    status: active
+    definition: "Loom's skills, hooks, checks and processes, in any project that uses Loom."
+    history:
+      - {date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
 requirements:
   - id: loom-REQ-1
     type: ears
@@ -533,3 +546,25 @@ requirements:
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
+  - id: loom-REQ-41
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The SESSION shall pull up relevant memory at least as well as sessions did before the move to Dolt."
+    anchor: {quote: "That feels right, and covers us for the switch over.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's wording: Claude remembers what matters at least as well as before the Dolt move"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
+  - id: loom-REQ-42
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The LIVE PALACE shall be one shared store, free of the corruption, hangs and bloat that drove Frank off the original MemPalace."
+    anchor: {quote: "That feels right, and covers us for the switch over.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's wording: one shared memory store, without the corruption, hangs and bloat that drove Frank off the original"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
