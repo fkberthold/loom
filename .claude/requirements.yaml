@@ -754,3 +754,58 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 1", reply: {text: "Your picks on all.", date: 2026-12-03}}
+  - id: loom-REQ-50
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The LOOM WORKFLOW shall not save raw conversation to the LIVE PALACE."
+    anchor: {quote: "I think that looks right in general.", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's line that raw conversation is left out"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}
+  - id: loom-REQ-51
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When Frank mentions something the SESSION does not hold, the SESSION shall pull up the memory from the LIVE PALACE on the fly."
+    anchor: {quote: "I mention something that wasn't recent in that session and it needs to pull up a memory on the fly", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}
+  - id: loom-REQ-52
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "The LOOM WORKFLOW shall give Frank a slash command that pulls memory on a topic into the SESSION."
+    anchor: {quote: "Maybe it would be best done as a slash command, so I can pull context in when needed.", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}
+  - id: loom-REQ-53
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "When the LOOM WORKFLOW saves memory at the end of a TASK, the SESSION shall tell Frank in one line what it saved."
+    anchor: {quote: "I agree on your call.", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's pick: Claude decides what to save and tells Frank in a line"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}
+  - id: loom-REQ-54
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "When a newer decision or fact replaces a remembered one, the LOOM WORKFLOW shall mark the older one as replaced in the LIVE PALACE."
+    anchor: {quote: "I agree on your proposal as being reasonable", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's staleness proposal"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 2", reply: {text: "accept all", date: 2026-12-03}}

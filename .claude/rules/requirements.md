@@ -28,3 +28,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-47@1 (ears, owner): When a TASK starts, the LOOM WORKFLOW shall pull the memory relevant to that TASK from the LIVE PALACE into the SESSION.
 - loom-REQ-48@1 (ears, owner): When a TASK ends, the LOOM WORKFLOW shall save the TASK's important details to the LIVE PALACE so they carry across sessions and tasks.
 - loom-REQ-49@1 (ears, agreed): When the LOOM WORKFLOW saves a TASK's important details, the LOOM WORKFLOW shall save decisions with their reasons, failures with their fixes, standing preferences and where things live.
+- loom-REQ-50@1 (ears, agreed): The LOOM WORKFLOW shall not save raw conversation to the LIVE PALACE.
+- loom-REQ-51@1 (ears, owner): When Frank mentions something the SESSION does not hold, the SESSION shall pull up the memory from the LIVE PALACE on the fly.
+- loom-REQ-52@1 (ears, owner): The LOOM WORKFLOW shall give Frank a slash command that pulls memory on a topic into the SESSION.
+- loom-REQ-53@1 (ears, agreed): When the LOOM WORKFLOW saves memory at the end of a TASK, the SESSION shall tell Frank in one line what it saved.
+- loom-REQ-54@1 (ears, agreed): When a newer decision or fact replaces a remembered one, the LOOM WORKFLOW shall mark the older one as replaced in the LIVE PALACE.
