@@ -58,11 +58,12 @@ glossary:
       - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: LIZA CONTENT
     status: active
-    definition: "Anything from the Liza project: its wings, its drawers and the knowledge-graph facts about it."
+    definition: "The Liza app's own personal memories, such as its fact wings and the knowledge-graph facts about the people in them. Work on the Liza project isn't LIZA CONTENT."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
       - {date: 2026-12-03, change: update, reason: "intent capture record move, batch 1: covers Liza's KG facts too", reply: {text: "All look correct to me.", date: 2026-12-03}}
+      - {date: 2026-12-03, change: update, reason: "MemPalace in Loom delta, batch 1: narrowed to Liza's personal memories, so future Liza project work comes in", reply: {text: "Your picks on all.", date: 2026-12-03}}
   - term: ARCHIVE
     status: active
     definition: "The compressed exports and tarball that keep everything outside the live palace recoverable."
@@ -116,6 +117,12 @@ glossary:
     history:
       - {date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
       - {date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
+  - term: TASK
+    status: active
+    definition: "A unit of Loom work with a start and an end: a bead from claim to close, or a brainstorm."
+    history:
+      - {date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 1", reply: {text: "Your picks on all.", date: 2026-12-03}}
 requirements:
   - id: loom-REQ-1
     type: ears
@@ -714,3 +721,36 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "captured on the spot: Frank had to remind Claude to run the EARS stage before the plan"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "yes/no right away, since it changed the work in progress", reply: {text: "accepted...", date: 2026-12-03}}
+  - id: loom-REQ-47
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When a TASK starts, the LOOM WORKFLOW shall pull the memory relevant to that TASK from the LIVE PALACE into the SESSION."
+    anchor: {quote: "it didn't matter if I had to start a fresh session, because claude would pull in all the relevant context for the task at hand", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 1", reply: {text: "Your picks on all.", date: 2026-12-03}}
+  - id: loom-REQ-48
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When a TASK ends, the LOOM WORKFLOW shall save the TASK's important details to the LIVE PALACE so they carry across sessions and tasks."
+    anchor: {quote: "would remember important details across sessions and tasks", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 1", reply: {text: "Your picks on all.", date: 2026-12-03}}
+  - id: loom-REQ-49
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "When the LOOM WORKFLOW saves a TASK's important details, the LOOM WORKFLOW shall save decisions with their reasons, failures with their fixes, standing preferences and where things live."
+    anchor: {quote: "I think that looks right in general.", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's list of what counts as important"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 1", reply: {text: "Your picks on all.", date: 2026-12-03}}
