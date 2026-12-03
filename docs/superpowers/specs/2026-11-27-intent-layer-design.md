@@ -1,5 +1,7 @@
 # Loom intent record
 
+Revised by docs/superpowers/specs/2026-12-02-intent-capture-design.md, which lists the sections it supersedes.
+
 ## Bottom line
 
 Loom gets a per-project record of what the owner asked for or ratified. It lives in git as `.claude/requirements.yaml`. A generated `.claude/rules/requirements.md` holds only the active, binding items, and Claude Code loads it in every session with no tool call.

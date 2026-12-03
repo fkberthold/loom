@@ -23,6 +23,27 @@ TEXT2 = "The MEMORY HUB shall listen on port 8765."
 TEXT3 = "If the MEMORY HUB is down, then the SKILL shall report the failure."
 BASH_DENY = ("Change .claude/requirements.yaml with Edit or Write so the apply "
              "gate can check the owner's replies. Read it with Read.")
+# Session ids for transcripts written beside the current one. MISSING has no file.
+OTHER = "0b5e7c1a-2f3d-4e5f-8a9b-0c1d2e3f4a5b"
+CURRENT = "6c1f0e2d-3a4b-4c5d-9e6f-7a8b9c0d1e2f"
+MISSING = "11111111-2222-4333-8444-555555555555"
+NO_ANCHOR = ("loom-REQ-1 has no anchor quoting the owner. Quote the owner's words in "
+             "anchor.quote, with anchor.date, or ask the owner to state the intent.")
+ORDER_DENY = ("loom-REQ-1's anchor comes from a message typed after its text was last "
+              "shown, so the reply can't be its own anchor. Anchor it to what the owner "
+              "said before.")
+UNNAMED = ("loom-REQ-1's anchor quote isn't in this session's transcript. Name the session "
+           "it came from in anchor.where, as `session <id>`.")
+
+
+def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):
+    return ('%s\'s anchor quote "%s" isn\'t in anything the owner typed on %s in session '
+            "%s. Quote the owner's words exactly, or ask the owner to state the intent."
+            % (key, quote, date, session))
+
+
+def anchor(quote, date=DAY, where="chat"):
+    return {"quote": quote, "date": date, "where": where}
 
 
 def ts(hour, minute=0, day=29):
@@ -93,12 +114,14 @@ class GateTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.t = os.path.join(self.tmp.name, "t.jsonl")
 
-    def transcript(self, *entries):
-        with open(self.t, "w") as f:
+    def transcript(self, *entries, sid=None):
+        """Write the current transcript, or session sid's beside it, and return its path."""
+        path = self.t if sid is None else os.path.join(self.tmp.name, sid + ".jsonl")
+        with open(path, "w") as f:
             f.write(json.dumps(human("Let's review the batch.", ts(9))) + "\n")
             for e in entries:
                 f.write(json.dumps(e) + "\n")
-        return self.t
+        return path
 
     def activation(self, reply="Accept."):
         before = record([item(1)])
@@ -379,6 +402,213 @@ class GateTest(unittest.TestCase):
                             human("Accept.", ts(10, 5), isCompactSummary=True))
         self.assertIsNotNone(gate.verify(c, t))
 
+    # ---------------------------------------------------------------- anchors
+
+    def new_item(self, anchored, transcript=None):
+        """The anchor check's line for a record that adds one proposed item."""
+        it = item(1, source="owner")
+        if anchored is not None:
+            it["anchor"] = anchored
+        after = record([it])
+        keys = gate.anchor_changes(record(), after)
+        self.assertEqual(keys, ["loom-REQ-1"])
+        return gate.verify_anchors(after, keys, transcript or self.t)
+
+    def test_new_item_without_anchor_denied(self):
+        self.transcript(human("The SKILL should ask for twice the drawers.", ts(9, 30)))
+        self.assertEqual(self.new_item(None), NO_ANCHOR)
+        self.assertEqual(self.new_item({"quote": "ask for twice the drawers", "where": "chat"}),
+                         NO_ANCHOR)
+        self.assertEqual(self.new_item(anchor("  ")), NO_ANCHOR)
+
+    def test_new_item_anchor_typed_passes(self):
+        self.transcript(human("The SKILL should ask for twice the drawers.", ts(9, 30)))
+        self.assertIsNone(self.new_item(anchor("ask for twice the drawers")))
+
+    def test_anchor_inside_paste_denied(self):
+        quote = "The SKILL asks for twice the drawers."
+        self.transcript(human('Here is the design doc.\n<pasted_content id="1">\n# Design\n\n'
+                              + quote + '\nIt keeps the rest.\n</pasted_content id="1">\n'
+                              "What do you think?", ts(9, 30)))
+        # Pasted text still counts for replies. Only the anchor check skips it.
+        self.assertTrue(gate.owner.Transcript(self.t).owner_said(quote, on_date=DAY))
+        self.assertEqual(self.new_item(anchor(quote)), quote_deny(quote))
+        self.assertIsNone(self.new_item(anchor("What do you think?")))
+
+    def test_anchor_curly_quote_denied(self):
+        self.transcript(human("Don't drop a decision drawer.", ts(9, 30)))
+        curly = "Don’t drop a decision drawer."
+        self.assertEqual(self.new_item(anchor(curly)), quote_deny(curly))
+        self.assertIsNone(self.new_item(anchor("Don't drop a decision drawer.")))
+
+    def test_anchor_rewrapped_passes(self):
+        self.transcript(human("The SKILL should ask for twice\nthe drawers it needs.", ts(9, 30)))
+        self.assertIsNone(self.new_item(anchor("ask for\ntwice the drawers it needs.")))
+
+    def test_anchor_wrong_date_denied(self):
+        self.transcript(human("Log every search.", ts(9, 30, day=28)))
+        self.assertEqual(self.new_item(anchor("Log every search.")),
+                         quote_deny("Log every search."))
+        self.assertIsNone(self.new_item(anchor("Log every search.", date="2026-11-28")))
+
+    def test_anchor_names_other_session(self):
+        self.assertEqual(gate.anchor_session("chat, session " + OTHER), OTHER)
+        self.assertEqual(gate.anchor_session("session %s, after lunch" % OTHER), OTHER)
+        for no in ("chat", "docs/design.md@74a5e97", "session " + OTHER.upper(),
+                   "session " + OTHER[:-1], "session %s0" % OTHER, None, 7):
+            self.assertIsNone(gate.anchor_session(no), no)
+        other = self.transcript(human("Log every search.", ts(9, 30)), sid=OTHER)
+        self.transcript(assistant("Noted.", ts(10)))
+        where = "chat, session " + OTHER
+        self.assertIsNone(self.new_item(anchor("Log every search.", where=where)))
+        self.assertEqual(self.new_item(anchor("Log every search.")),
+                         quote_deny("Log every search."))
+        self.assertEqual(self.new_item(anchor("Never said.", where=where)),
+                         quote_deny("Never said.", session=OTHER))
+        # Two anchors naming one session read its transcript once.
+        both = record([item(1, source="owner", anchor=anchor("Log every search.", where=where)),
+                       item(2, text=TEXT2, source="owner",
+                            anchor=anchor("Log every search.", where=where))])
+        opened = []
+        real_open = open
+
+        def counting_open(path, *a, **k):
+            if path == other:
+                opened.append(path)
+            return real_open(path, *a, **k)
+        with mock.patch("builtins.open", counting_open):
+            self.assertIsNone(gate.verify_anchors(both, ["loom-REQ-1", "loom-REQ-2"], self.t))
+        self.assertEqual(len(opened), 1)
+
+    def test_anchor_missing_session_denied(self):
+        self.transcript(human("Log every search.", ts(9, 30)))
+        self.assertEqual(
+            self.new_item(anchor("Log every search.", where="chat, session " + MISSING)),
+            "loom-REQ-1's anchor names session %s, and Loom can't find its transcript in "
+            "this project. Name a session from this project, or quote the owner from this "
+            "one." % MISSING)
+
+    def test_anchor_change_rechecked(self):
+        typed = "Log every search."
+        self.transcript(human(typed, ts(9, 30)))
+        before = record([item(1, source="owner", anchor=anchor(typed))])
+        never = "The SKILL shall always ask the hub for three times the drawers it wants."
+        after = record([item(1, source="owner", anchor=anchor(never))])
+        self.assertEqual(gate.binding_changes(before, after), [])
+        keys = gate.anchor_changes(before, after)
+        self.assertEqual(keys, ["loom-REQ-1"])
+        self.assertEqual(gate.verify_anchors(after, keys, self.t), quote_deny(never[:57] + "..."))
+        moved = record([item(1, source="agreed", anchor=anchor(typed))])
+        self.assertEqual(gate.anchor_changes(before, moved), ["loom-REQ-1"])
+        self.assertEqual(gate.anchor_changes(before, copy.deepcopy(before)), [])
+
+    def test_reply_as_anchor_denied(self):
+        # Where naming this session's own id counts as this session.
+        for sid, where in ((None, "chat"), (CURRENT, "chat, session " + CURRENT)):
+            t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                                human("Accept all.", ts(10, 5)), sid=sid)
+            before = record([item(1)])
+            after = record([item(1, "active", source="agreed",
+                                 anchor=anchor("Accept all.", where=where),
+                                 history=[propose(), entry("activate", reply="Accept all.")])])
+            changes = gate.binding_changes(before, after)
+            self.assertIsNone(gate.verify_all(changes, t), where)
+            self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t),
+                              where)
+            self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY, where)
+
+    def test_anchor_before_showing_passes(self):
+        t = self.transcript(human("That feels right.", ts(9, 30)),
+                            assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="agreed", anchor=anchor("That feels right."),
+                             history=[propose(), entry("activate", reply="Accept.")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
+    def test_anchor_order_skipped_for_other_session(self):
+        self.transcript(human("Log every search.", ts(9, 30)), sid=OTHER)
+        t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="owner",
+                             anchor=anchor("Log every search.", where="chat, session " + OTHER),
+                             history=[propose(), entry("activate")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
+    def test_anchor_from_earlier_unnamed_session_denied(self):
+        # Captured on the spot in an earlier session with where: chat, then
+        # activated here. No owner row here matches, so the line asks for the
+        # session, not the order line.
+        self.transcript(human("Log every search.", ts(9, 30)), sid=OTHER)
+        t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1, source="owner", anchor=anchor("Log every search."))])
+        after = record([item(1, "active", source="owner", anchor=anchor("Log every search."),
+                             history=[propose(), entry("activate")])])
+        changes = gate.binding_changes(before, after)
+        self.assertEqual(gate.anchor_changes(before, after), [])
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), UNNAMED)
+        # Naming the session it came from passes both anchor checks.
+        named = copy.deepcopy(after)
+        named["requirements"][0]["anchor"]["where"] = "chat, session " + OTHER
+        self.assertIsNone(gate.verify_anchors(named, gate.anchor_changes(before, named), t))
+        self.assertIsNone(gate.verify_anchor_order(named, changes, t))
+
+    def test_second_batch_reply_as_anchor_denied(self):
+        # Both batches get "Accept all." The batch 1 reply is an earlier
+        # identical row, so only the equality rule catches batch 2's anchor.
+        t = self.transcript(assistant("Batch 1. 1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept all.", ts(10, 5)),
+                            assistant("Batch 2. 1. loom-REQ-2@1: " + TEXT2, ts(11)),
+                            human("Accept all.", ts(11, 5)))
+        done = active(1, source="agreed", anchor=anchor("Let's review the batch."))
+        before = record([done, item(2, text=TEXT2)])
+        after = record([done, item(2, "active", text=TEXT2, source="agreed",
+                                   anchor=anchor("Accept all."),
+                                   history=[propose(), entry("activate", reply="Accept all.")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t),
+                         ORDER_DENY.replace("loom-REQ-1", "loom-REQ-2"))
+
+    def test_other_session_reply_as_anchor_denied(self):
+        # "Accept." typed in another session can't anchor today's activation
+        # when today's reply is "Accept." too.
+        self.transcript(human("Accept.", ts(9, 30)), sid=OTHER)
+        t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="agreed",
+                             anchor=anchor("accept.", where="chat, session " + OTHER),
+                             history=[propose(), entry("activate", reply="Accept.")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+
+    def test_reply_containing_anchor_passes(self):
+        # Equality is the rule, not containment.
+        t = self.transcript(human("That feels right", ts(9, 30)),
+                            assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Yes, that feels right", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="agreed", anchor=anchor("That feels right"),
+                             history=[propose(),
+                                      entry("activate", reply="Yes, that feels right")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
     def test_after_text_edit_multiedit_write(self):
         cur = "a: 1\nb: 2\nc: 2\n"
         self.assertEqual(gate.after_text("Write", {"content": "x: 1\n"}, None), "x: 1\n")
@@ -581,8 +811,11 @@ def batch_records(n_items=5, n_terms=15):
     reply = "Accept all twenty."
     before = record([item(i + 1, text=t) for i, t in enumerate(texts)],
                     [term(n, definition=d) for n, d in zip(names, defs)])
+    # big_transcript has the owner type this before the batch is shown.
+    said = anchor("Let's review the batch.")
     after = record(
-        [item(i + 1, "active", text=t, history=[propose(), entry("activate", reply=reply)])
+        [item(i + 1, "active", text=t, anchor=said,
+              history=[propose(), entry("activate", reply=reply)])
          for i, t in enumerate(texts)],
         [term(n, "active", d, [{"date": DAY, "change": "propose", "reason": "seed"},
                                {"date": DAY, "change": "activate", "reason": "review",
@@ -644,7 +877,21 @@ class CheckTest(unittest.TestCase):
     def test_seed_write_passes(self):
         r = self.run_check("Write", file_path=self.rec,
                            content="project: loom\nrequirements:\n  - id: loom-REQ-1\n"
-                                   "    status: proposed\n    rev: 1\n")
+                                   "    status: proposed\n    rev: 1\n    source: owner\n"
+                                   "    anchor: {quote: hi, date: %s, where: chat}\n" % DAY)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_unchanged_items_not_rechecked(self):
+        old = [item(1), item(2, text=TEXT2), item(3, text=TEXT3)]
+        before = record(old)
+        new = item(4, text="The SKILL shall log every search.", source="owner",
+                   anchor=anchor("Log every search."))
+        after = record(copy.deepcopy(old) + [new])
+        self.assertEqual(gate.anchor_changes(before, after), ["loom-REQ-4"])
+        self.write(json.dumps(before))
+        with open(self.t, "a") as f:
+            f.write(json.dumps(human("Log every search.", ts(9, 30))) + "\n")
+        r = self.run_check("Write", file_path=self.rec, content=json.dumps(after))
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_unverified_activation_denied(self):

@@ -87,5 +87,13 @@ check "commit succeeds" '[ $RC -eq 0 ]'
 git show HEAD:.claude/rules/requirements.md > "$TMP/got.md" 2> /dev/null
 check "rules file comes from the staged copy" 'cmp -s "$TMP/want.md" "$TMP/got.md"'
 
+echo "==> record over budget"
+newrepo over
+cp "$FIX/over-budget.yaml" .claude/requirements.yaml
+git add .claude/requirements.yaml
+commit rec
+check "commit succeeds" '[ $RC -eq 0 ]'
+check "stderr holds the budget warning" 'printf "%s" "$ERR" | grep -q "41 active items exceed budget 40"'
+
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -47,7 +47,6 @@ FAILURES = {
     "bad-change": ("history change 'approve'", {4}),
     "bad-reason": ("retired reason 'dropped'", {2}),
     "bad-outcome": ("revisit outcome 'maybe'", {3}),
-    "over-budget": ("budget", set()),
     "glossary-not-list": ("glossary must be a list", set()),
     "requirements-not-list": ("requirements must be a list", set()),
 }
@@ -90,6 +89,19 @@ class TestCheck(unittest.TestCase):
         bad = self.run_cli("no-verify")
         self.assertEqual(bad.returncode, 1)
         self.assertIn("demo-REQ-4", bad.stdout)
+
+    def test_over_budget_is_a_warning_not_a_problem(self):
+        rec = load("over-budget")
+        self.assertEqual(check.problems(rec), [])
+        warns = check.warnings(rec)
+        self.assertEqual(len(warns), 1)
+        self.assertIn("41", warns[0])
+        self.assertIn("40", warns[0])
+
+    def test_cli_warning_exits_zero(self):
+        r = self.run_cli("over-budget")
+        self.assertEqual(r.returncode, 0)
+        self.assertTrue(any(l.startswith("warning: record: 41") for l in r.stdout.splitlines()), r.stdout)
 
     def test_malformed_fields_never_crash_the_cli(self):
         for name in ("text-not-text", "id-list", "term-not-text", "by-not-list",

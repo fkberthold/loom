@@ -3,7 +3,9 @@
 Stdlib only. The gate rebuilds the record as an Edit, Write or MultiEdit
 would leave it, lists the binding changes between the record now and after,
 and checks each change's owner reply against the main session's transcript.
-It never re-checks structure, since the checker does that at commit time.
+It also checks that each new item, or one whose anchor or source changed,
+quotes words the owner typed. It never re-checks structure, since the checker
+does that at commit time.
 """
 import os
 import re
@@ -26,6 +28,24 @@ BASH_DENY = ("Change .claude/requirements.yaml with Edit or Write so the apply "
 FORMAT_DENY = ("Loom can't read this transcript's format, so the apply gate "
                "can't verify replies.")
 NEXT = "Show the owner the change, then record their reply word for word."
+NO_ANCHOR = ("%s has no anchor quoting the owner. Quote the owner's words in "
+             "anchor.quote, with anchor.date, or ask the owner to state the intent.")
+QUOTE_DENY = ('%s\'s anchor quote "%s" isn\'t in anything the owner typed on %s in '
+              "session %s. Quote the owner's words exactly, or ask the owner to state "
+              "the intent.")
+NO_SESSION = ("%s's anchor names session %s, and Loom can't find its transcript in "
+              "this project. Name a session from this project, or quote the owner "
+              "from this one.")
+ORDER_DENY = ("%s's anchor comes from a message typed after its text was last shown, "
+              "so the reply can't be its own anchor. Anchor it to what the owner said "
+              "before.")
+# `session <id>` stays literal. It shows the form, not a real id.
+UNNAMED = ("%s's anchor quote isn't in this session's transcript. Name the session it "
+           "came from in anchor.where, as `session <id>`.")
+# An anchor's where names its session as `session <uuid>`, the transcript's
+# file name. Only lowercase hex counts, so the id is safe to join to a path.
+SESSION = re.compile(r"(?<![\w-])session\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
+                     r"[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])")
 
 RECORD = "requirements.yaml"
 # Commands that can't write a file they name, except through a redirect,
@@ -405,13 +425,24 @@ def _shown(change):
     return "its exact definition" if change.term else "its exact text"
 
 
+def _cut(text):
+    quote = _flat(text)
+    return quote[:57] + "..." if len(quote) > 60 else quote
+
+
+def _read(transcript):
+    """An owner.Transcript, read from a path unless it's one already."""
+    if isinstance(transcript, owner.Transcript):
+        return transcript
+    return owner.Transcript(transcript)
+
+
 def verify(change, transcript):
     """The deny line for a change whose reply doesn't check out, or None.
 
     The transcript is a path or an owner.Transcript. Pass a Transcript to check
     many changes against one read."""
-    if not isinstance(transcript, owner.Transcript):
-        transcript = owner.Transcript(transcript)
+    transcript = _read(transcript)
     if not transcript.format_ok:
         return FORMAT_DENY
     label = _label(change)
@@ -426,21 +457,137 @@ def verify(change, transcript):
     if when is None:
         return "%s was never shown with %s in this session. %s" % (label, shown, NEXT)
     if not transcript.owner_said(text, after=when, on_date=date):
-        quote = _flat(text)
-        if len(quote) > 60:
-            quote = quote[:57] + "..."
         return ('%s has no owner reply "%s" on %s after %s was last shown. %s'
-                % (label, quote, date, shown, NEXT))
+                % (label, _cut(text), date, shown, NEXT))
     return None
 
 
-def verify_all(changes, transcript_path):
-    """The first deny line among the changes, or None. Reads the transcript once."""
+def verify_all(changes, transcript):
+    """The first deny line among the changes, or None. Reads the transcript once.
+
+    The transcript is a path or an owner.Transcript."""
     if not changes:
         return None
-    transcript = owner.Transcript(transcript_path)
+    transcript = _read(transcript)
     for c in changes:
         line = verify(c, transcript)
         if line:
             return line
+    return None
+
+
+# ------------------------------------------------------------------- anchors
+
+def anchor_session(where):
+    """The session id a `where` names as `session <uuid>`, or None."""
+    m = SESSION.search(where) if isinstance(where, str) else None
+    return m.group(1) if m else None
+
+
+def _session_id(path):
+    """A transcript's session id: its file name without .jsonl."""
+    name = os.path.basename(path) if isinstance(path, str) else ""
+    return name[:-len(".jsonl")] if name.endswith(".jsonl") else name
+
+
+def _items(rec):
+    return _before_entries(rec, "requirements", "id")
+
+
+def _anchor(it):
+    """The anchor's quote, date and where, or None when the quote or date is missing."""
+    a = it.get("anchor") if isinstance(it, dict) else None
+    if not isinstance(a, dict):
+        return None
+    quote, date = a.get("quote"), a.get("date")
+    if not isinstance(quote, str) or not quote.strip() or not isinstance(date, str) or not date:
+        return None
+    return quote, date, a.get("where")
+
+
+def anchor_changes(before, after):
+    """Keys of items that are new, or whose anchor or source changed, in record order."""
+    bmap = _items(before)
+    keys = []
+    for key, a in _items(after).items():
+        b = bmap.get(key)
+        if b is None or any(b.get(f) != a.get(f) for f in ("anchor", "source")):
+            keys.append(key)
+    return keys
+
+
+def verify_anchors(after, keys, transcript):
+    """The first deny line for an anchor the owner didn't type, or None.
+
+    The transcript is the current session's, as a path or an owner.Transcript.
+    An anchor naming another session reads that session's transcript from the
+    same folder, once per session per call."""
+    if not keys:
+        return None
+    current = _read(transcript)
+    cid = _session_id(current.path)
+    items = _items(after)
+    others = {}
+    for key in keys:
+        label = _flat(key)
+        found = _anchor(items.get(key))
+        if found is None:
+            return NO_ANCHOR % label
+        quote, date, where = found
+        sid = anchor_session(where)
+        if sid is None or sid == cid:
+            t, sid = current, cid
+        elif sid in others:
+            t = others[sid]
+        else:
+            path = (owner.session_path(current.path, sid)
+                    if isinstance(current.path, str) and current.path else None)
+            if path is None or not os.path.isfile(path):
+                return NO_SESSION % (label, sid)
+            t = others[sid] = owner.Transcript(path)
+        if not t.format_ok:
+            return FORMAT_DENY
+        if not t.owner_said(quote, on_date=date, typed_only=True):
+            return QUOTE_DENY % (label, _cut(quote), date, sid)
+    return None
+
+
+def verify_anchor_order(after, changes, transcript):
+    """The deny line for an activation whose anchor isn't older than its showing, or None.
+
+    An anchor equal to the activation's reply, both folded, is always denied,
+    whatever session it names. Otherwise only item activations whose anchor
+    names no session, or the current one, get this check. The owner's earliest
+    message matching the anchor must come before the latest showing of the
+    item's text, so the reply can't be its own anchor. With no match here, the
+    anchor likely came from an earlier session that its where doesn't name."""
+    todo = [c for c in changes if c.kind == "activate" and not c.term]
+    if not todo:
+        return None
+    t = _read(transcript)
+    cid = _session_id(t.path)
+    items = _items(after)
+    for c in todo:
+        label = _flat(c.key)
+        found = _anchor(items.get(c.key))
+        if found is None:
+            return NO_ANCHOR % label
+        quote, date, where = found
+        # An earlier identical reply, in this session or another, would pass
+        # the time order, so equality to the reply is denied first.
+        reply = c.entry.get("reply") if isinstance(c.entry, dict) else None
+        text = reply.get("text") if isinstance(reply, dict) else None
+        if isinstance(text, str) and owner._norm(quote) == owner._norm(text):
+            return ORDER_DENY % label
+        sid = anchor_session(where)
+        if sid is not None and sid != cid:
+            continue
+        if not t.format_ok:
+            return FORMAT_DENY
+        typed = owner.parse_ts(t.owner_said_when(quote, on_date=date, typed_only=True))
+        if typed is None:
+            return UNNAMED % label
+        shown = owner.parse_ts(t.latest_showing(c.needle)) if c.needle else None
+        if shown is None or not typed < shown:
+            return ORDER_DENY % label
     return None

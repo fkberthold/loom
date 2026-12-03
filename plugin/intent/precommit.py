@@ -43,6 +43,8 @@ def run():
     if found:
         print(found[0], file=sys.stderr)
         return 1
+    for w in check.warnings(rec):
+        print("warning: " + w, file=sys.stderr)
     want = generate.render(rec)
     if _staged(RULES) == want.encode("utf-8"):
         return 0

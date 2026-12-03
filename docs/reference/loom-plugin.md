@@ -192,6 +192,15 @@ A payload the check can't read is allowed, since a crash here would deny every c
 
 A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 
+### intent-candidates
+
+`plugin/checks/20-intent-candidates.py` runs on SessionStart. Its header is `# event: SessionStart`, `# fail: open` and `# priority: 50`. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`.
+
+It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adopted`, so a Guest repo never sees it. With no readable record it prints nothing too. Otherwise it prints up to two lines:
+
+- When it has a session id: ``Anchors captured in this session name it in `where` as `session <id>`.``
+- When proposed items or terms wait: `Requirement candidates wait for the owner's yes/no: <names>. Bring them to the owner at the end of the current task, with each one's exact text.`
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.

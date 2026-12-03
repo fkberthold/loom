@@ -8,9 +8,13 @@
 # added: 2026-11-29, intent layer phase 1
 """Refuse a binding change to the requirements record without the owner's reply.
 
-This check is fail closed, so a crash denies. The logic lives in
-plugin/intent/gate.py. This file reads the payload, loads the record before
-and after the call, and turns each refusal into one stderr line and exit 2.
+It also refuses a new item, or a changed anchor or source, whose anchor doesn't
+quote words the owner typed. On an activation it refuses an anchor that isn't
+older than the item's last showing, or that equals the owner's reply.
+This check is fail closed, so a crash denies. The
+logic lives in plugin/intent/gate.py. This file reads the payload, loads the
+record before and after the call, and turns each refusal into one stderr line
+and exit 2.
 An unexpected error exits 1 with one line, which the dispatcher logs."""
 import json
 import os
@@ -22,6 +26,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "spine"))
 sys.path.insert(0, os.path.join(HERE, "..", "intent"))
 
 import gate  # noqa: E402
+import owner  # noqa: E402
 import record  # noqa: E402
 
 WORKER = "Workers can't change the requirements record."
@@ -102,7 +107,14 @@ def check_edit(tool, inp, cwd, transcript):
         changes = gate.binding_changes(before, after)
     except gate.GateDeny as e:
         raise Deny(e.line)
-    line = gate.verify_all(changes, transcript)
+    keys = gate.anchor_changes(before, after)
+    if not changes and not keys:
+        return
+    # Read the current transcript once for every check below.
+    t = owner.Transcript(transcript)
+    line = (gate.verify_all(changes, t)
+            or gate.verify_anchors(after, keys, t)
+            or gate.verify_anchor_order(after, changes, t))
     if line:
         raise Deny(line)
 
