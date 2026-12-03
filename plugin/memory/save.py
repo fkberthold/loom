@@ -180,7 +180,7 @@ def saved_since(paths: List[str], since: Optional[str],
     """True when a write tool ran since the task started and didn't fail.
 
     A write whose result isn't in the transcript yet, or can't be read, counts
-    as saved, so an unreadable transcript never blocks a close."""
+    as saved, so a result Loom can't read never blocks a close."""
     cutoff = _parse(since)
     for path in paths:
         pending = {}  # tool_use id -> None, for writes whose result is unseen
