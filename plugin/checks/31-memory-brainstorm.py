@@ -25,8 +25,8 @@ _ti = _payload.get("tool_input") if isinstance(_payload, dict) else None
 if not isinstance(_ti, dict) or _ti.get("skill") != "superpowers:brainstorming":
     sys.exit(0)
 ARGS = _ti.get("args")
-if not isinstance(ARGS, str) or not ARGS.strip():
-    sys.exit(0)
+if not isinstance(ARGS, str):
+    ARGS = ""
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -46,30 +46,58 @@ def budget():
         return CHECK_BUDGET_S
 
 
+def proc_dir():
+    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
+    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
+    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
+
+
+def owner_query(recall):
+    """With no args, the latest thing the owner typed. '' when there's none."""
+    path = os.environ.get("LOOM_TRANSCRIPT")
+    if not path:
+        return ""
+    sys.path.insert(0, os.path.join(HERE, "..", "spine"))
+    from owner import owner_entries
+    last = ""
+    for _ts, text in owner_entries(path):
+        last = text
+    return recall.text_query(last) if isinstance(last, str) else ""
+
+
 def main():
     from memory import hub, recall, recovery
     end = START + budget()
-    st = hub.status()
+    st = hub.status(proc=proc_dir())
     if st.state == "not_set_up":
         return
+    restarted = False
     if st.state == "down":
         was = st.detail
-        st, _restarted = recovery.recover()
+        st, restarted = recovery.recover(proc=proc_dir())
         if st.state != "ok":
             sys.stderr.write(recovery.down_line(st) + "\n")
             sys.exit(2)
-        print(f"MemPalace was down ({was}). Loom restarted "
-              "mempalace-hub.service and it's back.")
+        if restarted:
+            print(f"MemPalace was down ({was}). Loom restarted "
+                  "mempalace-hub.service and it's back.")
     elif st.state != "ok":
+        return
+    query = recall.text_query(ARGS) if ARGS.strip() else owner_query(recall)
+    if not query:
         return
     remaining = end - time.monotonic()
     if remaining < RECALL_MIN_S:
         print(SKIPPED)
         return
     try:
-        out = recall.recall(st, recall.text_query(ARGS), "this brainstorm",
+        out = recall.recall(st, query, "this brainstorm",
                             deadline_s=min(4.0, remaining))
     except hub.HubError:
+        if restarted:
+            # The first search after a restart can be slow, so don't block.
+            print(SKIPPED)
+            return
         sys.stderr.write(recovery.down_line(
             hub.Status("down", "the search failed")) + "\n")
         sys.exit(2)

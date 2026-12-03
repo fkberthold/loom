@@ -85,6 +85,12 @@ def show_query(bead_id, timeout, recall):
     return bead_id
 
 
+def proc_dir():
+    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
+    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
+    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
+
+
 def main():
     payload = json.loads(sys.stdin.read() or "{}")
     ti = payload.get("tool_input") if isinstance(payload, dict) else None
@@ -96,17 +102,19 @@ def main():
         return
     from memory import hub, recall, recovery
     end = START + budget()
-    st = hub.status()
+    st = hub.status(proc=proc_dir())
     if st.state == "not_set_up":
         return
+    restarted = False
     if st.state == "down":
         was = st.detail
-        st, _restarted = recovery.recover()
+        st, restarted = recovery.recover(proc=proc_dir())
         if st.state != "ok":
             sys.stderr.write(recovery.down_line(st) + "\n")
             sys.exit(2)
-        print(f"MemPalace was down ({was}). Loom restarted "
-              "mempalace-hub.service and it's back.")
+        if restarted:
+            print(f"MemPalace was down ({was}). Loom restarted "
+                  "mempalace-hub.service and it's back.")
     elif st.state != "ok":
         return
     remaining = end - time.monotonic()
@@ -120,6 +128,10 @@ def main():
     try:
         out = recall.recall(st, query, label, deadline_s=min(4.0, remaining))
     except hub.HubError:
+        if restarted:
+            # The first search after a restart can be slow, so don't block.
+            print(SKIPPED)
+            return
         sys.stderr.write(recovery.down_line(
             hub.Status("down", "the search failed")) + "\n")
         sys.exit(2)

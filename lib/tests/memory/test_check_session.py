@@ -39,7 +39,8 @@ class CheckSessionTest(unittest.TestCase):
         self.home = os.path.join(self._tmp.name, "home")
         self.bin = os.path.join(self._tmp.name, "bin")
         self.repo = os.path.join(self._tmp.name, "repo")
-        for d in (self.home, self.bin, self.repo):
+        self.proc = os.path.join(self._tmp.name, "proc")
+        for d in (self.home, self.bin, self.repo, self.proc):
             os.makedirs(d)
         # PATH holds only the fake bin dir, so a real bd or systemctl never
         # runs. The tools the fake scripts use are linked in.
@@ -81,8 +82,10 @@ class CheckSessionTest(unittest.TestCase):
         self.script("systemctl", body)
 
     def run_check(self, budget=None):
+        # LOOM_MEMORY_PROC points the check at a fake /proc, so a fat proxy
+        # on the real machine can't turn these tests red.
         env = {"HOME": self.home, "PATH": self.bin,
-               "LOOM_REPO_ROOT": self.repo}
+               "LOOM_REPO_ROOT": self.repo, "LOOM_MEMORY_PROC": self.proc}
         if budget is not None:
             env["LOOM_MEMORY_BUDGET_S"] = str(budget)
         return subprocess.run([sys.executable, "-I", CHECK], input="{}",
@@ -111,6 +114,27 @@ class CheckSessionTest(unittest.TestCase):
                       r.stdout)
         with open(self.systemctl_log) as f:
             self.assertIn("--user restart mempalace-hub.service", f.read())
+
+    def test_hub_back_before_restart_prints_no_restart_line(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        self.fake.health_failures = 1
+        self.fake_bd([])
+        r = self.run_check()
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertFalse(os.path.exists(self.systemctl_log))
+
+    def test_fat_proxy_in_fake_proc_prints_restart_session(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        d = os.path.join(self.proc, "4242")
+        os.makedirs(d)
+        with open(os.path.join(d, "comm"), "w") as f:
+            f.write("mempalace-mcp\n")
+        with open(os.path.join(d, "status"), "w") as f:
+            f.write("VmRSS:\t 230000 kB\n")
+        os.symlink("/some/where", os.path.join(d, "cwd"))
+        r = self.run_check()
+        self.assertIn("A MemPalace proxy fell back to local mode (pid 4242",
+                      r.stdout)
 
     def test_down_prints_instructions(self):
         fakehub.write_home(self.home, unit=True)

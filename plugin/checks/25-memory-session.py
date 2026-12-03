@@ -70,21 +70,28 @@ def in_flight(timeout):
     return sorted((b for b in beads if isinstance(b, dict)), key=updated_key)[:INFLIGHT]
 
 
+def proc_dir():
+    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
+    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
+    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
+
+
 def main():
     start = time.monotonic()
     end = start + budget()
-    st = hub.status()
+    st = hub.status(proc=proc_dir())
     if st.state == "not_set_up":
         print(NOT_SET_UP)
         return
     if st.state == "down":
         was = st.detail
-        st, restarted = recovery.recover()
+        st, restarted = recovery.recover(proc=proc_dir())
         if st.state != "ok":
             print(recovery.instructions(st))
             return
-        print(f"MemPalace was down ({was}). Loom restarted "
-              "mempalace-hub.service and it's back.")
+        if restarted:
+            print(f"MemPalace was down ({was}). Loom restarted "
+                  "mempalace-hub.service and it's back.")
     elif st.state != "ok":
         return
     if not os.environ.get("LOOM_REPO_ROOT"):

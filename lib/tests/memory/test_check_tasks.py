@@ -5,6 +5,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,7 +57,8 @@ class Base(unittest.TestCase):
         self.home = os.path.join(self._tmp.name, "home")
         self.bin = os.path.join(self._tmp.name, "bin")
         self.repo = os.path.join(self._tmp.name, "repo")
-        for d in (self.home, self.bin, self.repo):
+        self.proc = os.path.join(self._tmp.name, "proc")
+        for d in (self.home, self.bin, self.repo, self.proc):
             os.makedirs(d)
         for tool in ("cat", "sleep", "cp", "mkdir"):
             real = shutil.which(tool)
@@ -95,8 +98,34 @@ class Base(unittest.TestCase):
                      f"'{self.home}/.mempalace/'\n")
         self.script("systemctl", body)
 
+    def add_fat(self, pid=4242, rss=230000, cwd="/some/where"):
+        d = os.path.join(self.proc, str(pid))
+        os.makedirs(d)
+        with open(os.path.join(d, "comm"), "w") as f:
+            f.write("mempalace-mcp\n")
+        with open(os.path.join(d, "status"), "w") as f:
+            f.write(f"VmRSS:\t {rss} kB\n")
+        os.symlink(cwd, os.path.join(d, "cwd"))
+
+    def popen_check(self, path, payload, transcript=None, budget=None):
+        # LOOM_MEMORY_PROC points the checks at a fake /proc, so a fat proxy
+        # on the real machine can't turn these tests red.
+        env = {"HOME": self.home, "PATH": self.bin, "LOOM_REPO_ROOT": self.repo,
+               "LOOM_MEMORY_PROC": self.proc}
+        if transcript:
+            env["LOOM_TRANSCRIPT"] = transcript
+        if budget is not None:
+            env["LOOM_MEMORY_BUDGET_S"] = str(budget)
+        p = subprocess.Popen([sys.executable, "-I", path],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True, env=env)
+        p.stdin.write(json.dumps(payload))
+        p.stdin.close()
+        return p
+
     def run_check(self, path, payload, transcript=None, budget=None):
-        env = {"HOME": self.home, "PATH": self.bin, "LOOM_REPO_ROOT": self.repo}
+        env = {"HOME": self.home, "PATH": self.bin, "LOOM_REPO_ROOT": self.repo,
+               "LOOM_MEMORY_PROC": self.proc}
         if transcript:
             env["LOOM_TRANSCRIPT"] = transcript
         if budget is not None:
@@ -181,6 +210,44 @@ class ClaimTest(Base):
         self.assertEqual(r.returncode, 2)
         self.assertTrue(r.stderr.startswith("MemPalace is down (the search failed)"))
 
+    def test_claim_hub_dies_before_search_and_hangs(self):
+        self.hub_up()
+        self.fake.hang = True
+        t = time.time()
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 2)
+        self.assertTrue(r.stderr.startswith("MemPalace is down (the search failed)"))
+        self.assertLess(time.time() - t, 5.5)
+
+    def test_claim_fat_proxy_in_fake_proc_blocks(self):
+        self.hub_up()
+        self.add_fat()
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("fat mempalace-mcp proxy", r.stderr)
+
+    def test_claim_hub_back_before_restart_prints_no_restart_line(self):
+        self.hub_up()
+        self.fake.health_failures = 1
+        self.fake.set_results([entry(1, "alpha")])
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("Loom restarted", r.stdout)
+        self.assertNotIn("MemPalace was down", r.stdout)
+        self.assertIn("Memory for bead loom-a,", r.stdout)
+        self.assertFalse(os.path.exists(self.systemctl_log))
+
+    def test_claim_search_error_after_restart_skips_recall(self):
+        fakehub.write_home(self.home, unit=True)
+        self.fake_systemctl(starts_hub=self.fake.port)
+        self.fake.reply = {"jsonrpc": "2.0", "id": 1, "error": {"code": -1}}
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stderr, "")
+        self.assertIn("Loom restarted mempalace-hub.service and it's back.",
+                      r.stdout)
+        self.assertTrue(r.stdout.rstrip().endswith(SKIPPED))
+
     def test_claim_silent_when_not_set_up(self):
         r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
@@ -219,12 +286,74 @@ class BrainstormTest(Base):
         self.assertEqual(r.returncode, 0)
         self.assertIn("Memory for this brainstorm,", r.stdout)
 
-    def test_brainstorm_empty_args_exits_quietly(self):
+    def owner_line(self, text, ts=T1):
+        return {"type": "user", "timestamp": ts, "origin": {"kind": "human"},
+                "promptSource": "typed", "message": {"content": text}}
+
+    def queries(self):
+        return [b["params"]["arguments"].get("query")
+                for _p, _h, b in self.fake.requests
+                if b and (b.get("params") or {}).get("name") == "mempalace_search"]
+
+    def test_brainstorm_empty_args_without_transcript_skips_recall(self):
         self.hub_up()
         for args in ("", "   ", None):
             r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", args))
             self.assertEqual((r.returncode, r.stdout), (0, ""))
-        self.assertEqual(self.fake.requests, [])
+        self.assertEqual(self.queries(), [])
+
+    def test_brainstorm_empty_args_uses_latest_owner_message(self):
+        self.hub_up()
+        self.fake.set_results([entry(1, "alpha")])
+        t = self.transcript([self.owner_line("first idea", T0),
+                             self.owner_line("memory in loom please", T1)])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", ""),
+                           transcript=t)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Memory for this brainstorm,", r.stdout)
+        self.assertEqual(self.queries(), ["memory in loom please"])
+
+    def test_brainstorm_empty_args_no_owner_row_skips_recall(self):
+        self.hub_up()
+        t = self.transcript([asst(T0, [{"type": "text", "text": "hi"}])])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", None),
+                           transcript=t)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.assertEqual(self.queries(), [])
+
+    def test_brainstorm_empty_args_denied_when_down(self):
+        self.hub_down()
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming", None))
+        self.assertEqual(r.returncode, 2)
+        self.assertTrue(r.stderr.startswith("MemPalace is down"))
+
+    def test_brainstorm_search_error_after_restart_skips_recall(self):
+        fakehub.write_home(self.home, unit=True)
+        self.fake_systemctl(starts_hub=self.fake.port)
+        self.fake.reply = {"jsonrpc": "2.0", "id": 1, "error": {"code": -1}}
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming",
+                                                  "memory in loom"))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stderr, "")
+        self.assertTrue(r.stdout.rstrip().endswith(SKIPPED))
+
+    def test_brainstorm_search_error_without_restart_denies(self):
+        self.hub_up()
+        self.fake.reply = {"jsonrpc": "2.0", "id": 1, "error": {"code": -1}}
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming",
+                                                  "memory in loom"))
+        self.assertEqual(r.returncode, 2)
+        self.assertTrue(r.stderr.startswith("MemPalace is down (the search failed)"))
+
+    def test_brainstorm_hub_back_before_restart_prints_no_restart_line(self):
+        self.hub_up()
+        self.fake.health_failures = 1
+        self.fake.set_results([entry(1, "alpha")])
+        r = self.run_check(BRAINSTORM, self.skill("superpowers:brainstorming",
+                                                  "memory in loom"))
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("Loom restarted", r.stdout)
+        self.assertIn("Memory for this brainstorm,", r.stdout)
 
     def test_brainstorm_denied_when_down(self):
         self.hub_down()
@@ -305,6 +434,50 @@ class CloseTest(Base):
         r = self.run_check(
             CLOSE, cmd("bd close loom-a -r follow-up"), transcript=t)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_close_sees_a_decline_written_half_a_second_later(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+
+        def late():
+            time.sleep(0.5)
+            with open(t, "a") as f:
+                f.write(json.dumps(self.decline()) + "\n")
+        th = threading.Thread(target=late)
+        p = self.popen_check(CLOSE, cmd("bd close loom-a"), transcript=t)
+        th.start()
+        out, err = p.communicate(timeout=30)
+        th.join()
+        self.assertEqual((p.returncode, err), (0, ""))
+
+    def test_close_sees_a_save_written_half_a_second_later(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+
+        def late():
+            time.sleep(0.5)
+            with open(t, "a") as f:
+                f.write(json.dumps(self.save()) + "\n")
+        th = threading.Thread(target=late)
+        p = self.popen_check(CLOSE, cmd("bd close loom-a"), transcript=t)
+        th.start()
+        out, err = p.communicate(timeout=30)
+        th.join()
+        self.assertEqual((p.returncode, err), (0, ""))
+
+    def test_close_lets_go_quietly_when_the_budget_runs_out(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(CLOSE, cmd("bd close loom-a"), transcript=t,
+                           budget=0.3)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_close_hub_back_before_restart_prints_no_restart_line(self):
+        self.hub_up()
+        self.fake.health_failures = 1
+        t = self.transcript(self.claimed("loom-a", extra=[self.save()]))
+        r = self.run_check(CLOSE, cmd("bd close loom-a"), transcript=t)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
     def test_close_without_transcript_passes(self):
         self.hub_up()
