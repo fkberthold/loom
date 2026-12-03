@@ -214,6 +214,60 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 - When it has a session id: ``Anchors captured in this session name it in `where` as `session <id>`.``
 - When proposed items or terms wait: `Requirement candidates wait for the owner's yes/no: <names>. Bring them to the owner at the end of the current task, with each one's exact text.`
 
+### memory-session
+
+`plugin/checks/25-memory-session.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. Its header:
+
+```
+# check: memory-session
+# event: SessionStart
+# fail: open
+# reason: A session starts with memory working, or with the steps to fix it, and with recall for any task already in flight.
+# added: 2026-12-03, MemPalace in Loom
+# priority: 30
+```
+
+### memory-claim
+
+`plugin/checks/30-memory-claim.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. Its header:
+
+```
+# check: memory-claim
+# event: PreToolUse
+# tools: Bash
+# match: command \bbd\s+update\b[^\n]*--claim
+# fail: open
+# reason: Claiming a bead pulls in its memory, and memory down blocks the claim.
+# added: 2026-12-03, MemPalace in Loom
+```
+
+### memory-brainstorm
+
+`plugin/checks/31-memory-brainstorm.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. Its header:
+
+```
+# check: memory-brainstorm
+# event: PreToolUse
+# tools: Skill
+# fail: open
+# reason: Opening a brainstorm pulls in its memory, and memory down blocks it.
+# added: 2026-12-03, MemPalace in Loom
+```
+
+### memory-close
+
+`plugin/checks/32-memory-close.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. Its header:
+
+```
+# check: memory-close
+# event: PreToolUse
+# tools: Bash
+# match: command \bbd\s+close\b
+# fail: open
+# reason: Closing a bead asks for its save, and memory down blocks the close.
+# added: 2026-12-03, MemPalace in Loom
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
