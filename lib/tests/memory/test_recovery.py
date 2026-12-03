@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..")
@@ -24,6 +25,7 @@ class RecoveryTest(unittest.TestCase):
         os.makedirs(self.proc)
         self.calls = []
         self.sleeps = []
+        self.now = 0.0
 
     def tearDown(self):
         try:
@@ -34,6 +36,10 @@ class RecoveryTest(unittest.TestCase):
 
     def sleep(self, s):
         self.sleeps.append(s)
+        self.now += s
+
+    def clock(self):
+        return self.now
 
     def run_ok(self, cmd, **kw):
         self.calls.append(cmd)
@@ -46,7 +52,8 @@ class RecoveryTest(unittest.TestCase):
 
     def recover(self, run, wait_s=6.0):
         return recovery.recover(home=self.home, run=run, sleep=self.sleep,
-                                wait_s=wait_s, proc=self.proc)
+                                wait_s=wait_s, proc=self.proc,
+                                clock=self.clock)
 
     def add_fat(self, pid=4242, rss=230000, cwd="/some/where"):
         d = os.path.join(self.proc, str(pid))
@@ -66,10 +73,10 @@ class RecoveryTest(unittest.TestCase):
 
     def test_recover_gives_up_after_wait(self):
         fakehub.write_home(self.home, unit=True)
-        st, restarted = self.recover(self.run_ok, wait_s=2.0)
+        st, restarted = self.recover(self.run_ok, wait_s=5.0)
         self.assertEqual(st.state, "down")
         self.assertTrue(restarted)
-        self.assertEqual(self.sleeps, [0.5] * 4)
+        self.assertEqual(self.sleeps, [0.5] * 6)
 
     def test_recover_skips_ok_and_not_set_up(self):
         st, restarted = self.recover(self.run_ok)
@@ -94,17 +101,41 @@ class RecoveryTest(unittest.TestCase):
             self.calls.append(cmd)
             raise FileNotFoundError("systemctl")
 
-        st, restarted = self.recover(boom, wait_s=1.0)
+        st, restarted = self.recover(boom, wait_s=3.5)
         self.assertEqual(st.state, "down")
         self.assertTrue(restarted)
         self.assertEqual(self.calls, [RESTART])
-        self.assertEqual(self.sleeps, [0.5] * 2)
+        self.assertEqual(self.sleeps, [0.5] * 3)
 
         def timeout(cmd, **kw):
             raise subprocess.TimeoutExpired(cmd, 1)
 
-        st, restarted = self.recover(timeout, wait_s=1.0)
+        st, restarted = self.recover(timeout, wait_s=3.5)
         self.assertTrue(restarted)
+
+    def test_recover_worst_case_within_budget(self):
+        down = hub.Status("down", "health check failed (TimeoutError)")
+
+        def slow_status(**kw):
+            self.now += recovery.HEALTH_S
+            return down
+
+        def slow_run(cmd, **kw):
+            self.calls.append(cmd)
+            self.now += 3.0
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        for wait_s in (6.0, 10.0):
+            self.now = 0.0
+            with mock.patch.object(recovery, "status", slow_status):
+                st, restarted = recovery.recover(
+                    home=self.home, run=slow_run, sleep=self.sleep,
+                    wait_s=wait_s, proc=self.proc, clock=self.clock)
+            self.assertEqual((st.state, restarted), ("down", True))
+            self.assertLessEqual(self.now, wait_s + 0.5)
+
+    def test_restart_timeout_is_short(self):
+        self.assertLessEqual(recovery.RESTART_TIMEOUT_S, 3.0)
 
     def test_instructions_lines(self):
         st = hub.Status("down", "health check failed (URLError)")

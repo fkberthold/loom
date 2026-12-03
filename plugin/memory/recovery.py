@@ -3,13 +3,15 @@ import subprocess
 import time
 from typing import Optional
 
-from . import hub
+from .hub import status
 
 RESTART = ["systemctl", "--user", "restart", "mempalace-hub.service"]
 RESTART_TEXT = "systemctl --user restart mempalace-hub.service"
 RUNBOOK = "memory-server/docs/upstream-hub.md"
 FAT_PREFIX = "fat mempalace-mcp proxy"
 POLL_S = 0.5
+HEALTH_S = 2.0  # the healthz timeout in hub.status
+RESTART_TIMEOUT_S = 3.0  # killing systemctl doesn't cancel the systemd job
 
 
 def _fat_only(st) -> bool:
@@ -17,17 +19,19 @@ def _fat_only(st) -> bool:
 
 
 def recover(home: Optional[str] = None, run=subprocess.run, sleep=time.sleep,
-            wait_s: float = 6.0, proc: str = "/proc"):
-    st = hub.status(home=home, proc=proc)
+            wait_s: float = 6.0, proc: str = "/proc", clock=time.monotonic):
+    """Restart a down hub. wait_s is the total wall-time budget for the call."""
+    start = clock()
+    st = status(home=home, proc=proc)
     if st.state != "down" or _fat_only(st):
         return st, False
     try:
-        run(RESTART, capture_output=True, text=True, timeout=30)
+        run(RESTART, capture_output=True, text=True, timeout=RESTART_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
         pass
-    for _ in range(int(wait_s / POLL_S)):
+    while clock() - start + POLL_S + HEALTH_S <= wait_s:
         sleep(POLL_S)
-        st = hub.status(home=home, proc=proc)
+        st = status(home=home, proc=proc)
         if st.state == "ok":
             break
     return st, True
