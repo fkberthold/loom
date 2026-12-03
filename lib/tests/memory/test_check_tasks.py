@@ -32,8 +32,8 @@ def deny_line(bead_id):
             "things live. Use mempalace_add_drawer or mempalace_kg_add (load "
             "them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,"
             "mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, "
-            "say one line starting \"Memory: nothing to save\" with the "
-            "reason, then close it." % bead_id)
+            "close it with --reason \"Memory: nothing to save, <why>\"."
+            % bead_id)
 
 
 def entry(i, text="some text"):
@@ -489,6 +489,62 @@ class CloseTest(Base):
         t = self.transcript(self.claimed("loom-a"))
         r = self.run_check(CLOSE, cmd("echo bd close loom-a"), transcript=t)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_reason_decline_passes(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        for c in ('bd close loom-a --reason "Memory: nothing to save, typo fix"',
+                  'bd close loom-a -r "Memory: nothing to save, x"',
+                  'bd close loom-a --reason="Memory: nothing to save, x"',
+                  'bd close loom-a --reason " Memory: nothing to save, x"'):
+            r = self.run_check(CLOSE, cmd(c), transcript=t)
+            self.assertEqual((r.returncode, r.stderr), (0, ""), c)
+
+    def test_reason_decline_passes_every_id(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a", "loom-b"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a loom-b --reason "Memory: nothing to save, x"'),
+            transcript=t)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_other_reason_still_denies_with_new_sentence(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --reason "Merged, tests green"'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stderr.strip(), deny_line("loom-a"))
+        self.assertTrue(r.stderr.strip().endswith(
+            'close it with --reason "Memory: nothing to save, <why>".'))
+
+    def test_echoed_close_with_decline_is_not_a_close(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('echo \'bd close loom-a --reason "Memory: nothing to save"\''),
+            transcript=t)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_reason_decline_does_not_wait_for_the_retry(self):
+        self.hub_up()
+        t = self.transcript(self.claimed("loom-a"))
+        start = time.monotonic()
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --reason "Memory: nothing to save, x"'),
+            transcript=t)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertLess(time.monotonic() - start, 1.5)
+
+    def test_reason_decline_still_blocked_when_down(self):
+        self.hub_down()
+        t = self.transcript(self.claimed("loom-a"))
+        r = self.run_check(
+            CLOSE, cmd('bd close loom-a --reason "Memory: nothing to save, x"'),
+            transcript=t)
+        self.assertEqual(r.returncode, 2)
+        self.assertTrue(r.stderr.startswith("MemPalace is down"))
 
 
 if __name__ == "__main__":
