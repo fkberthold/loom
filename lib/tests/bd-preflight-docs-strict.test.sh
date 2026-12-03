@@ -27,6 +27,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
 HOOK="$LOOM_ROOT/hooks/bd-preflight-docs-strict.sh"
 
 passed=0
@@ -201,6 +202,19 @@ out=$(MKDOCS_BIN="$TMP/mkdocs-fail" LOOM_BD_PRECLOSE_STRICT_FORCE_RELEVANT=1 \
   run_hook "$proj" "bd closeable-thing"); rc=$?
 [ "$rc" -eq 0 ] && pass "no false match on 'bd closeable-thing'" \
   || fail "false-positive on lookalike (exit=$rc)" "$out"
+
+echo "==> 13. A bd command after then/do/else is gated, lookalike words are not"
+proj="$TMP/p13"; mk_broken_docs_project "$proj" "full"
+for c in "if x; then bd close foo" "while y; do bd close foo" "if x; then a; else bd close foo; fi"; do
+  out=$(MKDOCS_BIN="$TMP/mkdocs-fail" LOOM_BD_PRECLOSE_STRICT_FORCE_RELEVANT=1 \
+    run_hook "$proj" "$c"); rc=$?
+  [ "$rc" -eq 2 ] && pass "gated: $c" || fail "should gate '$c' (exit=$rc)" "$out"
+done
+for c in "elsewhere bd close foo" "undo bd close foo" "thence bd close foo"; do
+  out=$(MKDOCS_BIN="$TMP/mkdocs-fail" LOOM_BD_PRECLOSE_STRICT_FORCE_RELEVANT=1 \
+    run_hook "$proj" "$c"); rc=$?
+  [ "$rc" -eq 0 ] && pass "not gated: $c" || fail "should not gate '$c' (exit=$rc)" "$out"
+done
 
 echo ""
 echo "Results: $passed passed, $failed failed"
