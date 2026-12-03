@@ -114,7 +114,7 @@ Central runs this task, not a worker. It touches `~/.claude`.
     - It uses file reads only, no git subprocess. Walk up to `.git`.
     - A `.git` file means a linked worktree. Read its `gitdir:`, then that dir's `commondir`.
     - `main_root` is the common dir's parent when the common dir is named `.git`. Otherwise it's `toplevel`. All paths are realpaths.
-  - **`state.repo_key(main_root: str) -> str`** returns `f"{basename(main_root)}-{sha1(main_root)[:8]}"`. That's today's formula (`scripts/loom-guest:32-38`) applied to the main checkout.
+  - **`state.repo_key(main_root: str) -> str`** returns `f"{basename(main_root)}-{sha1(main_root)[:8]}"`. That's today's formula (`loom/scripts/loom-guest:32-38`) applied to the main checkout.
   - **`state.resolve(cwd: str) -> State`**, with `State(name, root, main_root, repo_key, guest: dict)`.
     - Guest when `<main_root>/.claude/workflow.json` has `guest.active == true`.
     - Otherwise Adopted when `"state": "adopted"` is in `<toplevel>/.claude/workflow.json` or `<main_root>/.claude/workflow.json`.
@@ -447,7 +447,7 @@ In a project with a `.beads` directory, run `beadpowers:create-beads` on the sav
 - [ ] **Step 1: Write the failing tests:**
   - `test_assemble_deterministic_and_headed`.
   - `test_shipped_sections_have_no_missing_names`.
-  - `test_missing_names_catches_unreturned`: a temp section naming `/explore` and `scripts/loom-fanout-detect` returns both.
+  - `test_missing_names_catches_unreturned`: a temp section naming `/explore` and `loom/scripts/loom-fanout-detect` returns both.
   - `test_superpowers_refs_allowed`.
   - In `spine-rules.test.sh`:
     - `rules.py check` exits 0 on the shipped sections. This is the spec's existence gate.
@@ -644,7 +644,7 @@ exit 0
   4. Refuse (exit 1, naming the path, removing any block this run added) when `.claude/workflow.json`, `.claude/settings.local.json` or `.claude/rules/loom-process.md` is tracked (`git ls-files`) or can't be ignored (`git check-ignore` returns 1 after the block is added), since exclude can't hide those (ruled after the Task 11 review). Run `exclude_add` with `.claude/workflow.json`, `.claude/settings.local.json`, `.claude/rules/loom-process.md`, `docs/superpowers/`, `.superpowers/`, `.claude/requirements.yaml` and `.claude/rules/requirements.md`.
   5. Do adopt's steps 2 and 3. Then set the three plugin ids true in `<main_root>/.claude/settings.local.json`.
   6. Write the rules file at `<main_root>/.claude/rules/loom-process.md`.
-  7. For personal beads, make `~/.loom/guests/<key>/`, then run `BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix guest-<key>` inside it. That's how `scripts/loom-guest` does it today.
+  7. For personal beads, make `~/.loom/guests/<key>/`, then run `BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix guest-<key>` inside it. That's how `loom/scripts/loom-guest` does it today.
   8. Run `githooks_install guest <bin> pre-commit commit-msg pre-push`. If it refuses, finish the other steps, then exit 1 with `Guest guards aren't installed: <reason>`.
   9. Do adopt's step 9, the CLI link.
   10. Print `Loom: guest. Nothing Loom writes here gets committed.`
@@ -670,8 +670,8 @@ exit 0
 ### Task 12: Retire the old entry points and document the plugin
 
 **Files:**
-- Delete: `scripts/loom-guest`, `commands/loom-guest.md`, `commands/loom-adopt.md`, `lib/tests/loom-guest.test.sh`
-- Modify: every file `grep -rlnE 'scripts/loom-guest|commands/loom-(guest|adopt)|/loom-(guest|adopt)\b' --exclude-dir=.git --exclude-dir=site .` lists, plus `mkdocs.yml` if needed
+- Delete: `loom/scripts/loom-guest`, `commands/loom-guest.md`, `commands/loom-adopt.md`, `lib/tests/loom-guest.test.sh`
+- Modify: every file `grep -rlnE 'loom-guest|commands/loom-adopt|/loom-(guest|adopt)\b' --exclude-dir=.git --exclude-dir=site .` lists, plus `mkdocs.yml` if needed
 - Modify: `docs/reference/loom-plugin.md`, `docs/how-to/guest-mode.md`
 
 **Interfaces:**

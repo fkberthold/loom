@@ -110,7 +110,7 @@ The commands live in a shell CLI, `loom`, put on the PATH by one link in `~/.loc
 - installs or removes Loom's git hooks, chaining with any hook already there
 - reports what it changed
 
-Running one twice is safe. `loom off` asks before removing tracked files an Adopted repo committed. `loom status` reports the repo's state and whether the plugin is installed, enabled at the right scope, and loaded. A plugin that isn't loaded can't report on itself, so this is the only place that failure shows. These replace today's `commands/loom-adopt.md`, `commands/loom-guest.md` and `scripts/loom-guest`. Guest's repo key gets built from the common git directory, not the worktree path (today's `scripts/loom-guest:32-38`), so every worktree of a repo shares one key.
+Running one twice is safe. `loom off` asks before removing tracked files an Adopted repo committed. `loom status` reports the repo's state and whether the plugin is installed, enabled at the right scope, and loaded. A plugin that isn't loaded can't report on itself, so this is the only place that failure shows. These replace today's `commands/loom-adopt.md`, `commands/loom-guest.md` and `loom/scripts/loom-guest`. Guest's repo key gets built from the common git directory, not the worktree path (today's `loom/scripts/loom-guest:32-38`), so every worktree of a repo shares one key.
 
 ### The dispatcher
 

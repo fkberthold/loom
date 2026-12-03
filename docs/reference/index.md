@@ -49,6 +49,9 @@ catalogue pages are listed separately above).
 | [upstream-a-bead](upstream-a-bead.md) | The upstream-contribution recipe (`--issue-only` / `--issue+pr` lanes) |
 | [upstream:loom label](upstream-loom-label.md) | The `upstream:loom` bead-label convention + `/check-loom-upstream` sweep |
 | [Downstream convention-drift detector](convention-drift-detector.md) | Manifest hash, sync stamp, SessionStart nudge, `/audit-project --check=drift` / `--apply-drift`, and the correctness gates (loom-ig3p) |
+| [Memory](memory.md) | The four spine checks that pull memory in at task start and ask for a save at bead close, plus `/recall` |
+| [The intent record](intent-record.md) | `.claude/requirements.yaml` fields and lifecycle, and the apply gate's rules and limits |
+| [The Loom plugin](loom-plugin.md) | The three repo states, the state commands, check file format, exceptions, log and report |
 
 Per-hook, per-skill, per-command, and per-subagent reference pages
 live under their respective subsections in the nav (and the full
