@@ -27,6 +27,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
 HOOK="$LOOM_ROOT/hooks/bd-preflight-docs-strict.sh"
 
 passed=0

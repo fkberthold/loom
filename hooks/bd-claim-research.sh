@@ -36,7 +36,7 @@ CMD=$(json_get '.tool_input.command' 'command' "$INPUT")
 
 # Only fire on Bash + bd update --claim pattern.
 [ "$TOOL" = "Bash" ] || exit 0
-echo "$CMD" | grep -qE '(^|[;&|]|\n)[[:space:]]*bd[[:space:]]+update[[:space:]]+.*--claim' || exit 0
+echo "$CMD" | grep -qE '(^|[;&|])[[:space:]]*bd[[:space:]]+update[[:space:]]+.*--claim' || exit 0
 
 # Mode check.
 # Lib ladder (loom-8ztk): LOOM_TEST_LIB_DIR wins so a worktree's tests
