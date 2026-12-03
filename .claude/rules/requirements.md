@@ -23,3 +23,4 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-44@1 (ears, agreed): The ARCHIVE shall keep recoverable everything left out of the LIVE PALACE.
 - loom-REQ-45@1 (ears, agreed): The SESSION shall not delete a MEMORY STORE or its data without Frank's say-so.
 - loom-REQ-46@1 (ears, owner): The LOOM WORKFLOW shall naturally read from and write to the LIVE PALACE at every appropriate step.
+- loom-REQ-60@1 (ears, owner): When a brainstorm's design doc is approved, the LOOM WORKFLOW shall bring its Requirements delta to the owner for the yes/no before any plan is written.

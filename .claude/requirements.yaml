@@ -703,3 +703,14 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 2", reply: {text: "Accept on all points.", date: 2026-12-03}}
+  - id: loom-REQ-60
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When a brainstorm's design doc is approved, the LOOM WORKFLOW shall bring its Requirements delta to the owner for the yes/no before any plan is written."
+    anchor: {quote: "if I have to remind you to do the EARS stage, then somethings gone wrong with the Loom system", date: 2026-12-03, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, captured on the spot during the MemPalace-in-Loom planning"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "captured on the spot: Frank had to remind Claude to run the EARS stage before the plan"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "yes/no right away, since it changed the work in progress", reply: {text: "accepted...", date: 2026-12-03}}
