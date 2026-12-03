@@ -32,7 +32,7 @@ def recover(home: Optional[str] = None, run=subprocess.run, sleep=time.sleep,
     while clock() - start + POLL_S + HEALTH_S <= wait_s:
         sleep(POLL_S)
         st = status(home=home, proc=proc)
-        if st.state == "ok":
+        if st.state == "ok" or _fat_only(st):
             break
     return st, True
 

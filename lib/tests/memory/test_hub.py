@@ -4,6 +4,8 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.request
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..", "..")
@@ -154,6 +156,8 @@ class HubTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "cmdline"), "wb") as f:
             f.write(b"/usr/bin/python\0mempalace-mcp\0--x\0")
+        with open(os.path.join(d, "comm"), "w") as f:
+            f.write("mempalace-mcp\n")
         with open(os.path.join(d, "status"), "w") as f:
             f.write("Name:\tpython\nVmRSS:\t  230000 kB\n")
         os.symlink("/some/where", os.path.join(d, "cwd"))
@@ -162,8 +166,20 @@ class HubTest(unittest.TestCase):
         os.makedirs(d2)
         with open(os.path.join(d2, "cmdline"), "wb") as f:
             f.write(b"mempalace-mcp\0")
+        with open(os.path.join(d2, "comm"), "w") as f:
+            f.write("mempalace-mcp\n")
         with open(os.path.join(d2, "status"), "w") as f:
             f.write("VmRSS:\t 1000 kB\n")
+        # a big process with the name only in its arguments is ignored (M5)
+        d3 = os.path.join(proc, "4244")
+        os.makedirs(d3)
+        with open(os.path.join(d3, "cmdline"), "wb") as f:
+            f.write(b"vim\0notes-on-mempalace-mcp.md\0")
+        with open(os.path.join(d3, "comm"), "w") as f:
+            f.write("vim\n")
+        with open(os.path.join(d3, "status"), "w") as f:
+            f.write("VmRSS:\t 900000 kB\n")
+        os.symlink("/else/where", os.path.join(d3, "cwd"))
         fakehub.write_home(self.home, port=self.fake.port)
         fat = hub.fat_proxies(proc)
         self.assertEqual(len(fat), 1)
@@ -172,6 +188,35 @@ class HubTest(unittest.TestCase):
         st = hub.status(home=self.home, proc=proc)
         self.assertEqual(st.state, "down")
         self.assertIn("4242", st.detail)
+
+    def test_palace_path_trailing_slash_still_matches(self):
+        fakehub.write_home(self.home, port=self.fake.port,
+                           serverinfo_palace=fakehub.PALACE + "/")
+        st = self.status()
+        self.assertEqual(st.state, "ok", st.detail)
+
+    def test_palace_path_symlink_still_matches(self):
+        real = os.path.join(self.home, "realpalace")
+        link = os.path.join(self.home, "linkpalace")
+        os.makedirs(real)
+        os.symlink(real, link)
+        fakehub.write_home(self.home, port=self.fake.port, palace=link,
+                           serverinfo_palace=real)
+        st = self.status()
+        self.assertEqual(st.state, "ok", st.detail)
+
+    def test_http_proxy_env_is_ignored_for_loopback(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        self.fake.set_results([{"text": "a"}])
+        dead = "http://127.0.0.1:9"
+        env = {"http_proxy": dead, "HTTP_PROXY": dead,
+               "https_proxy": dead, "HTTPS_PROXY": dead}
+        # urlopen caches its default opener, so drop it to see the new env.
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(urllib.request, "_opener", None):
+            st = self.status()
+            self.assertEqual(st.state, "ok", st.detail)
+            self.assertEqual(hub.search(st, "x"), [{"text": "a"}])
 
 
 if __name__ == "__main__":

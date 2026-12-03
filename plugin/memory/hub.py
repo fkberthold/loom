@@ -12,6 +12,11 @@ FAT_KB = 60000
 UNIT = os.path.join(".config", "systemd", "user", "mempalace-hub.service")
 
 
+# One opener for every hub call. The default opener sends loopback traffic
+# through http_proxy, which would make a healthy hub look down.
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 class HubError(Exception):
     pass
 
@@ -43,8 +48,8 @@ def fat_proxies(proc: str = "/proc") -> list:
             continue
         d = os.path.join(proc, name)
         try:
-            with open(os.path.join(d, "cmdline"), "rb") as f:
-                if b"mempalace-mcp" not in f.read():
+            with open(os.path.join(d, "comm"), "rb") as f:
+                if f.read().strip() != b"mempalace-mcp":
                     continue
             rss = 0
             with open(os.path.join(d, "status")) as f:
@@ -75,7 +80,9 @@ def _find_serverinfo(home: str, palace: str):
                 info = json.load(f)
         except (OSError, ValueError):
             continue
-        if isinstance(info, dict) and info.get("palace_path") == palace:
+        theirs = info.get("palace_path") if isinstance(info, dict) else None
+        if (isinstance(theirs, str)
+                and os.path.realpath(theirs) == os.path.realpath(palace)):
             return info, d
     return None
 
@@ -113,7 +120,7 @@ def status(home: Optional[str] = None, run=subprocess.run,
         pass
     fat = fat_proxies(proc)
     try:
-        with urllib.request.urlopen(base + "/healthz", timeout=2) as r:
+        with OPENER.open(base + "/healthz", timeout=2) as r:
             if r.status != 200:
                 raise OSError(f"status {r.status}")
     except (OSError, ValueError, http.client.HTTPException) as e:
@@ -137,7 +144,7 @@ def call_tool(st: Status, name: str, arguments: dict, timeout: float = 3.0) -> d
     req = urllib.request.Request(st.base_url + "/mcp", data=body,
                                  headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with OPENER.open(req, timeout=timeout) as r:
             if r.status != 200:
                 raise HubError(f"hub returned status {r.status}")
             payload = json.loads(r.read())

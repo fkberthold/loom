@@ -14,6 +14,7 @@ class FakeHub:
         self.reply = None  # dict returned as the JSON-RPC body
         self.tool_replies = {}  # tool name -> dict, wins over reply
         self.hang = False
+        self.health_failures = 0  # next N /healthz calls answer 500
         self.requests = []  # (path, headers dict, body dict or None)
         hub = self
 
@@ -32,7 +33,11 @@ class FakeHub:
             def do_GET(self):
                 hub.requests.append((self.path, dict(self.headers), None))
                 if self.path == "/healthz":
-                    self._send(200, {"ok": True})
+                    if hub.health_failures > 0:
+                        hub.health_failures -= 1
+                        self._send(500, {})
+                    else:
+                        self._send(200, {"ok": True})
                 else:
                     self._send(404, {})
 

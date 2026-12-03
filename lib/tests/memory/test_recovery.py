@@ -60,6 +60,8 @@ class RecoveryTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "cmdline"), "wb") as f:
             f.write(b"python\0mempalace-mcp\0")
+        with open(os.path.join(d, "comm"), "w") as f:
+            f.write("mempalace-mcp\n")
         with open(os.path.join(d, "status"), "w") as f:
             f.write(f"VmRSS:\t {rss} kB\n")
         os.symlink(cwd, os.path.join(d, "cwd"))
@@ -93,6 +95,15 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(st.state, "down")
         self.assertFalse(restarted)
         self.assertEqual(self.calls, [])
+
+    def test_recover_stops_polling_once_only_a_fat_proxy_is_left(self):
+        fakehub.write_home(self.home, unit=True)
+        self.add_fat()
+        st, restarted = self.recover(self.run_starts_hub)
+        self.assertTrue(restarted)
+        self.assertEqual(st.state, "down")
+        self.assertTrue(st.detail.startswith("fat mempalace-mcp proxy"))
+        self.assertEqual(len(self.sleeps), 1)
 
     def test_recover_survives_a_failing_restart_command(self):
         fakehub.write_home(self.home, unit=True)
