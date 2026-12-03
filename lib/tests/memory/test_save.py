@@ -109,6 +109,30 @@ class TaskStart(Base):
         ])
         self.assertEqual(save.task_start(self.main, "loom-a"), T0)
 
+    def test_echo_or_grep_of_a_claim_does_not_claim(self):
+        for c in ('echo "bd update loom-a --claim"',
+                  "grep 'bd update loom-a --claim' notes.md",
+                  "FOO=1 echo bd update loom-a --claim"):
+            self.write(self.main, [
+                asst(T0, [text("hi")]),
+                asst(T1, [bash(c)]),
+            ])
+            self.assertEqual(save.task_start(self.main, "loom-a"), T0, c)
+
+    def test_commit_body_naming_a_claim_does_not_claim(self):
+        self.write(self.main, [
+            asst(T0, [text("hi")]),
+            asst(T1, [bash('git commit -m "Fix it\n\nbd update loom-a --claim"')]),
+        ])
+        self.assertEqual(save.task_start(self.main, "loom-a"), T0)
+
+    def test_assignment_prefix_still_claims(self):
+        self.write(self.main, [
+            asst(T0, [text("hi")]),
+            asst(T1, [bash("BD_ACTOR=me bd update loom-a --claim")]),
+        ])
+        self.assertEqual(save.task_start(self.main, "loom-a"), T1)
+
     def test_claim_in_user_or_other_type_ignored(self):
         self.write(self.main, [
             asst(T0, [text("hi")]),
