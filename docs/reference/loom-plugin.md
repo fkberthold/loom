@@ -192,6 +192,19 @@ A payload the check can't read is allowed, since a crash here would deny every c
 
 A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 
+### intent-delta-first
+
+`plugin/checks/15-intent-delta-first.py` refuses `superpowers:writing-plans` while a design's Requirements delta has IDs the record doesn't answer. It exits at once on any other Skill call. See [The delta-first check](intent-record.md#the-delta-first-check). Its header:
+
+```
+# check: intent-delta-first
+# event: PreToolUse
+# tools: Skill
+# fail: closed
+# reason: A design's Requirements delta gets the owner's yes/no before any plan is written from it.
+# added: 2026-12-03, loom-6518.8
+```
+
 ### intent-candidates
 
 `plugin/checks/20-intent-candidates.py` runs on SessionStart. Its header is `# event: SessionStart`, `# fail: open` and `# priority: 50`. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`.

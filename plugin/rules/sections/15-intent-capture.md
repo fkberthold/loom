@@ -17,7 +17,7 @@ Every item hangs off words the owner typed. Either the owner stated the intent (
 
 ### The Requirements delta
 
-A brainstorm's design doc ends with a "Requirements delta" section that lists each new or changed item with its exact text, and records the session id of the discussion. Take the yes/no in chat in the session that applies the changes, then apply them with Edit. Anchors from the discussion name its session in `where`, as `session <id>`.
+A brainstorm's design doc ends with a "Requirements delta" section that lists each new or changed item with its exact text, and records the session id of the discussion. Right after the owner approves the design doc, and before you invoke superpowers:writing-plans, take the yes/no in chat and apply the answers with Edit. That way the plan can cite each item as ID@rev. A spine check refuses writing-plans until the delta is answered. Anchors from the discussion name its session in `where`, as `session <id>`.
 
 ### Capture on the spot
 
