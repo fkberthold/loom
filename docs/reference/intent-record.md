@@ -247,6 +247,20 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Its inputs can be forged.** The gate trusts the transcript, which an agent could write. The `loom-state-guard` check stops the plain writes. See [Shipped checks](loom-plugin.md#shipped-checks).
 
+## The delta-first check
+
+The `intent-delta-first` check runs before the `superpowers:writing-plans` skill. It finds the design doc and reads the IDs named under its `## Requirements delta` heading. Then it looks each one up in the record. An item counts as answered when its status is `active` or `retired`. A `proposed` item is still waiting.
+
+The design doc is the one named in the skill's args, as a path under `docs/superpowers/specs/`. With no path, it's the newest spec in that folder that has a delta section. No spec, no section or no IDs means the check passes.
+
+When IDs are waiting, the check refuses with one line. It lists at most 10 IDs, then `and <k> more`.
+
+```
+Take the yes/no on <spec path>'s Requirements delta before writing the plan. Not in the record yet: <ids>.
+```
+
+The check never runs for another skill. A record it can't read refuses with the reader's line.
+
 ## The pre-commit step
 
 An Adopted repo's pre-commit shim runs `plugin/intent/precommit.py` after any chained hook. Guest repos skip it.
