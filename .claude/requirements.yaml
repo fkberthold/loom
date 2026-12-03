@@ -2,17 +2,19 @@ project: loom
 budget: 40
 glossary:
   - term: HUB
-    status: active
+    status: retired
     definition: "The one upstream MemPalace server that owns the live palace. It runs `mempalace serve`."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: PROXY
-    status: active
+    status: retired
     definition: "The stdio proxy each Claude session runs to reach the hub."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: SESSION
     status: active
     definition: "A Claude Code session."
@@ -27,29 +29,33 @@ glossary:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
   - term: OLD PALACE
-    status: active
+    status: retired
     definition: "The original MemPalace store in `~/.mempalace`, from before the move to Dolt on 2026-07-09. It has nothing after 2026-09-29."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-11-30, change: activate, reason: "seed ratification, batch 1", reply: {text: "Accept on all 5.", date: 2026-11-30}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: DOLT STORE
-    status: active
+    status: retired
     definition: "The Dolt-backed memory server loom moved to on 2026-07-09. It runs as `loom-memory-server.service` and keeps its data in `~/.loom-memory-server`."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: LOADER
-    status: active
+    status: retired
     definition: "The migration step that fills the live palace from the Dolt store and the old palace, in upstream's native shape."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: ROOM MAP
-    status: active
+    status: retired
     definition: "The file `~/mempalace-trial/migration/rooms-map.json`. It maps the Dolt store's wings and rooms onto fewer wings and rooms for the live palace."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: LIZA CONTENT
     status: active
     definition: "Anything from the Liza project: its wings, its drawers and the knowledge-graph facts about it."
@@ -64,35 +70,40 @@ glossary:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 2", reply: {text: "Agreed.", date: 2026-12-01}}
   - term: CUTOVER
-    status: active
+    status: retired
     definition: "The step that points config and every session at the hub. It ends by retiring the Dolt store after a burn-in on real sessions."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: CLEANUP
-    status: active
+    status: retired
     definition: "The old-store cleanup after cutover. It removes old data from `~/.mempalace` once Frank confirms."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: MIGRATION
-    status: active
+    status: retired
     definition: "The whole move of loom's memory from the Dolt store to the hub, from install through cleanup."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: SKILL
-    status: active
+    status: retired
     definition: "A Loom revival skill that searches memory."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: REVIVAL
-    status: active
+    status: retired
     definition: "The later plan that brings Loom's workflow back one piece at a time, after the store has run well for a while."
     history:
       - {date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {date: 2026-12-01, change: activate, reason: "seed ratification, batch 3", reply: {text: "AGreed on all.", date: 2026-12-01}}
+      - {date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - term: MEMORY STORE
     status: active
     definition: "Any store that holds or held loom's memory: the live palace, the old palace, the Dolt store and the archive."
@@ -108,444 +119,524 @@ glossary:
 requirements:
   - id: loom-REQ-1
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "While the HUB serves the LIVE PALACE, the HUB shall be the only writer to the LIVE PALACE."
     anchor: {quote: "A second writer touching the palace.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Anti-goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-42], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4, with the proposed change that scopes it to while the hub serves, so the load isn't forbidden", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-2
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The SESSION shall connect to the HUB through the stdio PROXY."
     anchor: {quote: "Every Claude session connects through the stdio proxy.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-42], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-3
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall search at least as well as the OLD PALACE on the queries loom's workflow issued."
     anchor: {quote: "Search at least as good as the old palace on the queries loom's workflow issued.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-41], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-4
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall run upstream MemPalace `3.12`."
     anchor: {quote: "Move to an upstream MemPalace 3.12 hub on `sqlite_exact` with `minilm`", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Bottom line"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-5
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall use the `sqlite_exact` backend."
     anchor: {quote: "Backend: `sqlite_exact`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 1"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 4", reply: {text: "Go with your picks on each.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-6
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall use the `minilm` embedding model."
     anchor: {quote: "Embedding model: `minilm`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, What the trial found"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-7
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall start only from a systemd user unit that runs `mempalace serve`."
     anchor: {quote: "Hub lifecycle: a systemd user unit running `mempalace serve`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 3"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-8
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The PROXY shall not carry `MEMPALACE_BACKEND` or any `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` variable in its environment."
     anchor: {quote: "No `MEMPALACE_BACKEND`, `MEMPALACE_EMBEDDING_*` or `MEMPALACE_QDRANT_*` in the proxy's env", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 4"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-9
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The HUB shall run with `MEMPALACE_MCP_IDLE_HOURS=0`."
     anchor: {quote: "`MEMPALACE_MCP_IDLE_HOURS=0` on the hub, or it exits after 8 idle hours.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 4"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-10
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "When a SKILL searches the LIVE PALACE, the SKILL shall ask for twice the drawers it wants."
     anchor: {quote: "Callers ask for about twice the drawers they want.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 5"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 5", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-11
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall load each drawer as chunk rows only, joined to the parent drawer by `parent_drawer_id`."
     anchor: {quote: "Keep chunk rows only, joined to the parent by `parent_drawer_id`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 2"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6, with the proposed change so it can't read as dropping unjoined chunks", reply: {text: "Your picks on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-12
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall put closets in their own collection."
     anchor: {quote: "Closets go in their own collection.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 2"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-13
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall carry each drawer's tags over as metadata in a `,a,b,` string."
     anchor: {quote: "71 Dolt drawers carry 12 distinct tags, stored as a `,a,b,` string so a later substring match is exact.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 6"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-14
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "If a diary row has no `agent` field, then the LOADER shall set `agent` from the ROOM MAP's `agent_if_missing` value for its wing."
     anchor: {quote: "The room map carries an `agent_if_missing` value for each diary wing.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 7"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-15
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall apply the ROOM MAP at `~/mempalace-trial/migration/rooms-map.json` during the load."
     anchor: {quote: "Room cleanup during the load.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 8"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 6", reply: {text: "Your picks on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-16
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "When the LOADER applies the ROOM MAP, the LOADER shall leave the drawer total unchanged."
     anchor: {quote: "with the drawer total unchanged", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 8"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-17
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "When the LOADER applies the ROOM MAP, the LOADER shall not move a `decisions` room."
     anchor: {quote: "No `decisions` room moves.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 8"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-18
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall not load LIZA CONTENT into the LIVE PALACE."
     anchor: {quote: "All Liza content is archived, not loaded.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 13"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-43], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-19
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "If a `KG` triple cites a drawer in LIZA CONTENT or has a `source_closet` like `<timestamp>:liza:<n>`, then the LOADER shall leave the triple out of the LIVE PALACE."
     anchor: {quote: "A triple counts as Liza if it cites a drawer in a Liza wing, came from the Liza app's pipeline (`source_closet` like `<timestamp>:liza:<n>`)", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7, with the proposed change that ties Liza wings to the glossary term", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-20
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "If a `KG` triple has `sir` or `liza` or `jen` or a `liza_…` or `liza-…` name as subject or object, then the LOADER shall leave the triple out of the LIVE PALACE."
     anchor: {quote: "or has `sir`, `liza`, `jen` or a `liza_…` / `liza-…` name as subject or object", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 7", reply: {text: "AGreed on your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-21
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "If a `KG` triple matches none of the Liza rules, then the LOADER shall load the triple into the LIVE PALACE."
     anchor: {quote: "Untraceable triples that match none of the rules are kept", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-22
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall carry every non-Liza DOLT STORE drawer and `KG` triple into the LIVE PALACE."
     anchor: {quote: "Every non-Liza Dolt drawer and KG triple carried over", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-23
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall restore the OLD PALACE's non-Liza `KG` triples into the LIVE PALACE."
     anchor: {quote: "Old KG triples are restored, except Liza's.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-24
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "If both endpoints of an OLD PALACE tunnel between non-Liza rooms still exist, then the LOADER shall carry the tunnel into the LIVE PALACE."
     anchor: {quote: "The old palace's tunnels between non-Liza rooms come too, where both endpoints still exist.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 14"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-25
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The LOADER shall not load the OLD PALACE's mined conversation chunks into the LIVE PALACE."
     anchor: {quote: "Mined conversations are archived, not loaded.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 15"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 8, with the proposed change that drops the snapshot count", reply: {text: "Agreed on each of your picks.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-26
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The ARCHIVE shall keep recoverable everything the LOADER leaves out of the LIVE PALACE."
     anchor: {quote: "Everything that doesn't go into the live palace stays recoverable.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Archive"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-44], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 9", reply: {text: "accept", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-27
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The ARCHIVE shall hold full compressed `JSONL` exports of the DOLT STORE and the OLD PALACE taken at the CUTOVER."
     anchor: {quote: "The final exports are taken at cutover, because Dolt keeps taking writes until then.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Archive"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 9", reply: {text: "accept", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-28
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The ARCHIVE shall hold a tarball of `~/.loom-memory-server/data/doltdb` taken after `loom-memory-server.service` stops."
     anchor: {quote: "A tarball of `~/.loom-memory-server/data/doltdb` after the service stops.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Archive"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 9", reply: {text: "accept", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-29
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The CUTOVER shall rewrite `~/.mempalace/config.json` to the LIVE PALACE and its `backend`."
     anchor: {quote: "rewrite `~/.mempalace/config.json` to the new palace and backend", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 10"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 10", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-30
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The CUTOVER shall swap the `mempalace` entry in `~/.claude.json` to the hub PROXY under the same name."
     anchor: {quote: "swap the `mempalace` entry in `~/.claude.json` to the hub proxy, keeping the name so tool names don't change", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 10"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 10", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-31
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The CUTOVER shall stop and disable `loom-memory-server.service` only after the burn-in on real sessions."
     anchor: {quote: "Then stop and disable `loom-memory-server.service` and archive `~/.loom-memory-server`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 10"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 10", reply: {text: "Agreed.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-32
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The MIGRATION shall install MemPalace with `uv tool install mempalace`."
     anchor: {quote: "Install with `uv tool install mempalace`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Constraints"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 11", reply: {text: "Accept on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-33
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The MIGRATION shall take MemPalace only from its GitHub repo or `PyPI` or `mempalaceofficial.com`."
     anchor: {quote: "Only official sources: the GitHub repo, PyPI, mempalaceofficial.com.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Constraints"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 11", reply: {text: "Accept on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-34
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The MIGRATION shall not add memory surfacing between the CUTOVER and the REVIVAL."
     anchor: {quote: "No memory surfacing between cutover and the Loom revival.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Constraints"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-46], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 11", reply: {text: "Accept on all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-35
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The CLEANUP shall not delete `~/.mempalace` itself."
     anchor: {quote: "never delete `~/.mempalace` itself", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 11"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-45], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-36
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "When Frank confirms the CLEANUP, the CLEANUP shall delete only the `palace*` copies, the old `KG` files and `palace_export.json` inside `~/.mempalace`."
     anchor: {quote: "After Frank confirms, delete only the old data inside it: the `palace*` copies, the old KG files and `palace_export.json`.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 11"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-37
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The CLEANUP shall uninstall the disabled `mempalace@mempalace` plugin `3.5.0`."
     anchor: {quote: "Uninstall the disabled `mempalace@mempalace` plugin (3.5.0), since the hub is wired by hand.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 11"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 12", reply: {text: "accept all.", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-38
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The MIGRATION shall not delete `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so."
     anchor: {quote: "Deleting `~/.mempalace` or `~/.loom-memory-server` without Frank's say-so.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Anti-goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: superseded, by: [loom-REQ-45], why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: superseded, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-39
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The MIGRATION shall not lose a decision drawer to a dedup or merge pass."
     anchor: {quote: "Losing decision drawers to a dedup or merge pass.", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Anti-goals"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-40
     type: ears
-    status: active
+    status: retired
     source: agreed
     rev: 1
     text: "The REVIVAL shall move explorations to an `explorations` room in the same commit that changes `lib/tests/loom-exploration-tag-discovery.test.sh`."
     anchor: {quote: "the revival should move explorations to an `explorations` room", date: 2026-11-26, where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, Decisions 6"}
     verify: none
+    retired: {date: 2026-12-03, reason: removed, why: "Seed pitched at implementation altitude, replaced by the 2026-12-02 discussion."}
     history:
       - {rev: 1, date: 2026-11-30, change: propose, reason: "seed from the 2026-11-26 spec"}
       - {rev: 1, date: 2026-12-01, change: activate, reason: "seed ratification, batch 13", reply: {text: "Accept all", date: 2026-12-01}}
+      - {rev: 1, date: 2026-12-03, change: retire, reason: removed, reply: {text: "Accept on all points.", date: 2026-12-03}}
   - id: loom-REQ-41
     type: ears
     status: active
@@ -568,3 +659,47 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 1", reply: {text: "All look correct to me.", date: 2026-12-03}}
+  - id: loom-REQ-43
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The LIVE PALACE shall not hold LIZA CONTENT."
+    anchor: {quote: "That feels right, and covers us for the switch over.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's wording: no Liza content in loom's memory"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 2", reply: {text: "Accept on all points.", date: 2026-12-03}}
+  - id: loom-REQ-44
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The ARCHIVE shall keep recoverable everything left out of the LIVE PALACE."
+    anchor: {quote: "That feels right, and covers us for the switch over.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's wording: anything not loaded stays recoverable"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 2", reply: {text: "Accept on all points.", date: 2026-12-03}}
+  - id: loom-REQ-45
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The SESSION shall not delete a MEMORY STORE or its data without Frank's say-so."
+    anchor: {quote: "That feels right, and covers us for the switch over.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's wording: nothing gets deleted without Frank's say-so"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 2", reply: {text: "Accept on all points.", date: 2026-12-03}}
+  - id: loom-REQ-46
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "The LOOM WORKFLOW shall naturally read from and write to the LIVE PALACE at every appropriate step."
+    anchor: {quote: "mempalace should naturally be part of Loom's actions at every appropriate spot, both reading and writing.", date: 2026-12-02, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-03, change: propose, reason: "intent capture, 2026-12-02 discussion"}
+      - {rev: 1, date: 2026-12-03, change: activate, reason: "intent capture record move, batch 2", reply: {text: "Accept on all points.", date: 2026-12-03}}
