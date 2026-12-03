@@ -58,7 +58,7 @@ mk_fixture_repo() {
   mkdir -p "$fixture/.beads"
   printf '%s' "$stale_jsonl" > "$fixture/.beads/issues.jsonl"
   (cd "$fixture" && git init -q -b main && git config user.email t@t && git config user.name t)
-  (cd "$fixture" && git add -A && git -c core.hooksPath=/dev/null commit -q -m "seed")
+  (cd "$fixture" && git add -Af && git -c core.hooksPath=/dev/null commit -q -m "seed" >/dev/null)
   # Stash stub bd path into the fixture so each test invocation can
   # PATH-shadow consistently.
   echo "$stub_bd" > "$fixture/.bd-stub-path"
@@ -231,7 +231,7 @@ REPO="$WORK/repo"
 mkdir -p "$REPO"
 (cd "$REPO" && git init -q -b main && git config user.email t@t && git config user.name t)
 echo hello > "$REPO/x.txt"
-(cd "$REPO" && git add -A && git -c core.hooksPath=/dev/null commit -q -m "seed")
+(cd "$REPO" && git add -Af && git -c core.hooksPath=/dev/null commit -q -m "seed" >/dev/null)
 orig_head=$(cd "$REPO" && git rev-parse HEAD)
 
 out=$(cd "$REPO" && bash "$HOOK" rebase 2>&1); rc=$?
@@ -441,7 +441,7 @@ mkdir -p "$REPO/.beads"
 # hook should fire and reconcile.
 printf '%s' '{"id":"loom-aaa","status":"in_progress"}' > "$REPO/.beads/issues.jsonl"
 (cd "$REPO" && git init -q -b main && git config user.email t@t && git config user.name t)
-(cd "$REPO" && git add -A && git -c core.hooksPath=/dev/null commit -q -m "main: seed")
+(cd "$REPO" && git add -Af && git -c core.hooksPath=/dev/null commit -q -m "main: seed" >/dev/null)
 
 # Wire the hook into .git/hooks/post-rewrite. Use a tiny shim that
 # PATH-shadows bd to the stub so the hook resolves it correctly.
