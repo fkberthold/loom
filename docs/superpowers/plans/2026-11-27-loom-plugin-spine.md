@@ -671,7 +671,7 @@ exit 0
 
 **Files:**
 - Delete: `loom/scripts/loom-guest`, `commands/loom-guest.md`, `commands/loom-adopt.md`, `lib/tests/loom-guest.test.sh`
-- Modify: every file `grep -rlnE '(^|/)scripts/loom-guest|commands/loom-(guest|adopt)|/loom-(guest|adopt)\b' --exclude-dir=.git --exclude-dir=site .` lists, plus `mkdocs.yml` if needed
+- Modify: every file `grep -rlnE 'loom-guest|commands/loom-adopt|/loom-(guest|adopt)\b' --exclude-dir=.git --exclude-dir=site .` lists, plus `mkdocs.yml` if needed
 - Modify: `docs/reference/loom-plugin.md`, `docs/how-to/guest-mode.md`
 
 **Interfaces:**
