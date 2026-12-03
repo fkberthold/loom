@@ -108,7 +108,7 @@ A decline line written in the same message as the close can't be seen. Claude Co
 
 A task starts at this session's latest claim of the bead. When this session never claimed it, the task starts at the session's start. So closing a bead claimed in an earlier session needs a save or a decline line in this session.
 
-When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. A save or decline sent in the same message as the `bd close` isn't on disk when the check starts, and this wait catches it. If the 9-second budget runs out before the check can decide, the close passes without a word.
+When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. The wait covers a save or decline from an earlier message that's still being written. It can't catch one from the same message, for the reason above. If the 9-second budget runs out before the check can decide, the close passes without a word.
 
 Without either, the close is denied with this line on stderr, one per bead:
 
