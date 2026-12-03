@@ -10,6 +10,7 @@ CHUNK = re.compile(r"_chunk_\d+$")
 HEADER = ("Memory for {label}, from MemPalace. Each entry is dated. Check one "
           "against the code or the record before acting on it. Full text: "
           "mempalace_get_drawer with its id.")
+FIELD_MAX = 80
 MIN_CALL_S = 0.25
 MAX_CALL_S = 1.0
 
@@ -64,17 +65,26 @@ def replaced_by(st: Status, drawer_id: str, timeout: float = 1.0) -> Optional[st
     return None
 
 
+def _cut(text: str, n: int) -> str:
+    return text if len(text) <= n else text[:n - 3] + "..."
+
+
+def _field(value) -> str:
+    """One-line, length-capped metadata. Newlines can't forge an entry line."""
+    return _cut(_collapse(value if isinstance(value, str) else str(value)),
+                FIELD_MAX)
+
+
 def _line(e: dict, each: int) -> str:
-    text = _collapse(e.get("text"))
-    if len(text) > each:
-        text = text[:each - 3] + "..."
+    text = _cut(_collapse(e.get("text")), each)
     filed = e.get("filed_at")
-    filed = filed[:10] if isinstance(filed, str) and filed else None
+    filed = _field(filed[:10]) if isinstance(filed, str) else ""
     filed = f"filed {filed}" if filed else "filed unknown"
     rep = e.get("replaced_by")
-    marker = f" replaced by {rep}" if isinstance(rep, str) and rep else ""
-    return (f"- {e.get('drawer_id')} ({e.get('wing')}/{e.get('room')}, "
-            f"{filed}){marker}: {text}")
+    rep = _field(rep) if isinstance(rep, str) else ""
+    marker = f" replaced by {rep}" if rep else ""
+    return (f"- {_field(e.get('drawer_id'))} ({_field(e.get('wing'))}/"
+            f"{_field(e.get('room'))}, {filed}){marker}: {text}")
 
 
 def render(entries: list, label: str, total: int = 2500, each: int = 400) -> str:
