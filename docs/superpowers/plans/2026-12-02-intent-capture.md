@@ -126,7 +126,11 @@ Deny lines, word for word (`<ID>`, `<quote>`, `<date>`, `<session>` filled in, a
 
 **Interfaces:**
 - Produces: `candidates.waiting(rec: dict) -> tuple[list[str], list[str]]`. The IDs of `proposed` items and the names of `proposed` terms, in record order.
-- Produces: `candidates.message(ids: list[str], terms: list[str], cap: int = 10) -> str`. Empty when both lists are empty. Otherwise exactly: `Requirement candidates wait for the owner's yes/no: <names>. Bring them to the owner at the end of the current task, with each one's exact text.` `<names>` lists the IDs, then each term as `the term <NAME>`, joined with commas and a final "and". Past `cap` names it ends with `and <k> more`.
+- Produces: `candidates.message(ids: list[str], terms: list[str], session_id: Optional[str] = None, cap: int = 10) -> str`. Up to two lines, joined with a newline (Ruling R9b):
+  - When `session_id` is given, first exactly: `Anchors captured in this session name it in `where` as `session <session_id>`.`
+  - When any candidates wait, then exactly: `Requirement candidates wait for the owner's yes/no: <names>. Bring them to the owner at the end of the current task, with each one's exact text.` `<names>` lists the IDs, then each term as `the term <NAME>`, joined with commas and a final "and". Past `cap` names it ends with `and <k> more`.
+  - Empty when there's no session id and nothing waits.
+- The check passes the payload's `session_id` to `message`, so in a repo with a readable record every session start prints at least the session line.
 - The check header:
 
 ```
@@ -141,11 +145,14 @@ Deny lines, word for word (`<ID>`, `<quote>`, `<date>`, `<session>` filled in, a
 - [ ] **Step 1: Write the failing tests** in `test_candidates.py`:
   - `test_waiting_lists_proposed_only`: a record with one active, two proposed and one retired item, plus one proposed term, gives the two proposed IDs and the term.
   - `test_message_empty_when_none`: `message([], [])` is `""`.
+  - `test_message_session_line`: `message([], [], session_id="abc")` is exactly the session line with `session abc`.
   - `test_message_names_items_and_terms`: `message(["loom-REQ-47"], ["FOO"])` is the exact sentence above, with `loom-REQ-47 and the term FOO`.
+  - `test_message_session_then_candidates`: with a session id and one candidate, the session line comes first and the candidates sentence second.
   - `test_message_caps_long_lists`: 12 IDs with `cap=10` lists 10 and ends the list with `and 2 more`.
   - `test_check_silent_without_record`: running the check file with `LOOM_REPO_ROOT` set to an empty folder prints nothing and exits 0.
   - `test_check_silent_on_bad_yaml`: the same with an unparseable record, and with `PATH` holding no `yq`.
-  - `test_check_prints_message`: a record with one proposed item prints the message and exits 0.
+  - `test_check_prints_message`: a record with one proposed item, and a payload with a `session_id`, prints both lines and exits 0.
+  - `test_check_prints_session_line_alone`: a readable record with nothing proposed prints only the session line.
 - [ ] **Step 2: Run them and see them fail.** `bash lib/tests/intent-unit.test.sh </dev/null`
 - [ ] **Step 3: Implement** `candidates.py` and the check file. The check reads `$LOOM_REPO_ROOT/.claude/requirements.yaml` with `record.load_path`. Any `RecordError` or a missing file means no output and exit 0.
 - [ ] **Step 4: Run them and see them pass.** Same command, plus `bash lib/tests/spine-check-headers.test.sh </dev/null` and `bash lib/tests/spine-dispatch.test.sh </dev/null`.
@@ -186,14 +193,14 @@ A brainstorm's design doc ends with a "Requirements delta" section that lists ea
 
 When the owner states an intent during a task:
 
-1. Write it to the record right away as a `proposed` item. Your EARS version goes in `text` and the owner's words go in an `owner` anchor. Say so in one line.
+1. Write it to the record right away as a `proposed` item. Your EARS version goes in `text`. The owner's words go in an `owner` anchor whose `where` names this session as `session <id>`, from the line at session start. Say so in one line.
 2. The words bind this session now. The record carries them into later sessions.
 3. At the end of the task, bring the yes/no. When the intent raises questions, run a short brainstorm round first.
 4. When the intent changes the work in progress, do the yes/no and any round right away.
 ```
 
 - [ ] **Step 2: Regenerate loom's rules file.** `python3 -I plugin/spine/rules.py assemble > .claude/rules/loom-process.md`
-- [ ] **Step 3: Update `docs/reference/intent-record.md`.** Add a "Where items come from" section (the two sources, the anchor check, pasted text skipped, `where` naming a session). Add the four new deny lines to the deny table. Change the budget row and text to say it warns. Add a short "Capture" section that points at the rule piece and the SessionStart check. Remove the limit that says a pasted document can anchor items, since Task 2 closes it.
+- [ ] **Step 3: Update `docs/reference/intent-record.md`.** Add a "Where items come from" section (the two sources, the anchor check, pasted text skipped, `where` naming a session). Add the five new deny lines to the deny table, including the "isn't in this session's transcript" line from Ruling R9a. Change the budget row and text to say it warns. Add a short "Capture" section that points at the rule piece and the SessionStart check. Remove the limit that says a pasted document can anchor items, since Task 2 closes it.
 - [ ] **Step 4: Update `docs/reference/loom-plugin.md`.** Add `intent-candidates` under "Shipped checks", with its header and what it prints.
 - [ ] **Step 5: Add the pointer** under the 11-27 spec's title: `Revised by docs/superpowers/specs/2026-12-02-intent-capture-design.md, which lists the sections it supersedes.`
 - [ ] **Step 6: Run the tests.** `bash lib/tests/spine-unit.test.sh </dev/null` and `bash lib/tests/spine-rules.test.sh </dev/null`. Then the full suite, `script/test </dev/null > <log>`, and compare its FAILED lines against the 14-file baseline.
