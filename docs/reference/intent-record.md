@@ -22,7 +22,7 @@ YAML is read only through `yq -o=json` (mikefarah v4). Any repo with a record ne
 | Field | Meaning |
 |---|---|
 | `project` | The project name. Item IDs start with it. |
-| `budget` | The most active requirement items allowed. Loom's is 40. |
+| `budget` | The active item count that triggers a warning. Loom's is 40. Going over doesn't block a commit. |
 | `glossary` | A list of terms. |
 | `requirements` | A list of items. |
 
@@ -80,6 +80,25 @@ An item, from the checker's fixtures:
     - {rev: 1, date: 2026-11-28, change: propose, reason: "seed"}
     - {rev: 1, date: 2026-11-28, change: activate, reason: "seed ratification", reply: {text: "Accept.", date: 2026-11-28}}
 ```
+
+## Where items come from
+
+Every item hangs off words the owner typed. There are two sources.
+
+- `owner`: the owner stated the intent. The anchor quotes the statement.
+- `agreed`: Claude worded it and the owner agreed in discussion. The anchor quotes the owner's reply.
+
+A spec, plan or design doc can explain an item but never anchors one.
+
+The apply gate checks every new item, and every item whose `anchor` or `source` changed. The anchor's `quote` must appear in something the owner typed on the anchor's `date`. Pasted text is skipped when it matches, so a quote lifted from a pasted document doesn't count. Old items are never checked again.
+
+The anchor's `where` can name the session the quote came from, as `session <id>`. Without one, the gate reads the current session's transcript. A session from an earlier day or an earlier task needs that name, since the current transcript won't hold the words.
+
+On activation, the anchor's owner message must come before the item's text was last shown. The owner's yes/no reply can't be its own anchor.
+
+## Capture
+
+The rules for capturing intent live in the rule piece `plugin/rules/sections/15-intent-capture.md`, which `loom adopt` writes into `.claude/rules/loom-process.md`. It covers the brainstorm as the discussion stage, the Requirements delta and capture on the spot. A SessionStart check, `intent-candidates`, tells Claude the session id and lists proposed items and terms still waiting for a yes/no. See [The Loom plugin](loom-plugin.md#intent-candidates).
 
 ## Lifecycle
 
@@ -203,6 +222,11 @@ Each deny line names the next step. The dispatcher wraps it with the exception s
 | `<key> needs a new '<change>' history entry` | Add that entry at the end of the history. |
 | `<key> rev <n> was never shown` | Show the owner the change, then record their reply word for word. |
 | `<key> rev <n> has no owner reply` | Same. Check that `reply.date` is the local date they typed it. |
+| `<ID> has no anchor quoting the owner.` | Quote the owner's words in `anchor.quote`, with `anchor.date`, or ask the owner to state the intent. |
+| `<ID>'s anchor quote "<quote>" isn't in anything the owner typed on <date> in session <session>.` | Quote the owner's words exactly, or ask the owner to state the intent. |
+| `<ID>'s anchor names session <session>, and Loom can't find its transcript in this project.` | Name a session from this project, or quote the owner from this one. |
+| `<ID>'s anchor comes from a message typed after its text was last shown` | Anchor it to what the owner said before. |
+| `<ID>'s anchor quote isn't in this session's transcript.` | Name the session it came from in `anchor.where`, as `session <id>`. |
 | `Loom can't read this transcript's format` | Ask the owner. Loom's transcript reading needs updating. |
 
 ### Granting an exception
@@ -228,7 +252,7 @@ An Adopted repo's pre-commit shim runs `plugin/intent/precommit.py` after any ch
 The step does nothing unless the commit stages `.claude/requirements.yaml` or `.claude/rules/requirements.md`. Other commits never start `yq`. When one does apply, the step:
 
 1. Reads the staged record with `git show :.claude/requirements.yaml`, not the working tree copy.
-2. Refuses with one line if the record can't be read or the checker reports a problem. Drift isn't checked here, since the step is about to fix it.
+2. Refuses with one line if the record can't be read or the checker reports a problem. Drift isn't checked here, since the step is about to fix it. An active count over `budget` isn't a problem. The step prints `warning: record: <n> active items exceed budget <b>. Check that each still sits at the owner's altitude.` to stderr and commits.
 3. Renders the rules file. If it differs from the staged one, it writes `.claude/rules/requirements.md` and stages it.
 
 The checker runs before the render, so a bad record never stages a generated file.
