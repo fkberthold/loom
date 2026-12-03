@@ -98,19 +98,22 @@ For a fat proxy alone the last sentence reads `Restart the Claude Code session i
 
 `memory-close` asks for a save before `bd close`. It matches `bd close` and reads each bead id from the command. It needs `LOOM_TRANSCRIPT`. Without it, or with memory not set up, the close passes.
 
-A close passes in either of two ways:
+A close passes in any of three ways:
 
 - a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count.
 - an assistant line starting `Memory: nothing to save`, written in the main session. A decline written by a subagent doesn't count.
+- a `--reason` on the close command itself (`--reason`, `-r` or `--reason=<value>`) that starts with `Memory: nothing to save`, ignoring leading whitespace. It covers every id in that close, and the check exits at once without reading the transcript.
+
+A decline line written in the same message as the close can't be seen. Claude Code writes a message to the transcript only after the PreToolUse hooks return. Measured on one close, the decline's transcript entry was stamped 20:47:16.434 and the check ran from 20:47:17.57 to 20:47:21.03 and denied. The `--reason` decline avoids this because it's part of the command the check receives.
 
 A task starts at this session's latest claim of the bead. When this session never claimed it, the task starts at the session's start. So closing a bead claimed in an earlier session needs a save or a decline line in this session.
 
-When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. A save or decline sent in the same message as the `bd close` isn't on disk when the check starts, and this wait catches it. If the 9-second budget runs out before the check can decide, the close passes without a word.
+When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. The wait covers a save or decline from an earlier message that's still being written. It can't catch one from the same message, for the reason above. If the 9-second budget runs out before the check can decide, the close passes without a word.
 
 Without either, the close is denied with this line on stderr, one per bead:
 
 ```
-Save what bead <id> taught before closing it: decisions and why, what went wrong and what fixed it, standing preferences, where things live. Use mempalace_add_drawer or mempalace_kg_add (load them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, say one line starting "Memory: nothing to save" with the reason, then close it.
+Save what bead <id> taught before closing it: decisions and why, what went wrong and what fixed it, standing preferences, where things live. Use mempalace_add_drawer or mempalace_kg_add (load them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, close it with --reason "Memory: nothing to save, <why>".
 ```
 
 ## /recall

@@ -9,7 +9,7 @@
 """Ask for a bead's memory save before it closes.
 
 A close passes when the transcript shows a memory write or a one-line decline
-since the bead was claimed. Memory down blocks the close after Loom tries its
+since the bead was claimed, or when its own --reason is the decline. Memory down blocks the close after Loom tries its
 stock recovery. Memory not set up, or no LOOM_TRANSCRIPT, lets it through.
 Any unexpected exception exits 0 with nothing more printed. The logic lives
 in plugin/memory/."""
@@ -38,8 +38,7 @@ DENY = ("Save what bead {id} taught before closing it: decisions and why, "
         "things live. Use mempalace_add_drawer or mempalace_kg_add (load "
         "them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,"
         "mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, "
-        "say one line starting \"Memory: nothing to save\" with the reason, "
-        "then close it.")
+        "close it with --reason \"Memory: nothing to save, <why>\".")
 
 
 def budget():
@@ -66,7 +65,11 @@ def simple_commands(command):
 
 
 def closed_ids(command):
+    """Return (ids, declined). declined holds the ids of every close whose
+    --reason starts with the decline line."""
+    from memory import save
     ids = []
+    declined = set()
     for words in simple_commands(command):
         while words and "=" in words[0] and not words[0].startswith("-"):
             words = words[1:]
@@ -76,14 +79,24 @@ def closed_ids(command):
         if "close" not in rest:
             continue
         skip = False
+        reason = None
+        these = []
         for w in rest[rest.index("close") + 1:]:
             if skip:
                 skip = False
+                reason = w
             elif w in ("--reason", "-r"):
                 skip = True
-            elif BEAD_ID.match(w) and w not in ids:
+            elif w.startswith("--reason="):
+                reason = w[len("--reason="):]
+            elif BEAD_ID.match(w) and w not in these:
+                these.append(w)
+        for w in these:
+            if w not in ids:
                 ids.append(w)
-    return ids
+            if reason is not None and reason.lstrip().startswith(save.DECLINE):
+                declined.add(w)
+    return ids, declined
 
 
 def main():
@@ -92,7 +105,7 @@ def main():
     command = ti.get("command") if isinstance(ti, dict) else None
     if not isinstance(command, str):
         return
-    ids = closed_ids(command)
+    ids, declined = closed_ids(command)
     if not ids:
         return
     from memory import hub, recovery, save
@@ -110,6 +123,9 @@ def main():
             print(f"MemPalace was down ({was}). Loom restarted "
                   "mempalace-hub.service and it's back.")
     elif st.state != "ok":
+        return
+    ids = [i for i in ids if i not in declined]
+    if not ids:
         return
     t = os.environ.get("LOOM_TRANSCRIPT")
     if not t or not os.path.isfile(t):
