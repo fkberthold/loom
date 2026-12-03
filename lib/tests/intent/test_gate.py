@@ -562,6 +562,53 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_anchors(named, gate.anchor_changes(before, named), t))
         self.assertIsNone(gate.verify_anchor_order(named, changes, t))
 
+    def test_second_batch_reply_as_anchor_denied(self):
+        # Both batches get "Accept all." The batch 1 reply is an earlier
+        # identical row, so only the equality rule catches batch 2's anchor.
+        t = self.transcript(assistant("Batch 1. 1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept all.", ts(10, 5)),
+                            assistant("Batch 2. 1. loom-REQ-2@1: " + TEXT2, ts(11)),
+                            human("Accept all.", ts(11, 5)))
+        done = active(1, source="agreed", anchor=anchor("Let's review the batch."))
+        before = record([done, item(2, text=TEXT2)])
+        after = record([done, item(2, "active", text=TEXT2, source="agreed",
+                                   anchor=anchor("Accept all."),
+                                   history=[propose(), entry("activate", reply="Accept all.")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t),
+                         ORDER_DENY.replace("loom-REQ-1", "loom-REQ-2"))
+
+    def test_other_session_reply_as_anchor_denied(self):
+        # "Accept." typed in another session can't anchor today's activation
+        # when today's reply is "Accept." too.
+        self.transcript(human("Accept.", ts(9, 30)), sid=OTHER)
+        t = self.transcript(assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Accept.", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="agreed",
+                             anchor=anchor("accept.", where="chat, session " + OTHER),
+                             history=[propose(), entry("activate", reply="Accept.")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+
+    def test_reply_containing_anchor_passes(self):
+        # Equality is the rule, not containment.
+        t = self.transcript(human("That feels right", ts(9, 30)),
+                            assistant("1. loom-REQ-1@1: " + TEXT1, ts(10)),
+                            human("Yes, that feels right", ts(10, 5)))
+        before = record([item(1)])
+        after = record([item(1, "active", source="agreed", anchor=anchor("That feels right"),
+                             history=[propose(),
+                                      entry("activate", reply="Yes, that feels right")])])
+        changes = gate.binding_changes(before, after)
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+        self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
     def test_after_text_edit_multiedit_write(self):
         cur = "a: 1\nb: 2\nc: 2\n"
         self.assertEqual(gate.after_text("Write", {"content": "x: 1\n"}, None), "x: 1\n")

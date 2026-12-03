@@ -555,11 +555,12 @@ def verify_anchors(after, keys, transcript):
 def verify_anchor_order(after, changes, transcript):
     """The deny line for an activation whose anchor isn't older than its showing, or None.
 
-    Only item activations whose anchor names no session, or the current one,
-    get this check. The owner's earliest message matching the anchor must come
-    before the latest showing of the item's text, so the reply can't be its
-    own anchor. With no match here, the anchor likely came from an earlier
-    session that its where doesn't name."""
+    An anchor equal to the activation's reply, both folded, is always denied,
+    whatever session it names. Otherwise only item activations whose anchor
+    names no session, or the current one, get this check. The owner's earliest
+    message matching the anchor must come before the latest showing of the
+    item's text, so the reply can't be its own anchor. With no match here, the
+    anchor likely came from an earlier session that its where doesn't name."""
     todo = [c for c in changes if c.kind == "activate" and not c.term]
     if not todo:
         return None
@@ -572,6 +573,12 @@ def verify_anchor_order(after, changes, transcript):
         if found is None:
             return NO_ANCHOR % label
         quote, date, where = found
+        # An earlier identical reply, in this session or another, would pass
+        # the time order, so equality to the reply is denied first.
+        reply = c.entry.get("reply") if isinstance(c.entry, dict) else None
+        text = reply.get("text") if isinstance(reply, dict) else None
+        if isinstance(text, str) and owner._norm(quote) == owner._norm(text):
+            return ORDER_DENY % label
         sid = anchor_session(where)
         if sid is not None and sid != cid:
             continue
