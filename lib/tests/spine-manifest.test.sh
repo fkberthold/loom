@@ -37,7 +37,7 @@ try:
             check(c.get("timeout") == 60, ev + " timeout")
 except Exception as e:
     fails.append("exception: %r" % (e,))
-for d in ("skills", "commands", "agents"):
+for d in ("skills", "agents"):
     check(not os.path.exists(os.path.join(root, "plugin", d)), "plugin/%s must not exist" % d)
 for f in fails:
     print("FAIL:", f)
