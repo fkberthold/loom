@@ -4,11 +4,31 @@
 
 **Goal:** Loom pulls a task's memory from MemPalace when the task starts, asks for a save when a bead closes, offers `/recall` and treats a down hub as a blocker with stock recovery.
 
-**Architecture:** A stdlib package, `plugin/memory/`, talks to the MemPalace hub over HTTP and reads transcripts. Four spine checks use it: one at SessionStart and three at task boundaries (bead claim, brainstorm start, bead close). A process-rule piece and a plugin command carry the judgment. Task 8 applies the design's Requirements delta through the live apply gate.
+**Architecture:** A stdlib package, `plugin/memory/`, talks to the MemPalace hub over HTTP and reads transcripts. Four spine checks use it: one at SessionStart and three at task boundaries (bead claim, brainstorm start, bead close). A process-rule piece and a plugin command carry the judgment. The design's Requirements delta was ratified before this plan, per loom-REQ-60.
 
 **Tech Stack:** Python 3 stdlib run as `python3 -I`, `urllib` against the hub's HTTP endpoint, `systemctl --user`, bash, `unittest`, loom's `script/test`.
 
 **Spec:** `docs/superpowers/specs/2026-12-03-mempalace-in-loom-design.md` (approved 2026-12-03, commit 4e6590d). The spine is described in `docs/reference/loom-plugin.md`. The hub runbook is `memory-server/docs/upstream-hub.md`.
+
+## Requirements
+
+Ratified 2026-12-03 (commits 8fb6939, 92553fd, ced8a6c). Each task cites the ones it implements.
+
+- loom-REQ-46@1: "The LOOM WORKFLOW shall naturally read from and write to the LIVE PALACE at every appropriate step."
+- loom-REQ-42@1: "The LIVE PALACE shall be one shared store, free of the corruption, hangs and bloat that drove Frank off the original MemPalace."
+- loom-REQ-47@1: "When a TASK starts, the LOOM WORKFLOW shall pull the memory relevant to that TASK from the LIVE PALACE into the SESSION."
+- loom-REQ-48@1: "When a TASK ends, the LOOM WORKFLOW shall save the TASK's important details to the LIVE PALACE so they carry across sessions and tasks."
+- loom-REQ-49@1: "When the LOOM WORKFLOW saves a TASK's important details, the LOOM WORKFLOW shall save decisions with their reasons, failures with their fixes, standing preferences and where things live."
+- loom-REQ-50@1: "The LOOM WORKFLOW shall not save raw conversation to the LIVE PALACE."
+- loom-REQ-51@1: "When Frank mentions something the SESSION does not hold, the SESSION shall pull up the memory from the LIVE PALACE on the fly."
+- loom-REQ-52@1: "The LOOM WORKFLOW shall give Frank a slash command that pulls memory on a topic into the SESSION."
+- loom-REQ-53@1: "When the LOOM WORKFLOW saves memory at the end of a TASK, the SESSION shall tell Frank in one line what it saved."
+- loom-REQ-54@1: "When a newer decision or fact replaces a remembered one, the LOOM WORKFLOW shall mark the older one as replaced in the LIVE PALACE."
+- loom-REQ-55@1: "When the SESSION acts on a remembered detail, the SESSION shall first check it against the code or the record."
+- loom-REQ-56@1: "If the LIVE PALACE is down, then the LOOM WORKFLOW shall treat it as a blocker until it is fixed."
+- loom-REQ-57@1: "If the LIVE PALACE is down, then the LOOM WORKFLOW shall run its stock recovery routines and give Frank instructions to fix it when they fail."
+- loom-REQ-58@1: "The LOOM WORKFLOW shall bring its memory behavior to every repo that runs the current Loom."
+- loom-REQ-59@1: "If the machine has no LIVE PALACE configured, then the LOOM WORKFLOW shall report memory as not set up and let tasks proceed."
 
 ## Global Constraints
 
@@ -37,6 +57,8 @@
 ---
 
 ### Task 1: Hub status and search
+
+**Implements:** loom-REQ-56@1, loom-REQ-59@1, loom-REQ-42@1 (a proxy in local mode is a second writer).
 
 **Files:**
 - Create: `plugin/memory/__init__.py` (empty), `plugin/memory/hub.py`, `lib/tests/memory-unit.test.sh`
@@ -71,6 +93,8 @@
 
 ### Task 2: Recovery and fix instructions
 
+**Implements:** loom-REQ-57@1, loom-REQ-56@1.
+
 **Files:**
 - Create: `plugin/memory/recovery.py`
 - Test: `lib/tests/memory/test_recovery.py`
@@ -102,6 +126,8 @@
 
 ### Task 3: Recall queries and rendering
 
+**Implements:** loom-REQ-47@1, loom-REQ-54@1 (replacements marked), loom-REQ-55@1 (the header says to check before acting).
+
 **Files:**
 - Create: `plugin/memory/recall.py`
 - Test: `lib/tests/memory/test_recall.py`
@@ -130,6 +156,8 @@
 
 ### Task 4: Save evidence in transcripts
 
+**Implements:** loom-REQ-48@1, loom-REQ-53@1.
+
 **Files:**
 - Create: `plugin/memory/save.py`
 - Test: `lib/tests/memory/test_save.py`, fixtures under `lib/tests/fixtures/memory/`
@@ -156,6 +184,8 @@
 - [ ] **Step 5: Commit.** `git commit -m "Find a task's memory save or its decline in the transcript (memory)"`
 
 ### Task 5: The SessionStart check
+
+**Implements:** loom-REQ-47@1 (tasks in flight), loom-REQ-56@1, loom-REQ-57@1, loom-REQ-59@1.
 
 **Files:**
 - Create: `plugin/checks/25-memory-session.py`
@@ -194,6 +224,8 @@
 
 ### Task 6: The task checks
 
+**Implements:** loom-REQ-47@1, loom-REQ-48@1, loom-REQ-53@1, loom-REQ-56@1.
+
 **Files:**
 - Create: `plugin/checks/30-memory-claim.py`, `plugin/checks/31-memory-brainstorm.py`, `plugin/checks/32-memory-close.py`
 - Test: `lib/tests/memory/test_check_tasks.py`
@@ -228,6 +260,8 @@
 - [ ] **Step 5: Commit.** `git commit -m "Recall at bead claim and brainstorm start, and ask for the save at close (memory)"`
 
 ### Task 7: `/recall`, the memory rule and the docs
+
+**Implements:** loom-REQ-52@1, loom-REQ-51@1, loom-REQ-49@1, loom-REQ-50@1, loom-REQ-53@1, loom-REQ-54@1, loom-REQ-55@1, loom-REQ-58@1.
 
 **Files:**
 - Create: `plugin/commands/recall.md`, `plugin/rules/sections/16-memory.md`, `docs/reference/memory.md`
@@ -295,15 +329,12 @@ The MemPalace tools load with ToolSearch `select:mcp__mempalace__mempalace_searc
 - [ ] **Step 6: Run the tests.** `bash lib/tests/spine-unit.test.sh </dev/null`, `bash lib/tests/spine-rules.test.sh </dev/null` and `bash lib/tests/memory-unit.test.sh </dev/null`. Then the full suite, `script/test </dev/null > <log>`, and compare its FAILED lines against the 14-file baseline.
 - [ ] **Step 7: Commit.** `git commit -m "Add /recall and the memory rule, and document memory in Loom (memory)"`
 
-### Task 8: Go live and apply the Requirements delta (central, attended)
+### Task 8: Go live (central, attended)
 
 Runs on main after the branch merges and Frank runs `/reload-plugins`.
 
 - [ ] **Step 1: Check it live.** The next session start shows no memory line (the hub is up) or the right one. A test bead claimed and closed in a scratch session shows the recall and then the save request. `~/.loom/logs/loom-b8c3706b/hooks.jsonl` logs the four checks.
-- [ ] **Step 2: Show the delta in three batches** of at most 5, in the review-item format with each exact text as plain text: batch 1 is the TASK term, the LIZA CONTENT update and loom-REQ-47@1 to loom-REQ-49@1. Batch 2 is loom-REQ-50@1 to loom-REQ-54@1. Batch 3 is loom-REQ-55@1 to loom-REQ-59@1.
-- [ ] **Step 3: Apply with Edit** after each reply, without restating any text or `ID@rev` between Frank's reply and the Edit. Each item is created active with `propose` and `activate` entries, and its anchor quotes Frank's words with `date: 2026-12-03` and `where` naming `session d8663304-50ad-4645-851a-5f6b79919365`.
-- [ ] **Step 4: Check, commit and push.** `python3 -I plugin/intent/check.py .claude/requirements.yaml` exits 0, and the pre-commit regenerates the rules file. With 19 active items against a budget of 40, no budget warning shows.
-- [ ] **Step 5: Record it.** Close the beads, note the result in the epic and add an item to `~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md`.
+- [ ] **Step 2: Record it.** Close the beads, note the result in the epic and add an item to `~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md`.
 
 ---
 
@@ -318,3 +349,4 @@ Runs on main after the branch merges and Frank runs `/reload-plugins`.
 7. Not set up means no unit file under `~/.config/systemd/user/` and no matching `serverinfo.json`.
 8. A plain hub-search failure after a healthy check counts as down for that call.
 9. Tasks 1 to 7 are subagent-driven. Task 8 runs centrally and attended.
+10. Every task cites the requirements it implements as `ID@rev`, with the texts in the Requirements section, since the delta was ratified first.
