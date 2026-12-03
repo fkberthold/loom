@@ -41,8 +41,8 @@
 #   LOOM_SETTINGS_PARITY_SNIPPET  -- snippet path (default: repo snippet)
 #   LOOM_SETTINGS_PARITY_LIVE     -- live settings path
 #                                    (default: $CLAUDE_HOME/settings.json)
-#   LOOM_SETTINGS_PARITY_SKIP_LIVE=1 -- skip ONLY the live-machine gate
-#                                    (the fixtures still run)
+#   LOOM_SETTINGS_PARITY_LIVE_MACHINE=1 -- also check the real
+#                                    $CLAUDE_HOME/settings.json (opt-in)
 #
 # Missing-vs-unreadable policy (asserted below):
 #   * live settings file ABSENT  -> SKIP, exit 0. loom is simply not
@@ -335,18 +335,34 @@ else
 fi
 
 # ----------------------------------------------------------------------
-# 9. THE LIVE GATE — every snippet-registered hook must be registered in
-#    the real ~/.claude/settings.json on THIS machine.
+# 9. SNIPPET GATE -- the real snippet must be fully registrable.
 #
-#    This is the gate the bead exists for. It reads the repo snippet and
-#    the real live settings; any snippet hook the harness would never
-#    run is a defect. Set LOOM_SETTINGS_PARITY_SKIP_LIVE=1 to run only
-#    the fixtures (e.g. when deliberately auditing the fixtures alone).
+#    Loom's own hooks moved into the plugin (plugin/hooks/hooks.json), so
+#    a machine's real ~/.claude/settings.json no longer carries them and
+#    reading it made this suite depend on the machine (loom-ebkk.5).
+#    install.sh still ships settings.snippet.json and still creates a
+#    fresh settings.json from it by copying. This gate runs that same
+#    path in a temp dir: copy the real snippet, then require parity. It
+#    fails when the snippet is unreadable or names a hook the check
+#    cannot match, with no dependence on user settings.
+#
+#    LOOM_SETTINGS_PARITY_LIVE_MACHINE=1 also checks the real
+#    $CLAUDE_HOME/settings.json. It is opt-in, since a plugin-only
+#    machine legitimately has no snippet registrations there.
 # ----------------------------------------------------------------------
-echo "==> LIVE GATE: snippet hooks are registered in \$HOME/.claude/settings.json"
-if [ "${LOOM_SETTINGS_PARITY_SKIP_LIVE:-0}" = "1" ]; then
-  echo "  SKIP: LOOM_SETTINGS_PARITY_SKIP_LIVE=1"
+echo "==> SNIPPET GATE: real snippet copied into a fresh settings.json has parity"
+fix=$(mktemp -d)
+cp "$SNIPPET" "$fix/settings.json"
+run_check "$SNIPPET" "$fix/settings.json"
+if [ "$RC" = "0" ]; then
+  pass "real snippet installed fresh -> every snippet hook registered"
 else
+  fail "real snippet installed fresh -> every snippet hook registered" "$OUT"
+fi
+rm -rf "$fix"
+
+if [ "${LOOM_SETTINGS_PARITY_LIVE_MACHINE:-0}" = "1" ]; then
+  echo "==> LIVE MACHINE (opt-in): snippet hooks are in \$HOME/.claude/settings.json"
   live="${CLAUDE_HOME:-$HOME/.claude}/settings.json"
   run_check "$SNIPPET" "$live"
   if [ "$RC" = "0" ]; then
