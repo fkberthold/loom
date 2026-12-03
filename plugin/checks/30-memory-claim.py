@@ -23,22 +23,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "spine"))
 
-# The spine kills a check at 10 s, so this check stops itself at 9 s.
-# LOOM_MEMORY_BUDGET_S overrides it. It exists only for tests.
-CHECK_BUDGET_S = 9.0
-RECALL_MIN_S = 3.25
 BD_MAX_S = 5.0
 BD_MIN_S = 0.5
 BD_RESERVE_S = 3.5
-SKIPPED = ("Recall was skipped to stay inside the check's time limit. "
-           "Run /recall <topic> to pull it in.")
-
-
-def budget():
-    try:
-        return float(os.environ["LOOM_MEMORY_BUDGET_S"])
-    except (KeyError, ValueError):
-        return CHECK_BUDGET_S
 
 
 def simple_commands(command):
@@ -85,12 +72,6 @@ def show_query(bead_id, timeout, recall):
     return bead_id
 
 
-def proc_dir():
-    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
-    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
-    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
-
-
 def main():
     payload = json.loads(sys.stdin.read() or "{}")
     ti = payload.get("tool_input") if isinstance(payload, dict) else None
@@ -100,29 +81,20 @@ def main():
     bead_id = claimed_id(command)
     if not bead_id:
         return
-    from memory import hub, recall, recovery
-    end = START + budget()
-    st = hub.status(proc=proc_dir())
-    if st.state == "not_set_up":
-        return
-    restarted = False
-    if st.state == "down":
-        was = st.detail
-        st, restarted = recovery.recover(proc=proc_dir())
-        if st.state != "ok":
-            sys.stderr.write(recovery.down_line(st) + "\n")
-            sys.exit(2)
-        if restarted:
-            print(f"MemPalace was down ({was}). Loom restarted "
-                  "mempalace-hub.service and it's back.")
-    elif st.state != "ok":
+    from memory import gate, hub, recall, recovery
+    end = START + gate.budget()
+    st, restarted, blocked = gate.open_hub()
+    if blocked:
+        sys.stderr.write(recovery.down_line(st) + "\n")
+        sys.exit(2)
+    if st.state != "ok":
         return
     remaining = end - time.monotonic()
     bd_timeout = min(BD_MAX_S, remaining - BD_RESERVE_S)
     query = show_query(bead_id, bd_timeout, recall) if bd_timeout >= BD_MIN_S else bead_id
     remaining = end - time.monotonic()
-    if remaining < RECALL_MIN_S:
-        print(SKIPPED)
+    if remaining < gate.RECALL_MIN_S:
+        print(gate.SKIPPED)
         return
     label = "bead " + " ".join(bead_id.split())[:80]
     try:
@@ -130,7 +102,7 @@ def main():
     except hub.HubError:
         if restarted:
             # The first search after a restart can be slow, so don't block.
-            print(SKIPPED)
+            print(gate.SKIPPED)
             return
         sys.stderr.write(recovery.down_line(
             hub.Status("down", "the search failed")) + "\n")

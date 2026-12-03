@@ -63,6 +63,30 @@ class RecallTest(unittest.TestCase):
         self.assertLessEqual(len(out), 2500)
         self.assertLess(len(lines), 8)
 
+    def test_render_is_empty_when_the_header_alone_passes_the_total(self):
+        self.assertEqual(recall.render([entry(1, "hi")], "x", total=50), "")
+
+    def test_five_capped_entries_with_short_ids_fit_the_total(self):
+        out = recall.render([entry(i, "y" * 2000) for i in range(5)], "the bead")
+        self.assertEqual(len(out.split("\n")) - 1, 5)
+        self.assertLessEqual(len(out), 2500)
+
+    def test_five_capped_entries_with_real_ids_drop_the_fifth(self):
+        # Real drawer ids run about 40 characters, and the cap is 2,500. The
+        # fifth entry is dropped, which the spec allows. The first four stay.
+        es = [entry(f"loom_decisions_{i:024x}", "y" * 2000) for i in range(5)]
+        out = recall.render(es, "the bead")
+        self.assertEqual(len(out.split("\n")) - 1, 4)
+        self.assertLessEqual(len(out), 2500)
+
+    def test_an_overflowing_line_ends_the_list(self):
+        small = entry(2, "short")
+        out = recall.render([entry(1, "y" * 2000), small], "x", total=500)
+        self.assertEqual(out, "")
+        out = recall.render([small, entry(1, "y" * 2000), entry(3, "z")], "x",
+                            total=420)
+        self.assertEqual(len(out.split("\n")) - 1, 1)
+
     def test_render_handles_odd_text(self):
         es = [entry(1, "a\nb\n\n c"), entry(2, ""), {"drawer_id": "d3"},
               entry(4, 42), entry(5, None, filed_at=None), entry(6, filed_at=7),

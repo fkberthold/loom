@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -215,6 +216,102 @@ class Saved(Base):
         self.assertTrue(save.saved_since([self.main], "2026-11-26T06:04:59.999Z"))
 
 
+def tool_id(name, tid):
+    return {"type": "tool_use", "id": tid, "name": name, "input": {}}
+
+
+def result(ts, tid, content="ok", is_error=None):
+    b = {"type": "tool_result", "tool_use_id": tid, "content": content}
+    if is_error is not None:
+        b["is_error"] = is_error
+    return {"type": "user", "timestamp": ts, "message": {"content": [b]}}
+
+
+class SavedResults(Base):
+    W = "mcp__mempalace__mempalace_add_drawer"
+
+    def test_failed_save_does_not_count(self):
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", "boom", is_error=True)])
+        self.assertFalse(save.saved_since([self.main], T1))
+
+    def test_unsuccessful_reply_body_does_not_count(self):
+        body = json.dumps({"success": False, "error": "no such room"})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}])])
+        self.assertFalse(save.saved_since([self.main], T1))
+
+    def test_successful_save_counts(self):
+        body = json.dumps({"success": True, "drawer_id": "d1"})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}],
+                                      is_error=False)])
+        self.assertTrue(save.saved_since([self.main], T1))
+
+    def test_null_error_with_success_true_counts(self):
+        body = json.dumps({"success": True, "error": None})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}])])
+        self.assertTrue(save.saved_since([self.main], T1))
+
+    def test_truthy_error_without_success_does_not_count(self):
+        body = json.dumps({"error": "nope"})
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T3, "t1", [{"type": "text", "text": body}])])
+        self.assertFalse(save.saved_since([self.main], T1))
+
+    def test_save_without_a_result_yet_counts(self):
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")])])
+        self.assertTrue(save.saved_since([self.main], T1))
+
+    def test_failed_then_retried_save_counts(self):
+        self.write(self.main, [asst(T2, [tool_id(self.W, "t1")]),
+                               result(T2, "t1", "boom", is_error=True),
+                               asst(T3, [tool_id(self.W, "t2")]),
+                               result(T3, "t2", "ok", is_error=False)])
+        self.assertTrue(save.saved_since([self.main], T1))
+
+    def test_failed_save_in_a_subagent_does_not_count(self):
+        self.write(self.main, [asst(T2, [text("done")])])
+        self.write(self.sub(), [asst(T2, [tool_id(self.W, "t1")], side=True),
+                                result(T3, "t1", "boom", is_error=True)])
+        self.assertFalse(save.saved_since(save.transcripts(self.main), T1))
+
+
+class Deadline(Base):
+    def test_past_deadline_raises(self):
+        self.write(self.main, [asst(T2, [text("hi")])])
+        late = time.monotonic() - 1
+        for call in (lambda: save.task_start(self.main, "loom-a", deadline=late),
+                     lambda: save.saved_since([self.main], T1, deadline=late),
+                     lambda: save.declined_since(self.main, T1, deadline=late)):
+            with self.assertRaises(save.Expired):
+                call()
+
+    def test_future_deadline_changes_nothing(self):
+        self.write(self.main, [asst(T2, [tool("mempalace_add_drawer")])])
+        soon = time.monotonic() + 60
+        self.assertTrue(save.saved_since([self.main], T1, deadline=soon))
+
+    def test_unparsable_since_counts_everything(self):
+        # task_start only returns a parsable stamp, so this can't happen live.
+        # The check fails open, and this pins it.
+        self.write(self.main, [asst(T0, [tool("mempalace_add_drawer")])])
+        self.assertTrue(save.saved_since([self.main], "not a time"))
+
+
+class IsDecline(unittest.TestCase):
+    def test_word_boundary(self):
+        self.assertTrue(save.is_decline("Memory: nothing to save"))
+        self.assertTrue(save.is_decline("Memory: nothing to save, typo"))
+        self.assertTrue(save.is_decline("Memory: nothing to save."))
+        self.assertFalse(save.is_decline("Memory: nothing to saved"))
+        self.assertFalse(save.is_decline("Memory: nothing to save2"))
+
+    def test_leading_whitespace_is_allowed(self):
+        self.assertTrue(save.is_decline("  Memory: nothing to save, x"))
+
+
 class Declined(Base):
     LINE = "Memory: nothing to save, it was a typo fix."
 
@@ -250,6 +347,30 @@ class Declined(Base):
         self.assertFalse(save.declined_since(self.main, T1))
 
     def test_missing_file(self):
+        self.assertFalse(save.declined_since(self.main, T1))
+
+    def test_indented_line_does_not_count(self):
+        for pre in ("    ", "\t"):
+            self.write(self.main, [asst(T2, [text("Code:\n" + pre + self.LINE)])])
+            self.assertFalse(save.declined_since(self.main, T1), repr(pre))
+
+    def test_up_to_three_spaces_still_count(self):
+        self.write(self.main, [asst(T2, [text("   " + self.LINE)])])
+        self.assertTrue(save.declined_since(self.main, T1))
+
+    def test_fenced_line_does_not_count(self):
+        for fence in ("```", "~~~", "```text"):
+            t = f"Example:\n{fence}\n{self.LINE}\n{fence[:3]}\nDone."
+            self.write(self.main, [asst(T2, [text(t)])])
+            self.assertFalse(save.declined_since(self.main, T1), fence)
+
+    def test_line_after_a_closed_fence_counts(self):
+        t = f"```\ncode\n```\n{self.LINE}"
+        self.write(self.main, [asst(T2, [text(t)])])
+        self.assertTrue(save.declined_since(self.main, T1))
+
+    def test_no_word_boundary_does_not_count(self):
+        self.write(self.main, [asst(T2, [text("Memory: nothing to saved")])])
         self.assertFalse(save.declined_since(self.main, T1))
 
 

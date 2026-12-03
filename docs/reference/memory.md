@@ -1,6 +1,6 @@
 # Memory
 
-Loom pulls memory from MemPalace when a task starts and asks for a save when a bead closes. Four spine checks do this, and `/recall` lets the owner pull memory in by hand. The code lives in `plugin/memory/` and the checks in `plugin/checks/`. The rule every session reads is the Memory piece of `.claude/rules/loom-process.md`, built from `plugin/rules/sections/16-memory.md`.
+Loom pulls memory from MemPalace when a task starts and asks for a save when a bead closes. Four spine checks do this, and `/recall` lets the owner pull memory in by hand. The code lives in `plugin/memory/` and the checks in `plugin/checks/`. The time budget, the fake `/proc` hook and the hub-and-recovery step the four checks share live in `plugin/memory/gate.py`. The rule every session reads is the Memory piece of `.claude/rules/loom-process.md`, built from `plugin/rules/sections/16-memory.md`.
 
 All four checks run in Adopted and Guest repos alike. All four are fail open, so an unexpected exception exits 0 with nothing more printed. The only blocks are the ones listed below.
 
@@ -13,7 +13,7 @@ All four checks run in Adopted and Guest repos alike. All four are fail open, so
 | `superpowers:brainstorming` | `memory-brainstorm` | PreToolUse, Skill | Blocks the brainstorm |
 | `bd close` | `memory-close` | PreToolUse, Bash | Blocks the close |
 
-At session start the check recalls for the two most recently updated in-progress beads in `LOOM_REPO_ROOT`. It lists them with `bd list --status in_progress --json --limit 0`. At a claim it runs `bd show <id> --json` and builds the query from the bead's title and description, falling back to the bead id. A brainstorm's query is its args. With no args it's the latest message the owner typed in `LOOM_TRANSCRIPT`. With neither, the check skips the recall, but a down hub still blocks.
+At session start the check recalls for the two most recently updated in-progress beads in `LOOM_REPO_ROOT`. It lists them with `bd list --status in_progress --json --limit 0`. At a claim it runs `bd show <id> --json` and builds the query from the bead's title and description, falling back to the bead id. A brainstorm's query is its args. With no args it's the latest message the owner typed in `LOOM_TRANSCRIPT`, minus any pasted spans. With neither, the check skips the recall, but a down hub still blocks.
 
 ## What recall shows
 
@@ -25,7 +25,7 @@ Each entry is dated and names its wing and room. The header line is:
 Memory for <label>, from MemPalace. Each entry is dated. Check one against the code or the record before acting on it. Full text: mempalace_get_drawer with its id.
 ```
 
-The label is `bead <id>` for a bead and `this brainstorm` for a brainstorm. Each entry line is:
+The label is `bead <id>` for a bead and `this brainstorm` for a brainstorm. A bead with no id reads `a bead in flight`. When no entry fits under the cap, recall prints nothing, not the header alone. Each entry line is:
 
 ```
 - <drawer id> (<wing>/<room>, filed <YYYY-MM-DD>): <text>
@@ -37,7 +37,7 @@ Recall gets 4 seconds. Each replacement lookup gets at most 1 second. A replacem
 
 ## Time budget
 
-Each memory check keeps a 9-second budget inside the spine's fixed 10. The check's own health check runs first and can take 2 seconds. Recovery then spends at most 6: a restart capped at 3 seconds, then health polls. So the down path takes about 8 seconds. A check skips recall when under 3.25 seconds remain, and prints:
+Each memory check keeps a 9-second budget inside the spine's fixed 10. The check's own health check runs first and can take 2 seconds. Recovery then spends at most 6: a restart capped at 3 seconds, then health polls. So the down path takes about 8 seconds. A check skips recall when under 3.25 seconds remain, and prints the line below. A brainstorm with no args checks the clock before it reads the transcript. The close check stops reading the transcript at the 9-second mark, and the close passes.
 
 ```
 Recall was skipped to stay inside the check's time limit. Run /recall <topic> to pull it in.
@@ -100,9 +100,11 @@ For a fat proxy alone the last sentence reads `Restart the Claude Code session i
 
 A close passes in any of three ways:
 
-- a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count.
-- an assistant line starting `Memory: nothing to save`, written in the main session. A decline written by a subagent doesn't count.
-- a `--reason` on the close command itself (`--reason`, `-r` or `--reason=<value>`) that starts with `Memory: nothing to save`, ignoring leading whitespace. It covers every id in that close, and the check exits at once without reading the transcript.
+- a MemPalace write since the task started. The writes that count are `mempalace_add_drawer`, `mempalace_kg_add` and `mempalace_kg_supersede`, subagents included. `mempalace_update_drawer` doesn't count. A write whose result came back as an error doesn't count either. A write whose result isn't in the transcript yet, or can't be read, counts as saved, so a result Loom can't read never blocks a close.
+- an assistant line starting `Memory: nothing to save`, written in the main session. A decline written by a subagent doesn't count. The text after `save` must not run on into a word, so `Memory: nothing to saved` doesn't count. A line indented 4 columns or more, or inside a code fence, doesn't count.
+- a `--reason` on the close command itself (`--reason`, `-r` or `--reason=<value>`) that starts with `Memory: nothing to save`, ignoring leading whitespace. The same word boundary applies, so `Memory: nothing to saved` doesn't count. It covers every id in that close, and the check exits at once without reading the transcript. When a close carries several reason values, the decline covers its ids only if every value starts with it. When one command closes the same id twice, every close of it needs the decline.
+
+The values of `--reason`, `-r`, `--reason-file` and `--session` are never read as bead ids.
 
 A decline line written in the same message as the close can't be seen. Claude Code writes a message to the transcript only after the PreToolUse hooks return. Measured on one close, the decline's transcript entry was stamped 20:47:16.434 and the check ran from 20:47:17.57 to 20:47:21.03 and denied. The `--reason` decline avoids this because it's part of the command the check receives.
 

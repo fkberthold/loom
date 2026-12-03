@@ -19,27 +19,9 @@ import time
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-from memory import hub, recall, recovery  # noqa: E402
-
-# The spine kills a check at 10 s, so this check stops itself at 9 s.
-# LOOM_MEMORY_BUDGET_S overrides it. It exists only for tests.
-CHECK_BUDGET_S = 9.0
-RECALL_MIN_S = 3.25
 BD_MAX_S = 5.0
 BD_MIN_S = 1.0
 INFLIGHT = 2
-SKIPPED = ("Recall was skipped to stay inside the check's time limit. "
-           "Run /recall <topic> to pull it in.")
-NOT_SET_UP = ("Memory isn't set up on this machine (no MemPalace hub), so "
-              "tasks run without it. To set it up, follow "
-              "memory-server/docs/upstream-hub.md section 1 in the loom repo.")
-
-
-def budget():
-    try:
-        return float(os.environ["LOOM_MEMORY_BUDGET_S"])
-    except (KeyError, ValueError):
-        return CHECK_BUDGET_S
 
 
 def updated_key(b):
@@ -70,46 +52,45 @@ def in_flight(timeout):
     return sorted((b for b in beads if isinstance(b, dict)), key=updated_key)[:INFLIGHT]
 
 
-def proc_dir():
-    # LOOM_MEMORY_PROC points status() and recover() at a fake /proc.
-    # It exists only for tests, like LOOM_MEMORY_BUDGET_S.
-    return os.environ.get("LOOM_MEMORY_PROC") or "/proc"
+def label_for(b):
+    """The recall label. A bead with no id reads as a bead in flight."""
+    bead_id = " ".join(str(b.get("id") or "").split())[:80]
+    return f"bead {bead_id}" if bead_id else "a bead in flight"
 
 
 def main():
+    # The import is here, inside the try below, so a broken memory module
+    # fails open instead of printing a traceback.
+    from memory import gate, hub, recall, recovery
     start = time.monotonic()
-    end = start + budget()
-    st = hub.status(proc=proc_dir())
-    if st.state == "not_set_up":
-        print(NOT_SET_UP)
+    end = start + gate.budget()
+    st, _restarted, blocked = gate.open_hub()
+    if blocked:
+        print(recovery.instructions(st))
         return
-    if st.state == "down":
-        was = st.detail
-        st, restarted = recovery.recover(proc=proc_dir())
-        if st.state != "ok":
-            print(recovery.instructions(st))
-            return
-        if restarted:
-            print(f"MemPalace was down ({was}). Loom restarted "
-                  "mempalace-hub.service and it's back.")
-    elif st.state != "ok":
+    if st.state == "not_set_up":
+        print(gate.NOT_SET_UP)
+        return
+    if st.state != "ok":
         return
     if not os.environ.get("LOOM_REPO_ROOT"):
         return
     remaining = end - time.monotonic()
     bd_timeout = min(BD_MAX_S, remaining - 3.0)
     if bd_timeout < BD_MIN_S:
-        print(SKIPPED)
+        # No bead is known yet, since only bd can say. The hint is cheap, so
+        # it prints anyway.
+        print(gate.SKIPPED)
         return
     beads = in_flight(bd_timeout)
     if not beads:
         return
     for b in beads:
         remaining = end - time.monotonic()
-        if remaining < RECALL_MIN_S:
-            print(SKIPPED)
+        if remaining < gate.RECALL_MIN_S:
+            print(gate.SKIPPED)
             return
-        label = "bead " + " ".join(str(b.get("id", "")).split())[:80]
+        label = label_for(b)
         try:
             out = recall.recall(st, recall.bead_query(b), label, total=1250,
                                 deadline_s=min(4.0, remaining))
