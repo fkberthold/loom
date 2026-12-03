@@ -7,8 +7,9 @@
 # priority: 50
 """Tell Claude this session's id and list requirement candidates still waiting.
 
-It never blocks a session start. No record, an unreadable record or a missing
-yq all mean no output and exit 0. The logic lives in plugin/intent/candidates.py."""
+It never blocks a session start. A repo that isn't Adopted, no record, an
+unreadable record or a missing yq all mean no output and exit 0. Guest repos
+never capture. The logic lives in plugin/intent/candidates.py."""
 import json
 import os
 import sys
@@ -25,6 +26,8 @@ def main():
         payload = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         payload = {}
+    if os.environ.get("LOOM_STATE") != "adopted":
+        return
     session_id = payload.get("session_id") if isinstance(payload, dict) else None
     if not isinstance(session_id, str) or not session_id:
         session_id = None

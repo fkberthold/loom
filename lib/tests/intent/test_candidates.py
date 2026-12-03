@@ -50,13 +50,31 @@ requirements:
 """
 
 
-def run_check(text, session="abc", path=None):
+INT_ID = """project: demo
+budget: 40
+glossary:
+  - term: 47
+    status: proposed
+  - term: FOO
+    status: proposed
+requirements:
+  - id: 47
+    status: proposed
+  - id: demo-REQ-2
+    status: proposed
+"""
+
+
+def run_check(text, session="abc", path=None, state="adopted"):
     with tempfile.TemporaryDirectory() as d:
         if text is not None:
             os.makedirs(os.path.join(d, ".claude"))
             with open(os.path.join(d, ".claude", "requirements.yaml"), "w") as f:
                 f.write(text)
         env = dict(os.environ, LOOM_REPO_ROOT=d)
+        env.pop("LOOM_STATE", None)
+        if state is not None:
+            env["LOOM_STATE"] = state
         if path is not None:
             env["PATH"] = path
         payload = json.dumps({"session_id": session} if session else {})
@@ -76,6 +94,18 @@ class Waiting(unittest.TestCase):
                 {"id": "a-REQ-4", "status": "retired"}],
         }
         self.assertEqual(candidates.waiting(rec), (["a-REQ-2", "a-REQ-3"], ["FOO"]))
+
+    def test_waiting_skips_non_string_names(self):
+        rec = {
+            "glossary": [{"term": 47, "status": "proposed"},
+                         {"term": "FOO", "status": "proposed"}],
+            "requirements": [{"id": 47, "status": "proposed"},
+                             {"id": "a-REQ-2", "status": "proposed"}],
+        }
+        ids, terms = candidates.waiting(rec)
+        self.assertEqual((ids, terms), (["a-REQ-2"], ["FOO"]))
+        self.assertEqual(candidates.message(ids, terms, session_id="abc"),
+                         SESSION.format("abc") + "\n" + WAIT.format("a-REQ-2 and the term FOO"))
 
 
 class Message(unittest.TestCase):
@@ -98,6 +128,9 @@ class Message(unittest.TestCase):
         out = candidates.message(ids, [], cap=10)
         names = ", ".join(ids[:10]) + " and 2 more"
         self.assertEqual(out, WAIT.format(names))
+
+    def test_message_joins_three_uncapped(self):
+        self.assertEqual(candidates.message(["a", "b", "c"], []), WAIT.format("a, b and c"))
 
 
 class Check(unittest.TestCase):
@@ -122,6 +155,19 @@ class Check(unittest.TestCase):
         p = run_check(NONE)
         self.assertEqual(p.returncode, 0)
         self.assertEqual(p.stdout.rstrip("\n"), SESSION.format("abc"))
+
+    def test_check_skips_non_string_id(self):
+        p = run_check(INT_ID)
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(p.stdout.rstrip("\n"),
+                         SESSION.format("abc") + "\n"
+                         + WAIT.format("demo-REQ-2 and the term FOO"))
+
+    def test_check_silent_unless_adopted(self):
+        # Guest repos never capture, and neither does a repo Loom doesn't run in.
+        for state in ("guest", "off", "", None):
+            p = run_check(ONE, state=state)
+            self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""), state)
 
 
 if __name__ == "__main__":

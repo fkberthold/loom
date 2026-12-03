@@ -196,7 +196,7 @@ A crash denies. [The intent record](intent-record.md) has the fields, the full r
 
 `plugin/checks/20-intent-candidates.py` runs on SessionStart. Its header is `# event: SessionStart`, `# fail: open` and `# priority: 50`. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`.
 
-It reads the requirements record. With no readable record it prints nothing. Otherwise it prints up to two lines:
+It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adopted`, so a Guest repo never sees it. With no readable record it prints nothing too. Otherwise it prints up to two lines:
 
 - When it has a session id: ``Anchors captured in this session name it in `where` as `session <id>`.``
 - When proposed items or terms wait: `Requirement candidates wait for the owner's yes/no: <names>. Bring them to the owner at the end of the current task, with each one's exact text.`

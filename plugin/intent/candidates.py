@@ -1,16 +1,19 @@
 """Candidates the owner hasn't answered, and the session-start message about them.
 
 Stdlib only. An item or term is a candidate while its status is `proposed`.
+An id or term name that isn't a non-empty string is skipped.
 """
 from typing import Optional
 
 
+def _named(entries, key: str) -> list:
+    return [e.get(key) for e in (entries or [])
+            if isinstance(e, dict) and e.get("status") == "proposed"
+            and isinstance(e.get(key), str) and e.get(key)]
+
+
 def waiting(rec: dict) -> tuple:
-    ids = [i.get("id") for i in (rec.get("requirements") or [])
-           if isinstance(i, dict) and i.get("status") == "proposed" and i.get("id")]
-    terms = [t.get("term") for t in (rec.get("glossary") or [])
-             if isinstance(t, dict) and t.get("status") == "proposed" and t.get("term")]
-    return ids, terms
+    return _named(rec.get("requirements"), "id"), _named(rec.get("glossary"), "term")
 
 
 def _join(names: list, more: int) -> str:
