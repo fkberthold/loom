@@ -389,6 +389,26 @@ else
   fail "8: bd_id_scan did not extract the ID" "(output: $probe)"
 fi
 
+echo "==> 9. a claim after then/do/else is announced, lookalike words are not"
+
+P9=$(mk_proj full loom-9abc)
+for c in "if x; then bd update loom-9abc --claim" "while y; do bd update loom-9abc --claim" "if x; then a; else bd update loom-9abc --claim; fi"; do
+  run_hook "$P9" "$c"
+  if printf '%s' "$HOOK_OUT" | grep -q 'About to claim'; then
+    pass "9: announced for: $c"
+  else
+    fail "9: claim not detected for: $c" "(rc=$RC output: $HOOK_OUT)"
+  fi
+done
+for c in "elsewhere bd update loom-9abc --claim" "undo bd update loom-9abc --claim" "thence bd update loom-9abc --claim"; do
+  run_hook "$P9" "$c"
+  if [ -z "$HOOK_OUT" ]; then
+    pass "9: silent for: $c"
+  else
+    fail "9: lookalike matched: $c" "(rc=$RC output: $HOOK_OUT)"
+  fi
+done
+
 # ---------------------------------------------------------------------------
 
 echo
