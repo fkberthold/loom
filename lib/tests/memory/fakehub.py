@@ -6,6 +6,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PALACE = "/fake/palace"
+DROP = object()  # marker: delete this key from a serverinfo
 
 
 class FakeHub:

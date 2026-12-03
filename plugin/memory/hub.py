@@ -1,4 +1,5 @@
 """Reach the MemPalace hub over HTTP and tell up from down."""
+import http.client
 import json
 import os
 import subprocess
@@ -95,24 +96,27 @@ def status(home: Optional[str] = None, run=subprocess.run,
             return Status("down", "no matching serverinfo.json")
         return Status("not_set_up", "no hub unit and no matching serverinfo.json")
     info, folder = found
+    port = info.get("port")
+    if not isinstance(port, int) or isinstance(port, bool):
+        return Status("down", "serverinfo.json has no valid port")
     host = info.get("host", "127.0.0.1")
-    if host in ("0.0.0.0", "::", ""):
+    if not isinstance(host, str) or host in ("0.0.0.0", "::", ""):
         host = "127.0.0.1"
     if ":" in host:
         host = f"[{host}]"
-    base = f"{info.get('scheme', 'http')}://{host}:{info.get('port')}"
+    base = f"{info.get('scheme', 'http')}://{host}:{port}"
     token = None
     try:
         with open(os.path.join(folder, "token")) as f:
             token = f.read().strip() or None
-    except OSError:
+    except (OSError, ValueError):
         pass
     fat = fat_proxies(proc)
     try:
         with urllib.request.urlopen(base + "/healthz", timeout=2) as r:
             if r.status != 200:
                 raise OSError(f"status {r.status}")
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         return Status("down", f"health check failed ({type(e).__name__})",
                       base, token, fat)
     if fat:
@@ -139,7 +143,7 @@ def call_tool(st: Status, name: str, arguments: dict, timeout: float = 3.0) -> d
             payload = json.loads(r.read())
     except HubError:
         raise
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise HubError(f"hub call failed ({type(e).__name__})") from e
     try:
         if "error" in payload:

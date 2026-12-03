@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import tempfile
@@ -109,6 +110,43 @@ class HubTest(unittest.TestCase):
         with self.assertRaises(hub.HubError):
             hub.search(st, "x")
         self.assertLess(time.time() - t, 5)
+
+    def _write_info(self, **over):
+        fakehub.write_home(self.home, port=self.fake.port)
+        p = os.path.join(self.home, ".mempalace", "server", "k1", "serverinfo.json")
+        with open(p) as f:
+            info = json.load(f)
+        info.update(over)
+        for k in [k for k, v in over.items() if v is fakehub.DROP]:
+            del info[k]
+        with open(p, "w") as f:
+            json.dump(info, f)
+
+    def test_down_when_serverinfo_has_no_port(self):
+        self._write_info(port=fakehub.DROP)
+        self.assertEqual(self.status().state, "down")
+
+    def test_down_when_port_is_not_an_int(self):
+        for bad in ("abc", None):
+            self._write_info(port=bad)
+            st = self.status()
+            self.assertEqual(st.state, "down", bad)
+            self.assertIn("port", st.detail)
+
+    def test_non_string_host_falls_back_to_loopback(self):
+        self._write_info(host=5)
+        st = self.status()
+        self.assertEqual(st.state, "ok", st.detail)
+        self.assertEqual(st.base_url, f"http://127.0.0.1:{self.fake.port}")
+
+    def test_binary_token_file_does_not_raise(self):
+        fakehub.write_home(self.home, port=self.fake.port)
+        p = os.path.join(self.home, ".mempalace", "server", "k1", "token")
+        with open(p, "wb") as f:
+            f.write(b"\xff\xfe\x00\x80")
+        st = self.status()
+        self.assertEqual(st.state, "ok", st.detail)
+        self.assertIsNone(st.token)
 
     def test_fat_proxy_found(self):
         proc = os.path.join(self.home, "proc")
