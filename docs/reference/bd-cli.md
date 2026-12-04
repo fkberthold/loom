@@ -39,7 +39,7 @@ Project-wide bypass (workflow mode in
 
 ```bash
 echo '{"v":1, "mode":"off"}'   > .claude/workflow.json   # disable workflow ceremony entirely
-echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational; the memory-close check ignores the mode
+echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational (the memory-close check ignores the mode)
 CLAUDE_WORKFLOW_OFF=1 claude                              # session-scoped escape hatch
 ```
 
