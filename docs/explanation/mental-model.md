@@ -121,9 +121,10 @@ The agent is not asked to remember any of this. The primitives
 remember it. That is what makes the discipline reliable.
 
 **Blocking hooks vs nudging hooks.** Not every primitive enforces with
-the same force. Some hooks **block**: `constitution-enforce` refuses a forbidden
-command outright — the action does not proceed. Others only **nudge**: the `dispatch-nudge` hook and the
-design phase's soundness gate *surface a reminder* but never refuse the
+the same force. Some checks **block**: the memory-close spine check refuses
+`bd close` until the task saved to MemPalace or declined, so the
+action does not proceed. Others only **nudge**: the `dispatch-nudge`
+hook and the design phase's soundness gate *surface a reminder* but never refuse the
 action. The distinction is deliberate — blocking is reserved for steps
 whose omission silently loses information (an uncaptured decision is
 gone forever), while nudging fits steps where the agent may have a good

@@ -43,7 +43,8 @@ work to the remote, follow these steps.
 
 9. **Close the bead.** Run `bd close <bead-id> --reason="..."`. The
    memory-close spine check lets the close through because capture
-   is done. (To bypass when capture is intentionally skipped, see
+   is done. (To skip capture on purpose, close with `--reason "Memory:
+   nothing to save, <why>"`. See
    [Bypass workflow ceremony](./bypass-workflow-ceremony.md).)
 
 10. **Push everything.** Run `bd dolt push` to publish the beads
@@ -66,7 +67,7 @@ state file records `stage=close`, `activity=idle`, `bead=null`.
 
 ## Related
 
-- For the close-capture hook's full behavior in each mode, see
+- For the hooks that remain, see
   [reference: hooks](../reference/hooks/index.md).
 - When you cannot or should not capture, see
   [Bypass workflow ceremony](./bypass-workflow-ceremony.md).

@@ -28,8 +28,7 @@ treating it as a failure.
 ## Bypass and escape hatches
 
 ```bash
-bd close <id> --force                  # bypass close-capture hook
-BD_CLOSE_FORCE=1 bd close <id>         # also bypasses
+bd close <id> --reason "Memory: nothing to save, <why>"   # decline the memory-close save
 bd defer <id> --until=2026-07-01       # postpone without blocking
 bd defer <id> --until=tomorrow         # accepts: +1h, tomorrow, next monday, ISO date
 bd supersede <id> --with=<new-id>      # mark replaced by newer
@@ -40,7 +39,7 @@ Project-wide bypass (workflow mode in
 
 ```bash
 echo '{"v":1, "mode":"off"}'   > .claude/workflow.json   # disable workflow ceremony entirely
-echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational; close-capture never blocks
+echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational; the memory-close check ignores the mode
 CLAUDE_WORKFLOW_OFF=1 claude                              # session-scoped escape hatch
 ```
 

@@ -282,7 +282,7 @@ provably disjoint and never parallelised.
   in compressed form, and it inherits all v1's contradictions.
 - **No shell — every recipe inlines its own A/B/C/D.** Considered:
   duplicate the shell into each recipe. Rejected because it
-  guarantees drift between recipes. A change to the close-capture
+  guarantees drift between recipes. A change to the close
   ritual in one recipe would have to be propagated to five others
   by hand.
 - **Sub-shapes (regression-fix, hotfix, security-fix).** Considered:

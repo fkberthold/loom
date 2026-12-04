@@ -140,7 +140,7 @@ Resolved against `<project>/.claude/workflow.json` and the
 | Mode | Hooks | Skills | Status line |
 |---|---|---|---|
 | `full` | All fire | Recipe runs | Populated |
-| `light` | Informational only (close-capture never blocks) | Recipe runs with reduced ceremony + warning | Populated |
+| `light` | Informational only (mode-aware hooks, dark until ported) | Recipe runs with reduced ceremony + warning | Populated |
 | `off` | Silent | Recipe refuses; `session-startup` skipped | Empty |
 
 Resolution priority (first match wins):

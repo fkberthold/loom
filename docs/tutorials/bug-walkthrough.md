@@ -696,8 +696,8 @@ asks for a save only when nothing was captured.*
 
 **Claude:**
 
-> Capture is done (3/5 matchers), so the hook allowed the close. No
-> bypass needed.
+> Capture is done, so the memory-close check allowed the close. No
+> decline needed.
 
 ```bash
 bd dolt push
@@ -711,13 +711,9 @@ Your branch is up to date with 'origin/main'.
 nothing to commit, working tree clean
 ```
 
-*If you were closing a wave of beads in a batch with no per-bead
-drawer yet, you'd either add lineage to `--reason` (a substantive
-reason ≥200 chars with a commit SHA or drawer ID satisfies matcher 5)
-or, in the rare genuine case, bypass with `BD_CLOSE_FORCE=1 bd close
-<id>` — the auditable env-var bypass, recorded in workflow state. The
-old `--force` flag still works, but `BD_CLOSE_FORCE=1` is the headline
-bypass.*
+*If you were closing a wave of beads with nothing worth saving, you'd
+decline instead: `bd close <id> --reason "Memory: nothing to save,
+<why>"`. There is no force flag or env-var bypass.*
 
 > 80v shipped. Removing the worktree and the branch, per phase C3.
 
@@ -780,9 +776,9 @@ saves a final checkpoint.*
 - **Subagent dispatches** kept main context clean — the
   bug-family-researcher's full search output, and the test/code churn
   of the two pipeline agents, never bloated your conversation.
-- **Hook on `bd close`** checked capture evidence and **allowed** the
-  close because three of five matchers passed (drawer + KG + diary).
-  It would have blocked only on zero evidence.
+- **Memory-close check on `bd close`** found the saved drawer, KG
+  triples and diary entry, and **allowed** the close. It would have
+  refused if the task had saved nothing and not declined.
 - **Stop hook** fired the AUTO-SAVE checkpoint at session end.
 
 ### Things you did manually
@@ -791,8 +787,8 @@ saves a final checkpoint.*
   Claude work.
 - Let the bead pick, the capture and the merge stand. Each one was
   announced, and any of them takes a line to redirect.
-- (You did NOT bypass the close hook — capture was done, so the
-  evidence-aware hook allowed the close on its own.)
+- (You did NOT decline the memory save. Capture was done, so the
+  check allowed the close on its own.)
 
 ### Things the recipe enforced
 
@@ -814,8 +810,10 @@ saves a final checkpoint.*
 The recipe still runs, but Claude opens with a one-line warning:
 *"workflow mode is light; recipe ceremony reduced — TDD/review
 optional, drawer-capture still recommended."* The bd-claim-research
-hook stays silent (no reminder injection). The memory-close check
-never blocks `bd close`. The `git push`
+hook stays silent (no reminder injection). The memory-close
+check ignores the mode. It refuses `bd close` in `light` just as it
+does in `full`, until you save to MemPalace or decline with a
+`Memory: nothing to save` reason. The `git push`
 hook still warns if `.beads/` has uncommitted changes. The status line
 still populates.
 
@@ -881,12 +879,11 @@ skip `/dispatch-middle` — a genuinely trivial change (≤ ~15 lines, one
 non-test file, no new test) is the inline exception, edited directly on
 main. Record `dispatch=inline:<reason>` in workflow state so the
 exception is auditable. Steps 4-7 (TDD + bug-class + full suite) still
-apply — trivial fixes still get tests. The evidence-aware close hook
-will block only if you filed no capture at all; for a one-liner,
-either file a quick drawer or pass a substantive `--reason` (≥200
-chars with a commit SHA), and consider `bd remember` for any one-liner
-tribal fact that emerged. `BD_CLOSE_FORCE=1` remains the auditable
-last resort.
+apply — trivial fixes still get tests. The memory-close check
+refuses the close if you saved nothing and didn't decline. For a
+one-liner, either file a quick drawer or close with `--reason "Memory:
+nothing to save, <why>"`, and consider `bd remember` for any tribal
+fact that emerged.
 
 ### **[v1.5]** If you're onboarding a fresh project (or auditing an existing one)
 
@@ -934,13 +931,11 @@ A few things still vary by environment more than by design:
   worktree. If a dispatch ever fails to fire, fall back to dispatching
   the Agent tool manually with the brief templates from
   `skills/dispatch-middle/SKILL.md`.
-- **The close-capture hook is evidence-aware, not blocking-by-default.**
-  It allows the close whenever ANY of its five matchers passes and
-  blocks only on zero evidence — so a normal `/wrap-up` flow (drawer +
-  KG + diary) closes cleanly without a bypass. If it still fires when
-  you believe capture is done, check that the drawer landed in the
-  bead's wing and that the bead ID appears in it; the `N/5 matchers`
-  line in the hook output tells you exactly which matchers it saw.
+- **The memory-close check refuses `bd close` until the task saved or
+  declined.** A normal `/wrap-up` flow (drawer, KG and diary) closes
+  cleanly. If it still refuses when you believe capture is done, check
+  that the save reached MemPalace. Memory being down also blocks the
+  close.
 - **Path-scoped rules in `.claude/rules/`** auto-load when matching
   files open. Verify by editing a test file and asking Claude what
   rules are in effect; the `tests.md` rules should appear.
