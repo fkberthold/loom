@@ -99,7 +99,7 @@ on. A broken config does not silently disable the discipline.
   because the middle case — visibility without blocking — is real
   and frequent and a binary cannot express it.
 - **Per-hook toggles.** Considered: let users disable individual
-  hooks (`bd-close-capture` off, `bd-claim-research` on). Rejected
+  hooks (`bd-preflight-docs-strict` off, `bd-claim-research` on). Rejected
   because the toggles are too fine-grained — the user has to
   understand each hook to set them, which inverts loom's
   "discipline lives in the primitives" rule (if the user has to
@@ -133,8 +133,8 @@ recipe, not the recipe's central inversion.
 
 A related case worth pinning down: the **`dispatch-nudge` hook** (which
 pressures toward `/dispatch-middle`) and the design phase's **two-tier
-soundness gate** are *nudges*, not blocks. Unlike `bd-close-capture`,
-which blocks the close in `full` mode and only informs in `light`, a
+soundness gate** are *nudges*, not blocks. Unlike `bd-preflight-docs-strict`,
+which blocks the close in `full` mode and only warns in `light`, a
 nudge never refuses an action — so it behaves *identically* in `full`
 and `light`. There is nothing for `light` to relax, because the nudge
 already can't block. Only `off` mode silences these nudges entirely.

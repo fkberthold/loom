@@ -56,8 +56,7 @@ forces `off`). Check the resolved mode at the START of phase A via
   edit <project>/.claude/workflow.json. To work the bead anyway, drive
   it manually.` Stop.
 
-The `bd-claim-research` hook auto-skips in light/off; the
-`bd-close-capture` hook never blocks in light/off. The status line
+The `bd-claim-research` hook auto-skips in light/off. The status line
 suppresses output entirely in off.
 
 ## Stage updates (MANDATORY)
@@ -717,10 +716,10 @@ git push
 git status   # MUST show "up to date with origin"
 ```
 
-The `bd-close-capture` hook will block the close if recent capture
-work is missing — bypass with `--force` or `BD_CLOSE_FORCE=1` only
-for trivial fixes that genuinely don't warrant a drawer. The hook
-writes `stage=close`.
+The memory-close spine check (`plugin/checks/32-memory-close.py`)
+asks for a save when the close has no capture behind it. Close with
+`--reason "Memory: nothing to save, <why>"` for trivial fixes that
+don't warrant a drawer.
 
 **Flag gotcha (loom-b20, sub-issue 1):** `bd close` accepts `--reason
 "..."`, NOT `--notes`. The `--notes` flag exists on `bd update` and

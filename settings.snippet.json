@@ -44,7 +44,6 @@
         "matcher": "Bash",
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/bd-close-capture.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-preflight-docs-strict.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-worktree-preseed.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/cwd-drift-guard.sh"},
@@ -75,7 +74,6 @@
       {
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/workflow-mode-onboarding.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/bd-prime-wrapper.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/pytest-tempdir-prune.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/loom-drift-nudge.sh"}
         ]

@@ -42,7 +42,7 @@ work to the remote, follow these steps.
    `entry`, optional `topic`).
 
 9. **Close the bead.** Run `bd close <bead-id> --reason="..."`. The
-   `bd-close-capture` hook lets the close through because capture
+   memory-close spine check lets the close through because capture
    is done. (To bypass when capture is intentionally skipped, see
    [Bypass workflow ceremony](./bypass-workflow-ceremony.md).)
 

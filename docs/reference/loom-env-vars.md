@@ -124,7 +124,7 @@ hook offers one.
 | `LOOM_SKILL_REDIRECT_SKIP` | `skill-redirect.sh` — `superpowers:brainstorming` → `beadpowers:brainstorming` redirect | [Hooks](hooks/index.md) |
 | `LOOM_JQ_BIN` | Test-only. Redirects the `askuserquestion-option-cap.sh` option counter's jq lookup | [askuserquestion-option-cap](askuserquestion-option-cap-hook.md) |
 | `LOOM_PY_BIN` | Test-only. Redirects the same counter's python3 fallback | [askuserquestion-option-cap](askuserquestion-option-cap-hook.md) |
-| `LOOM_SUBAGENT_LEAN` | `bd-prime-wrapper.sh` + `workflow-mode-onboarding.sh` SessionStart hooks (lean subagent payloads, loom-b1l/w58) | [loom-subagent-lean](loom-subagent-lean.md) |
+| `LOOM_SUBAGENT_LEAN` | `workflow-mode-onboarding.sh` SessionStart hook (lean subagent payloads, loom-b1l/w58) | [loom-subagent-lean](loom-subagent-lean.md) |
 
 ## How `install.sh` wires it
 

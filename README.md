@@ -122,7 +122,6 @@ loom/
 │   └── audit-project.md
 ├── hooks/                     # PreToolUse + SessionStart hooks
 │   ├── bd-claim-research.sh
-│   ├── bd-close-capture.sh
 │   ├── git-push-bd-sync.sh
 │   └── workflow-mode-onboarding.sh
 ├── lib/                       # Sourceable bash helpers

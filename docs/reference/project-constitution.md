@@ -145,7 +145,7 @@ loom-6fyj dropped it, along with the flag that fed it.
 
 A caller that wants the prefix anyway calls
 `loom_wing_from_bd_prefix` and joins the answer to its own candidate
-set. That is the shape `bd-close-capture.sh` needs, since it holds
+set. The retired `bd-close-capture.sh` had that shape, since it held
 a bead id and no project root and never wanted a ranked answer.
 
 **Example:**

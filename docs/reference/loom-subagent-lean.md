@@ -28,7 +28,6 @@ set explicitly by wrapper code.
 All loom-owned SessionStart hooks honor the env var:
 
 - `hooks/workflow-mode-onboarding.sh` — onboarding preamble (mode picker)
-- `hooks/bd-prime-wrapper.sh` — `bd prime` output
 
 The override lives inside `lib/subagent-detect.sh`'s
 `loom_is_subagent_payload` function, so any future SessionStart hook
@@ -38,8 +37,7 @@ that sources the detector inherits the env-var contract for free.
 
 ```bash
 # Wrapping a subprocess Claude Code invocation from app code that
-# already supplies its own brief — suppress the onboarding preamble
-# and bd-prime memories block to save ~30 KB of SessionStart prefix.
+# already supplies its own brief — suppress the onboarding preamble to save ~30 KB of SessionStart prefix.
 LOOM_SUBAGENT_LEAN=1 claude code --print "..."
 ```
 
@@ -72,6 +70,5 @@ direct invocation, and composition with existing payload signals.
 ## See also
 
 - [`hooks/index.md`](hooks/index.md) — full hook inventory
-- [`bd-prime-wrapper.md`](bd-prime-wrapper.md) — companion SessionStart hook
 - `lib/subagent-detect.sh` — detector function source
 - `lib/tests/sessionstart-subagent-skip.test.sh` — loom-w58 payload-detector tests

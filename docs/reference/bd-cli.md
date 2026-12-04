@@ -12,7 +12,7 @@ bd ready                    # unblocked work, ranked
 bd ready -n 20              # show more
 bd show <id>                # full issue details + dependencies
 bd update <id> --claim      # take ownership (fires bd-claim-research hook)
-bd close <id> --reason="x"  # close (BLOCKED by bd-close-capture hook by default)
+bd close <id> --reason="x"  # close (the memory-close spine check asks for a save)
 bd close <id1> <id2> ...    # batch close
 bd dolt push                # push beads state to Dolt remote
 bd dolt pull                # pull beads state from Dolt remote
@@ -135,7 +135,7 @@ bd init --force                # reinitialize if needed
 | bd surface | Loom integration |
 |---|---|
 | `bd update <id> --claim` | Triggers `bd-claim-research.sh` PreToolUse hook |
-| `bd close <id>` | Triggers `bd-close-capture.sh` PreToolUse hook (blocks in `full` unless bypass) |
+| `bd close <id>` | Runs the memory-close spine check (`plugin/checks/32-memory-close.py`) |
 | `bd prime` | Loaded at session start; `session-startup` skill consumes its output |
 | `bd remember` / `bd memories` | Cited from `bug-family-researcher` subagent recipe and decision tables |
 

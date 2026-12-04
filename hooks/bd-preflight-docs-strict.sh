@@ -32,7 +32,7 @@
 #      - light mode → exit 0 with WARN-prefix stderr (informational
 #        only, does not block).
 #
-# Test injection points (mirrors bd-close-capture.sh convention):
+# Test injection points (same convention as the other bd hooks):
 #   LOOM_BD_PRECLOSE_STRICT_SKIP=1
 #     User-facing emergency bypass.
 #   LOOM_BD_PRECLOSE_STRICT_FORCE_RELEVANT=1
@@ -69,7 +69,7 @@ CMD=$(json_get_py '.tool_input.command' 'd.get("tool_input",{}).get("command",""
 
 # Match `bd close` or `bd preflight` with word-boundary discipline so
 # `bd closeable-thing` doesn't trigger. Same regex shape as
-# bd-close-capture.sh, extended to cover `bd preflight`.
+# the retired bd-close-capture hook, extended to cover `bd preflight`.
 echo "$CMD" | grep -qE '(^|[;&|]|^&&|\b(then|do|else)[[:space:]])[[:space:]]*bd[[:space:]]+(close|preflight)([[:space:]]|$)' || exit 0
 
 # Not a docs-bearing project → skip silently.

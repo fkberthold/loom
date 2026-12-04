@@ -6,7 +6,7 @@
 # were merged to main 2026-05-26 but never closed.
 #
 # Locked contract (per loom-6p6 brief):
-#   1. Generic prefix-agnostic regex (reuses bd-close-capture.sh shape).
+#   1. Generic prefix-agnostic regex (the shape the retired bd-close-capture hook used).
 #   2. Time window = most-recent bd close timestamp; fallback '7 days ago'.
 #   3. Match BOTH "Merge <prefix>-XXX:" AND bare "<prefix>-XXX:" subjects.
 #   4. Discovery snippet lives inline in commands/wrap-up.md, bounded by

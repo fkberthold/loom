@@ -687,16 +687,12 @@ bd close hundred-acre-woods-80v --reason="Removed 13p.3.11 diagnostic fingerprin
 ```
 
 ```
-[bd-close-capture hook] 80v: 3/5 matchers (✓✓✓✗✗) — allowing.
+(close succeeds)
 ```
 
-*The close-capture hook is **evidence-aware** (loom-8vb). It checks
-five matchers — drawer in the bead's wing, KG triple, diary entry, bd
-memory, substantive close reason — and ALLOWS the close when ANY ONE
-passes. Here three matched (the drawer, the KG triples, and the diary
-entry you just filed), so the hook prints the `N/5 matchers` line and
-lets the close through. It blocks only when **zero** evidence exists —
-the case where someone tries to close a bead with nothing captured.*
+*The memory-close spine check looks for a save behind the close. Here
+you filed the drawer and the KG triples, so the close goes through. It
+asks for a save only when nothing was captured.*
 
 **Claude:**
 
@@ -818,8 +814,8 @@ saves a final checkpoint.*
 The recipe still runs, but Claude opens with a one-line warning:
 *"workflow mode is light; recipe ceremony reduced — TDD/review
 optional, drawer-capture still recommended."* The bd-claim-research
-hook stays silent (no reminder injection). The bd-close-capture hook
-never blocks — `bd close` proceeds without `--force`. The `git push`
+hook stays silent (no reminder injection). The memory-close check
+never blocks `bd close`. The `git push`
 hook still warns if `.beads/` has uncommitted changes. The status line
 still populates.
 
@@ -915,7 +911,7 @@ Three failure modes worth watching for:
 1. **Hook didn't fire.** Try `/clear` to force settings.json
    reload. Smoke-test the hook script directly:
    ```bash
-   echo '{"tool_name":"Bash","tool_input":{"command":"bd close foo"}}' | bash ~/.claude/hooks/bd-close-capture.sh; echo $?
+   echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' | bash ~/.claude/hooks/bd-claim-research.sh; echo $?
    ```
 2. **Subagent took too long.** Latency 5-15s is expected; >30s
    suggests the MemPalace MCP server may need `mempalace_reconnect`.
