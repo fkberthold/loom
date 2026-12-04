@@ -179,9 +179,9 @@ cleanup_root "$PROJ"
 #    loom-6fyj removed the prefix rung and the `--bd-prefix` flag. The
 #    chain is four rungs, and the prefix is not one of them. What stays
 #    is `loom_wing_from_bd_prefix`, for the caller that wants a
-#    CANDIDATE rather than a ranked answer: hooks/bd-close-capture.sh
-#    joins the prefix to its own candidate set (loom-qw9i) instead of
-#    asking the chain to rank one for it.
+#    CANDIDATE rather than a ranked answer, as the retired
+#    bd-close-capture hook (loom-27ft.1) did when it joined the prefix
+#    to its own candidate set instead of asking the chain to rank one.
 #
 #    The flag is now REJECTED rather than ignored. A caller reaching for
 #    it learns at the call, not from a wing that quietly came from

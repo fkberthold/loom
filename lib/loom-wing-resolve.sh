@@ -55,11 +55,11 @@
 #
 # `loom_wing_from_bd_prefix` stays exported, because the caller the
 # prefix was written for does not want a ranked answer at all.
-# hooks/bd-close-capture.sh resolves a wing when cwd is not the project
-# repo, holding a bead id and no root it trusts. It already builds a
-# CANDIDATE SET, and loom-qw9i has it join this function's answer to that
-# set rather than asking the chain to rank one. A building block suits
-# that caller. A rung never did.
+# the retired bd-close-capture hook (loom-27ft.1) resolved a wing when
+# cwd was not the project repo, holding a bead id and no root it trusted.
+# It built a CANDIDATE SET and joined this function's answer to that set
+# rather than asking the chain to rank one. A building block suited that
+# caller. A rung never did.
 #
 # DUAL MODE. The file is both a sourceable library and an executable CLI,
 # following lib/bd-id-extract.sh. Sourcing it defines the functions and

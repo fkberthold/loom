@@ -72,9 +72,8 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── audit-project.md
 │   ├── lineage.md
 │   └── wrap-up.md
-├── hooks/                        # 15 hooks
+├── hooks/                        # 20 hooks
 │   ├── bd-claim-research.sh
-│   ├── bd-close-capture.sh
 │   ├── git-push-bd-sync.sh
 │   ├── workflow-mode-onboarding.sh
 │   ├── dispatch-nudge.sh
@@ -86,7 +85,7 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── pre-push-mkdocs-strict.sh
 │   ├── post-rewrite.sh
 │   ├── skill-redirect.sh
-│   └── … (bd-prime-wrapper, bd-remember-guest-guard)
+│   └── … (bd-remember-guest-guard)
 └── templates/                    # scaffold sources (copied, not symlinked)
     ├── design-doc/               # L2 design-doc drawer scaffold
     │   └── DESIGN-DOC.md.template
@@ -141,7 +140,7 @@ Resolved against `<project>/.claude/workflow.json` and the
 | Mode | Hooks | Skills | Status line |
 |---|---|---|---|
 | `full` | All fire | Recipe runs | Populated |
-| `light` | Informational only (close-capture never blocks) | Recipe runs with reduced ceremony + warning | Populated |
+| `light` | Informational only (mode-aware hooks, dark until ported) | Recipe runs with reduced ceremony + warning | Populated |
 | `off` | Silent | Recipe refuses; `session-startup` skipped | Empty |
 
 Resolution priority (first match wins):

@@ -19,8 +19,8 @@ like the workflow is not behaving as expected, follow these steps.
 2. **Smoke-test the hook script.** Pipe a synthetic event into the
    hook and check the exit code:
    ```bash
-   echo '{"tool_name":"Bash","tool_input":{"command":"bd close foo"}}' \
-     | bash ~/.claude/hooks/bd-close-capture.sh
+   echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' \
+     | bash ~/.claude/hooks/bd-claim-research.sh
    echo "EXIT: $?"
    ```
    Exit 2 = hook blocked. Exit 0 = hook passed through.

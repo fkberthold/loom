@@ -10,7 +10,7 @@
 #     On fail in full mode: exit 2 with first WARNING/ERROR line +
 #     remediation. In light mode: exit 0 with WARN-prefix stderr.
 #
-# Test injection points (mirrors bd-close-capture.sh pattern):
+# Test injection points (same pattern as the other bd hooks):
 #   LOOM_BD_PRECLOSE_STRICT_SKIP=1
 #     User-facing bypass for emergencies.
 #   LOOM_BD_PRECLOSE_STRICT_FORCE_RELEVANT=1

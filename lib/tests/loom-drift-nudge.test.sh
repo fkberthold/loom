@@ -788,8 +788,8 @@ for grp in s["hooks"]["SessionStart"]:
 sys.exit(1)'
   fi
 }
-if chain_has "loom-drift-nudge.sh" && chain_has "bd-prime-wrapper.sh"; then
-  pass "snippet registers loom-drift-nudge.sh AND keeps bd-prime-wrapper.sh (additive)"
+if chain_has "loom-drift-nudge.sh" && chain_has "workflow-mode-onboarding.sh"; then
+  pass "snippet registers loom-drift-nudge.sh AND keeps workflow-mode-onboarding.sh (additive)"
 else
   fail "settings.snippet.json missing loom-drift-nudge.sh in SessionStart (or dropped a sibling)"
 fi

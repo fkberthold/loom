@@ -13,8 +13,6 @@
 # Tests verify:
 #   - LOOM_SUBAGENT_LEAN=1 + orchestrator-shaped payload → slim emission
 #     (workflow-mode-onboarding emits nothing, exits 0)
-#   - LOOM_SUBAGENT_LEAN=1 + bd-prime-wrapper SessionStart hook also
-#     short-circuits to slim (exits 0 with no output)
 #   - LOOM_SUBAGENT_LEAN unset / =0 / =yes → no behavior change (only
 #     literal "1" triggers; conservative match to avoid surprise)
 #   - LOOM_SUBAGENT_LEAN=1 detector returns success even on empty / null
@@ -26,7 +24,6 @@ set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ONBOARDING_HOOK="$LOOM_ROOT/hooks/workflow-mode-onboarding.sh"
-PRIME_HOOK="$LOOM_ROOT/hooks/bd-prime-wrapper.sh"
 DETECT_LIB="$LOOM_ROOT/lib/subagent-detect.sh"
 
 passed=0
@@ -194,21 +191,6 @@ test_detector "" '{"isSidechain":true}' 0 "unset + isSidechain=true → match (w
 
 # Env var =0 → does NOT match (only literal "1" triggers).
 test_detector "LOOM_SUBAGENT_LEAN=0" '{"cwd":"/tmp"}' 1 "LOOM_SUBAGENT_LEAN=0 → no match"
-
-# ---------------------------------------------------------------------------
-# 5. bd-prime-wrapper SessionStart hook also honors the env var
-# ---------------------------------------------------------------------------
-
-echo "==> 5. LOOM_SUBAGENT_LEAN=1 short-circuits bd-prime-wrapper"
-
-# Without the env var, bd-prime-wrapper would call `bd prime` and emit
-# its output. With the env var set, it should exit 0 silently.
-out=$(cd "$PROJ" && env HOME="$TEST_HOME" LOOM_SUBAGENT_LEAN=1 bash "$PRIME_HOOK" </dev/null 2>/dev/null); rc=$?
-if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
-  pass "LOOM_SUBAGENT_LEAN=1 + bd-prime-wrapper → empty output, rc=0"
-else
-  fail "LOOM_SUBAGENT_LEAN=1 did not short-circuit bd-prime-wrapper (rc=$rc)" "$out"
-fi
 
 # ---------------------------------------------------------------------------
 # Summary

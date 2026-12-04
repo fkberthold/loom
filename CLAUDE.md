@@ -85,8 +85,8 @@ settings.json hot-reload). To smoke-test:
 
 ```bash
 # Hook output JSON validation
-echo '{"tool_name":"Bash","tool_input":{"command":"bd close foo"}}' | \
-  bash hooks/bd-close-capture.sh; echo "EXIT: $?"
+echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' | \
+  bash hooks/bd-claim-research.sh; echo "EXIT: $?"
 
 # State + statusline round-trip
 ~/.claude/scripts/workflow-state set stage=verify

@@ -28,7 +28,7 @@ is what `light` is for.
 | Mode    | Hooks | Skills | Status line | Use case |
 |---------|-------|--------|-------------|----------|
 | **full**  | all fire | recipe runs | populated | Active project, want all the discipline |
-| **light** | informational only (close-capture never blocks) | recipe runs with reduced ceremony + warning | populated | Project where the recipe is too heavy but you want the visibility |
+| **light** | informational only (for the mode-aware hooks, which are dark until ported) | recipe runs with reduced ceremony + warning | populated | Project where the recipe is too heavy but you want the visibility |
 | **off**   | silent | recipe refuses; session-startup skipped | empty | Quick edits, exploratory spikes, projects where the workflow doesn't fit |
 
 The exact resolution rules and CLI for setting modes live in
@@ -99,7 +99,7 @@ on. A broken config does not silently disable the discipline.
   because the middle case — visibility without blocking — is real
   and frequent and a binary cannot express it.
 - **Per-hook toggles.** Considered: let users disable individual
-  hooks (`bd-close-capture` off, `bd-claim-research` on). Rejected
+  hooks (one hook off, another on). Rejected
   because the toggles are too fine-grained — the user has to
   understand each hook to set them, which inverts loom's
   "discipline lives in the primitives" rule (if the user has to
@@ -133,13 +133,14 @@ recipe, not the recipe's central inversion.
 
 A related case worth pinning down: the **`dispatch-nudge` hook** (which
 pressures toward `/dispatch-middle`) and the design phase's **two-tier
-soundness gate** are *nudges*, not blocks. Unlike `bd-close-capture`,
-which blocks the close in `full` mode and only informs in `light`, a
-nudge never refuses an action — so it behaves *identically* in `full`
-and `light`. There is nothing for `light` to relax, because the nudge
-already can't block. Only `off` mode silences these nudges entirely.
-This is why the mode triad's "what's relaxed in `light`" story is about
-the *blocking* hooks: a nudge has no blocking behaviour to dial down.
+soundness gate** are *nudges*, not blocks. A nudge never refuses an action, so it behaves *identically* in
+`full` and `light`. There is nothing for `light` to relax, because the
+nudge already can't block. Only `off` mode silences these nudges
+entirely. The mode triad's "what's relaxed in `light`" story is about
+mode-aware blocking hooks. Those hooks are dark today, since no
+settings layer registers them. Epics loom-27ft and loom-ltnw port or
+retire them. No live check varies by mode: the memory-close spine
+check behaves the same in every mode.
 
 For the exact semantics of each mode (what each hook does in each
 mode, what `light` actually relaxes), see

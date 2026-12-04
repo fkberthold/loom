@@ -97,7 +97,6 @@ curated_page() {
     hooks:edit-write-pwd-guard)     echo "edit-write-pwd-guard.md" ;;
     hooks:main-checkout-edit-guard) echo "main-checkout-edit-guard.md" ;;
     hooks:bd-worktree-preseed)      echo "bd-worktree-preseed.md" ;;
-    hooks:bd-prime-wrapper)         echo "bd-prime-wrapper.md" ;;
     hooks:bd-remember-guest-guard)  echo "bd-remember-guest-guard.md" ;;
     hooks:pytest-tempdir-prune)     echo "pytest-tempdir-prune.md" ;;
     hooks:edit-after-failure-guard) echo "hooks/edit-after-failure-guard.md" ;;

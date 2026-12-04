@@ -72,7 +72,7 @@ string. That is the loom-9ng / loom-oq0s bug class: a textual scan for
 quoted commit message that merely mentions it.
 
 Instead the command is tokenized with Python's `shlex` (the same
-proven approach as `bd-close-capture.sh`), and rules match against
+approach the retired `bd-close-capture.sh` used), and rules match against
 **argv tokens**:
 
 - A **single-word runtime rule** matches only a token that *is* the
@@ -163,4 +163,4 @@ Bypass (use sparingly): LOOM_CONSTITUTION_SKIP=1 <command>
 - Design drawer: `drawer_loom_decisions_76ec9140c47ff768735358c0`.
 - Anchored-regex discipline inherited from the loom-9ng / loom-oq0s
   substring-false-positive bug class (shared with
-  `bd-close-capture.sh`).
+  the retired `bd-close-capture.sh`).

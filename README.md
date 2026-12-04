@@ -122,7 +122,6 @@ loom/
 │   └── audit-project.md
 ├── hooks/                     # PreToolUse + SessionStart hooks
 │   ├── bd-claim-research.sh
-│   ├── bd-close-capture.sh
 │   ├── git-push-bd-sync.sh
 │   └── workflow-mode-onboarding.sh
 ├── lib/                       # Sourceable bash helpers
@@ -156,7 +155,7 @@ Per-project `<project>/.claude/workflow.json`:
 | Mode | Hooks | Skills | Status line |
 |---|---|---|---|
 | `full` | all fire | recipe runs | populated |
-| `light` | informational only (close-capture never blocks) | recipe runs with reduced ceremony + warning | populated |
+| `light` | informational only (mode-aware hooks, dark until ported) | recipe runs with reduced ceremony + warning | populated |
 | `off` | silent | recipe refuses; session-startup skipped | empty |
 
 Hard escape hatch: `CLAUDE_WORKFLOW_OFF=1 claude` forces `off` mode.

@@ -49,8 +49,8 @@
 #
 # Lineage:
 #   loom-6m8 (original). loom-6mf7 made it sourceable and adopted it in
-#   hooks/bd-claim-research.sh. Cousin: hooks/bd-close-capture.sh (same
-#   regex family, python-side).
+#   hooks/bd-claim-research.sh. Cousin: the retired bd-close-capture
+#   hook (same regex family, python-side; loom-27ft.1).
 
 # ---------------------------------------------------------------------------
 # Prefix detection

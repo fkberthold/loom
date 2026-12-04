@@ -42,7 +42,7 @@ mis-asserted.
 | `SessionStart` | A session begins (fresh start, resume, or clear). | `bd prime`, session-startup priming, active-exploration scan. |
 | `UserPromptSubmit` | The user submits a prompt, before the model sees it. | Context injection / prompt-time nudges. |
 | `PreToolUse` | Immediately **before** a tool call executes; can **block** the call (exit 2). | The guard family — `edit-write-pwd-guard`, `cwd-drift-guard`, `bd-worktree-preseed`, `constitution-enforce`, `context-budget-sensor`. |
-| `PostToolUse` | Immediately **after** a tool call returns; cannot block (the call already ran). | `bd-close-capture` and other post-action capture. |
+| `PostToolUse` | Immediately **after** a tool call returns; cannot block (the call already ran). | Post-action capture hooks. |
 | `PreCompact` | Before the harness compacts the transcript. | Pre-compaction checkpointing. |
 | `Stop` | The main agent's turn **finishes responding** (it has nothing more to say). | (Avoided for telemetry — see caveat.) |
 | `SessionEnd` | The session **terminates** (e.g. `/exit`, clear, or close). | Session teardown. |

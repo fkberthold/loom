@@ -172,7 +172,7 @@
 #                       never read/hash the real repo's templates/.
 #
 # settings.snippet.json wires this into the SessionStart hook group
-# alongside workflow-mode-onboarding.sh / bd-prime-wrapper.sh /
+# alongside workflow-mode-onboarding.sh /
 # pytest-tempdir-prune.sh.
 #
 # Run:  bash hooks/loom-drift-nudge.sh <<<'{}'

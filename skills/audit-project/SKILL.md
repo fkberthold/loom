@@ -370,7 +370,7 @@ disagree three times, and the directory name is right all three times.
 `tla-puzzles` as `tla`. Wings `dream` and `sv` hold nothing. That put
 the prefix under the directory name (loom-pc3x), where it could never
 fire, since rung 4 always answers. loom-6fyj dropped it. A caller that
-holds a bead id and no root, such as `hooks/bd-close-capture.sh`, calls
+holds a bead id and no root, such as the retired `bd-close-capture` hook was, calls
 `loom_wing_from_bd_prefix` and joins the answer to its own candidate
 set instead of asking the chain to rank one.
 

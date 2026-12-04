@@ -21,8 +21,7 @@
 # top-level fail-open would disable their non-bd protection when bd is
 # absent. Part B below is the guard-rail that pins this.
 #
-# The four purely-bd hooks under test:
-#   hooks/bd-prime-wrapper.sh      (SessionStart: shells `bd prime`)
+# The three purely-bd hooks under test:
 #   hooks/post-rewrite.sh          (post-rewrite: re-export from dolt)
 #   hooks/bd-worktree-preseed.sh   (PreToolUse bd matcher: seed dolt)
 #   hooks/git-push-bd-sync.sh      (PreToolUse git push: bd-state nudge)
@@ -87,22 +86,6 @@ run_bdless() {
 
 echo "==> Part A: purely-bd hooks exit 0 (no-op) when bd is absent"
 
-# --- A1. bd-prime-wrapper.sh -----------------------------------------
-# SessionStart payload. With no bd, the guard must short-circuit BEFORE
-# the `bd prime` shell-out — exit 0 and emit NOTHING (no python
-# post-processing of absent output).
-out=$(run_bdless "$HOOKS/bd-prime-wrapper.sh" '{"hook_event_name":"SessionStart"}'); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "bd-prime-wrapper: exits 0 without bd"
-else
-  fail "bd-prime-wrapper: rc=$rc (expected 0)" "$out"
-fi
-if [ -z "$out" ]; then
-  pass "bd-prime-wrapper: no-op (empty output) without bd"
-else
-  fail "bd-prime-wrapper: emitted output without bd" "$out"
-fi
-
 # --- A2. post-rewrite.sh ---------------------------------------------
 # Build a tiny git repo with .beads/ so the hook gets PAST the
 # git-worktree + .beads checks and would otherwise reach bd work. With
@@ -166,10 +149,10 @@ fi
 #
 # Behavioral checks above are necessary but the guard could in
 # principle pass them via late checks; pin that the canonical
-# top-of-file guard line actually exists in each of the four hooks.
+# top-of-file guard line actually exists in each of the three hooks.
 
 echo "==> Part A': canonical 'command -v bd' guard present in each purely-bd hook"
-for h in bd-prime-wrapper post-rewrite bd-worktree-preseed git-push-bd-sync; do
+for h in post-rewrite bd-worktree-preseed git-push-bd-sync; do
   if grep -qE 'command -v (bd|"\$\{?BD_BIN)' "$HOOKS/$h.sh"; then
     pass "$h.sh carries a command -v bd fail-open guard"
   else

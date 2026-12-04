@@ -720,8 +720,8 @@ Same recipe, more ceremony:
   pytest/bats/etc. tests that fail before the implementation lands.
 - Full M5 — exhaustive negative-case enumeration; if any case is
   unhandled in code, file a follow-up bead before claiming done.
-- bd-claim-research hook fires its reminder; bd-close-capture hook
-  blocks the close until drawer + KG are filed.
+- bd-claim-research hook fires its reminder; the memory-close spine
+  check asks for a save when the bead closes.
 
 ### **[v1.5]** If your project has `mode: off`
 

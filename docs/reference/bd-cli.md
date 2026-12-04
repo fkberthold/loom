@@ -12,7 +12,7 @@ bd ready                    # unblocked work, ranked
 bd ready -n 20              # show more
 bd show <id>                # full issue details + dependencies
 bd update <id> --claim      # take ownership (fires bd-claim-research hook)
-bd close <id> --reason="x"  # close (BLOCKED by bd-close-capture hook by default)
+bd close <id> --reason="x"  # close (the memory-close spine check asks for a save)
 bd close <id1> <id2> ...    # batch close
 bd dolt push                # push beads state to Dolt remote
 bd dolt pull                # pull beads state from Dolt remote
@@ -28,8 +28,7 @@ treating it as a failure.
 ## Bypass and escape hatches
 
 ```bash
-bd close <id> --force                  # bypass close-capture hook
-BD_CLOSE_FORCE=1 bd close <id>         # also bypasses
+bd close <id> --reason "Memory: nothing to save, <why>"   # decline the memory-close save
 bd defer <id> --until=2026-07-01       # postpone without blocking
 bd defer <id> --until=tomorrow         # accepts: +1h, tomorrow, next monday, ISO date
 bd supersede <id> --with=<new-id>      # mark replaced by newer
@@ -40,7 +39,7 @@ Project-wide bypass (workflow mode in
 
 ```bash
 echo '{"v":1, "mode":"off"}'   > .claude/workflow.json   # disable workflow ceremony entirely
-echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational; close-capture never blocks
+echo '{"v":1, "mode":"light"}' > .claude/workflow.json   # informational (the memory-close check ignores the mode)
 CLAUDE_WORKFLOW_OFF=1 claude                              # session-scoped escape hatch
 ```
 
@@ -135,7 +134,7 @@ bd init --force                # reinitialize if needed
 | bd surface | Loom integration |
 |---|---|
 | `bd update <id> --claim` | Triggers `bd-claim-research.sh` PreToolUse hook |
-| `bd close <id>` | Triggers `bd-close-capture.sh` PreToolUse hook (blocks in `full` unless bypass) |
+| `bd close <id>` | Runs the memory-close spine check (`plugin/checks/32-memory-close.py`) |
 | `bd prime` | Loaded at session start; `session-startup` skill consumes its output |
 | `bd remember` / `bd memories` | Cited from `bug-family-researcher` subagent recipe and decision tables |
 

@@ -81,8 +81,8 @@ will see Claude prompt you with three options:
 
 - `full` — every hook fires, every recipe runs, drawer capture is
   enforced. Pick this if you want all the discipline.
-- `light` — hooks are informational only, recipes run with reduced
-  ceremony, the close-capture hook never blocks. Pick this if the
+- `light` — hooks are informational only and recipes run with reduced
+  ceremony. The memory-close check still applies. Pick this if the
   full ceremony is overkill for the project.
 - `off` — hooks stay silent, recipes refuse to run. Pick this for
   exploratory spikes or projects that should not use the workflow.

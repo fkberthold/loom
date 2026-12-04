@@ -12,33 +12,19 @@ that lets you proceed.
 - You understand which guard you are skipping and accept the loss
   of its enforcement.
 
-## Bypass `bd close` blocking
+## Decline the memory save on `bd close`
 
-The close-capture hook blocks `bd close` in `full` mode unless
-capture has happened. To proceed without capturing:
-
-```bash
-bd close <id> --force
-```
-
-**Use the flag.** It is the only one of the two an agent can reach
-mid-turn. The hook runs on `PreToolUse`, before any shell does, so it
-reads the command TEXT — `--force` is in that text, and a command-prefix
-assignment is not. Written as a prefix, `BD_CLOSE_FORCE=1 bd close <id>`
-blocks exactly as the bare form does (loom-84nx). Long form only; `-f`
-is not matched.
-
-`BD_CLOSE_FORCE` still works, but only from the hook's own environment,
-which makes it a session-level switch rather than a per-call one:
+The memory-close spine check refuses `bd close` unless the task saved
+to MemPalace or declined. It ignores the workflow mode. To close with
+nothing to save, give the reason:
 
 ```bash
-# export it in the shell that launches Claude Code
-BD_CLOSE_FORCE=1 claude
+bd close <id> --reason "Memory: nothing to save, <why>"
 ```
 
-Or add it to the top-level `env` block of `~/.claude/settings.json` and
-restart the session. Note that an `env` block nested under an entry in
-`mcpServers` reaches that server's subprocess only — never a hook.
+A line starting `Memory: nothing to save` in an earlier message works
+too. There is no force flag or env-var bypass. If memory is down, the
+close stays blocked until it's fixed.
 
 ## Lower the project's workflow mode
 
@@ -49,7 +35,7 @@ bypassing per-call.
 # Disable everything for this project
 echo '{"v":1, "mode":"off"}' > .claude/workflow.json
 
-# Informational only — recipe still runs, hooks never block
+# Informational only: recipe still runs, mode-aware hooks never block
 echo '{"v":1, "mode":"light"}' > .claude/workflow.json
 
 # Session-scoped, no file change
@@ -130,5 +116,5 @@ did keep still ran.
   [reference: hooks](../reference/hooks/index.md).
 - For why each hook blocks by default, see
   [explanation: workflow modes](../explanation/workflow-modes.md).
-- For the `--force` flag and other escape hatches in the bd CLI,
+- For the decline reason and other escape hatches in the bd CLI,
   see [reference: bd CLI](../reference/bd-cli.md).
