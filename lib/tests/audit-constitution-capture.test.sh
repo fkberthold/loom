@@ -58,6 +58,22 @@ assert_contains() {
   fi
 }
 
+# Flattened-prose variant (loom-8lto). Line wraps are joined before
+# matching. Pin a phrase only the contract carries. A loose alternation
+# keeps matching surrounding prose after the contract is deleted.
+assert_flat() {
+  local name="$1" file="$2" pattern="$3"
+  if [ ! -f "$file" ]; then
+    fail "$name" "(file missing: $file)"
+    return
+  fi
+  if tr '\n' ' ' <"$file" | tr -s ' ' | grep -qE "$pattern"; then
+    pass "$name"
+  else
+    fail "$name" "(pattern not found in flattened $file: $pattern)"
+  fi
+}
+
 assert_eq() {
   local name="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -319,37 +335,35 @@ assert_contains "SKILL: detected fields are written, not confirmed (D8)" \
   "$SKILL_FILE" 'Detected fields are written, not confirmed'
 assert_contains "SKILL: policy fields keep the gate, one at a time (loom-xcw)" \
   "$SKILL_FILE" 'forbidden:. and .bypass_patterns:. ask, one at a time'
-assert_contains "SKILL: never lump-sum confirmation" \
-  "$SKILL_FILE" '(never lump|not lump-sum|one at a time)'
+assert_flat "SKILL: never lump-sum confirmation" \
+  "$SKILL_FILE" 'never lump-sum, per loom-xcw'
 # D8 requires a surviving gate to carry a RECOMMENDATION, not an empty
 # list: the detected package_manager names its competing installers.
-assert_contains "SKILL: policy-field gate proposes a starting set (D8 recommendation)" \
-  "$SKILL_FILE" '(Propose a starting set|usual lock-in guard)'
+assert_flat "SKILL: policy-field gate proposes a starting set (D8 recommendation)" \
+  "$SKILL_FILE" 'the usual lock-in guard is <competing installers>'
 # Write the file UNSTAGED.
 assert_contains "SKILL: writes project-constitution.md UNSTAGED" \
   "$SKILL_FILE" '\.claude/project-constitution\.md'
 assert_contains "SKILL: UNSTAGED keyword present" \
   "$SKILL_FILE" '[Uu][Nn][Ss][Tt][Aa][Gg][Ee][Dd]'
 # MemPalace mirror to <project>/decisions.
-assert_contains "SKILL: mirrors to MemPalace <project>/decisions" \
-  "$SKILL_FILE" 'decisions'
-assert_contains "SKILL: MemPalace mirror keyword" \
-  "$SKILL_FILE" '(mempalace_add_drawer|MemPalace drawer|mirror)'
+assert_flat "SKILL: mirrors to MemPalace <project>/decisions" \
+  "$SKILL_FILE" "mempalace_add_drawer\\(wing=<wing>, room='decisions', title='Project constitution"
 # KG triple emission for tooling.
-assert_contains "SKILL: emits KG triples (uses_shell / uses_package_manager)" \
-  "$SKILL_FILE" '(uses_shell|uses_package_manager|mempalace_kg_add)'
+assert_flat "SKILL: emits KG triples (uses_shell / uses_package_manager)" \
+  "$SKILL_FILE" '<project> uses_shell <shell\.enter>.*<project> uses_package_manager <package_manager>'
 # Prose body is a MISS [HUMAN AUTHOR] stub — never agent-authored (loom-d50).
 assert_contains "SKILL: prose body is MISS [HUMAN AUTHOR] stub" \
   "$SKILL_FILE" '\[HUMAN AUTHOR\]'
 assert_contains "SKILL: prose body NEVER agent-authored (loom-d50)" \
   "$SKILL_FILE" 'loom-d50'
-assert_contains "SKILL: prose stub explicitly never agent-authored" \
-  "$SKILL_FILE" '([Nn]ever agent-authored|not agent-authored|NEVER.*author)'
+assert_flat "SKILL: prose stub explicitly never agent-authored" \
+  "$SKILL_FILE" '\*\*never agent-authored\*\* \(loom-d50\)'
 # Re-run diffs detection vs captured file, per-field, without overwriting prose.
-assert_contains "SKILL: re-run surfaces per-field drift" \
-  "$SKILL_FILE" '(re-run|drift)'
-assert_contains "SKILL: re-run does not overwrite prose body" \
-  "$SKILL_FILE" '(without overwriting|preserve.*prose|not.*clobber|prose body)'
+assert_flat "SKILL: re-run surfaces per-field drift" \
+  "$SKILL_FILE" 'detection is diffed against the captured file and per-field drift is surfaced'
+assert_flat "SKILL: re-run does not overwrite prose body" \
+  "$SKILL_FILE" 'without overwriting the prose body'
 
 # =====================================================================
 # 5. Doc-presence — project-onboarder.md carries the detection recipe
@@ -369,8 +383,8 @@ assert_contains "onboarder: go.mod heuristic" \
   "$AGENT_FILE" 'go\.mod'
 # Onboarder is read-only — detection only, the skill owns the write +
 # per-field confirm + MemPalace mirror.
-assert_contains "onboarder stays read-only (reports fingerprint, skill writes)" \
-  "$AGENT_FILE" '([Rr]ead-only|reports|does not write)'
+assert_flat "onboarder stays read-only (reports fingerprint, skill writes)" \
+  "$AGENT_FILE" 'Read-only . you report the detected fingerprint'
 
 # =====================================================================
 # Summary

@@ -70,6 +70,25 @@ assert_contains() {
   fi
 }
 
+# Flattened-prose variant. Line wraps are joined before matching, so a
+# phrase that wraps in the markdown still pins.
+#
+# loom-8lto: pin a phrase that exists only in the contract. A loose
+# alternation (a.*or.*b, a|b|c) keeps matching the surrounding prose
+# after the contract is deleted, so the test stays green over nothing.
+assert_flat() {
+  local name="$1" file="$2" pattern="$3"
+  if [ ! -f "$file" ]; then
+    fail "$name" "(file missing: $file)"
+    return
+  fi
+  if tr '\n' ' ' <"$file" | tr -s ' ' | grep -qE "$pattern"; then
+    pass "$name"
+  else
+    fail "$name" "(pattern not found in flattened $file: $pattern)"
+  fi
+}
+
 # The 8 canonical scripts, in convention order.
 CANONICAL=(bootstrap setup update server test lint cibuild deploy)
 
@@ -133,22 +152,14 @@ assert_contains "SKILL recognizer also accepts plural scripts/ dir" \
   "$SKILL_FILE" 'scripts/'
 # The SKILL must explicitly state BOTH dir names are recognized (not
 # just mention them incidentally). Flatten line wraps before matching.
-if tr '\n' ' ' <"$SKILL_FILE" | grep -qE '(script/.*(or|OR|AND|and).*scripts/|scripts/.*(or|OR|AND|and).*script/|both.*script.*scripts|script.*singular.*scripts.*plural|EITHER.*script)'; then
-  pass "SKILL states BOTH script/ and scripts/ are recognized"
-else
-  fail "SKILL states BOTH script/ and scripts/ are recognized" \
-    "(both-dir-name statement not found in flattened SKILL.md)"
-fi
+assert_flat "SKILL states BOTH script/ and scripts/ are recognized" \
+  "$SKILL_FILE" 'EITHER name is recognized'
 assert_contains "onboarder recognizer accepts singular script/ dir" \
   "$AGENT_FILE" 'script/'
 assert_contains "onboarder recognizer also accepts plural scripts/ dir" \
   "$AGENT_FILE" 'scripts/'
-if tr '\n' ' ' <"$AGENT_FILE" | grep -qE '(script/.*(or|OR|AND|and).*scripts/|scripts/.*(or|OR|AND|and).*script/|both.*script.*scripts|EITHER.*script|script.*singular.*scripts.*plural)'; then
-  pass "onboarder states BOTH script/ and scripts/ are recognized"
-else
-  fail "onboarder states BOTH script/ and scripts/ are recognized" \
-    "(both-dir-name statement not found in flattened project-onboarder.md)"
-fi
+assert_flat "onboarder states BOTH script/ and scripts/ are recognized" \
+  "$AGENT_FILE" 'EITHER name is accepted'
 
 # =====================================================================
 # RED clause 2 — gap surfaced as PASS/WARN/MISS + scaffold offer
@@ -224,14 +235,14 @@ fi
 
 # Doc-presence: the SKILL must surface the gap as PASS/WARN/MISS and
 # offer to scaffold from templates/scripts/.
-assert_contains "SKILL surfaces script gap as PASS verdict" \
-  "$SKILL_FILE" 'PASS'
-assert_contains "SKILL surfaces script gap as WARN verdict" \
-  "$SKILL_FILE" 'WARN'
-assert_contains "SKILL surfaces script gap as MISS verdict" \
-  "$SKILL_FILE" 'MISS'
-assert_contains "SKILL offers scaffold from templates/scripts/" \
-  "$SKILL_FILE" 'templates/scripts/'
+assert_flat "SKILL defines the script gap PASS verdict" \
+  "$SKILL_FILE" '\*\*PASS\*\* = exists AND executable AND wired'
+assert_flat "SKILL defines the script gap WARN verdict" \
+  "$SKILL_FILE" '\*\*WARN\*\* = exists but non-executable'
+assert_flat "SKILL defines the script gap MISS verdict" \
+  "$SKILL_FILE" '\*\*MISS\*\* = absent'
+assert_flat "SKILL scaffolds MISS scripts from templates/scripts/" \
+  "$SKILL_FILE" 'copy `templates/scripts/<s>` into'
 # loom-42cw.1 (D8/D9): the per-file scaffold gate was REMOVED. What
 # lands is an `exit 2` stub that does nothing until someone wires it, so
 # there is no fact to ask for and no assumption to disclose. D9 puts
@@ -259,10 +270,10 @@ assert_contains "onboarder names the canonical script set (bootstrap)" \
   "$AGENT_FILE" 'bootstrap'
 assert_contains "onboarder names the canonical script set (cibuild)" \
   "$AGENT_FILE" 'cibuild'
-assert_contains "onboarder emits per-script PASS/WARN/MISS" \
-  "$AGENT_FILE" 'PASS.*WARN.*MISS|WARN.*MISS|PASS/WARN/MISS'
-assert_contains "onboarder points the scaffold offer at templates/scripts/" \
-  "$AGENT_FILE" 'templates/scripts/'
+assert_flat "onboarder emits per-script PASS/WARN/MISS" \
+  "$AGENT_FILE" 'Render one verdict line per canonical script'
+assert_flat "onboarder points the no-dir INFO line at the templates/scripts/ skeleton" \
+  "$AGENT_FILE" 'scaffold the canonical 8-script skeleton from `templates/scripts/`'
 
 # =====================================================================
 # RED clause 3 — workflow.json .deploy -> canonical_commands.deploy
@@ -310,10 +321,8 @@ else
 fi
 
 # Doc-presence: the SKILL must describe the migration offer end-to-end.
-assert_contains "SKILL describes workflow.json .deploy field as the migration source" \
-  "$SKILL_FILE" 'workflow\.json.*\.deploy|\.deploy.*workflow\.json|workflow\.json. .deploy'
-assert_contains "SKILL names canonical_commands.deploy as the migration target" \
-  "$SKILL_FILE" 'canonical_commands\.deploy'
+assert_flat "SKILL names workflow.json .deploy as the migration source and canonical_commands.deploy as the target" \
+  "$SKILL_FILE" 'migrates .workflow\.json \.deploy. into .canonical_commands\.deploy'
 # loom-42cw.1 (D8/D9): the y/N/skip migration gate was REMOVED. The
 # value is one the user already authored, moving into its second home
 # rather than changing, so D9 names it in the SILENT class ("migrating a
@@ -342,10 +351,10 @@ else
     "(non-empty overwrite guard not found in flattened SKILL.md)"
 fi
 # The onboarder reports the migration candidacy.
-assert_contains "onboarder reports the .deploy migration candidacy" \
-  "$AGENT_FILE" 'canonical_commands\.deploy'
-assert_contains "onboarder names workflow.json .deploy as the migration source" \
-  "$AGENT_FILE" '\.deploy'
+assert_flat "onboarder reports the .deploy migration candidacy" \
+  "$AGENT_FILE" 'report a MIGRATE candidacy'
+assert_flat "onboarder names workflow.json .deploy as the migration source" \
+  "$AGENT_FILE" 'Read .<root>/\.claude/workflow\.json..s .\.deploy.'
 
 # =====================================================================
 # Registration — new check-name in the audit state-file roster + lineage
