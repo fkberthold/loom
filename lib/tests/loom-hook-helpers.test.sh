@@ -111,6 +111,9 @@ eq "json_get_py command" "bd close x" \
 # but keep python3 + coreutils reachable.
 if command -v python3 >/dev/null 2>&1; then
   PYDIR=$(mktemp -d)
+  PLANT=$(mktemp -d)
+  CNT=$(mktemp)
+  printf 'raise ImportError("planted json.py was imported")\n' > "$PLANT/json.py"
   for tool in python3 cat printf sed; do
     src=$(command -v "$tool" 2>/dev/null) && ln -s "$src" "$PYDIR/$tool" 2>/dev/null || true
   done
@@ -122,8 +125,14 @@ if command -v python3 >/dev/null 2>&1; then
       eq "json_get_py tool_name (no jq)" "Bash" \
         "$(printf '%s' "$PYIN" | json_get_py '.tool_name' 'd.get("tool_name","")')"
     fi
+    # A json.py planted in the cwd must not shadow the stdlib (loom-pgx2).
+    eq "json_get_py tool_name (no jq, planted json.py in cwd)" "Bash" \
+      "$(cd "$PLANT" && printf '%s' "$PYIN" | json_get_py '.tool_name' 'd.get("tool_name","")' 2>/dev/null)"
+    # The subshell's counters die with it, so hand them back through a file.
+    echo "$passed $failed" > "$CNT"
   )
-  rm -rf "$PYDIR"
+  read -r passed failed < "$CNT"
+  rm -rf "$PYDIR" "$PLANT" "$CNT"
 else
   echo "  SKIP: python3 unavailable for json_get_py fallback test"
 fi
