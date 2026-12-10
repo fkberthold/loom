@@ -8,9 +8,12 @@
 #   writing. A match then looks like a failure. In a negative assertion
 #   ("pattern must be absent") the same race turns a real hit into a
 #   false PASS. It only bites when the input is larger than the 64KB pipe
-#   buffer, so it passes in development and flips when a file grows.
-#   Capture-then-match doesn't help, since printf is still the producer.
-#   A here-string (`grep -q PAT <<<"$big"`) has no pipe and no race.
+#   buffer and has many lines, so it passes in development and flips
+#   when a file grows. A single long line doesn't trip it, since grep
+#   must read the whole line first. Capture-then-match doesn't help,
+#   since printf is still the producer. A here-string
+#   (`grep -q PAT <<<"$big"`) has no pipe and no race, so the gate
+#   treats it as hardening for every whole-file variable.
 #
 #   This gate flags a variable that holds a whole repo file (assigned
 #   from `tr`/`cat`/`<` on a ROOT, SKILL or *_FILE path), then piped
@@ -37,6 +40,7 @@ scan_file() {
     var="${var##*[[:space:]]}"
     vars="$vars $var"
   done < <(grep -E '^[[:space:]]*(local[[:space:]]+)?[A-Za-z_][A-Za-z_0-9]*="?\$\((tr|cat|sed)[^)]*(<[[:space:]]*"?|cat[[:space:]]+"?)\$\{?[A-Za-z_]*(ROOT|SKILL|_FILE)' "$f")
+  # shellcheck disable=SC2086  # intentional word-split of the name list
   for var in $(printf '%s\n' $vars | sort -u); do
     [ -n "$var" ] || continue
     grep -nE "(printf|echo)[^|]*\"\\$\\{?${var}\\}?\"[^|]*\\|[[:space:]]*(grep[[:space:]]+(-[A-Za-z]*[qm]|--quiet|--max-count)|head)" "$f" \

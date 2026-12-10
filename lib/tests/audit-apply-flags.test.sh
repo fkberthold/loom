@@ -1341,8 +1341,9 @@ fi
 # =====================================================================
 echo "--apply-drift wording (loom-u9am)"
 flat_skill="$(tr '\n' ' ' < "$SKILL_FILE" | tr -s ' ')"
-# Here-string, not a pipe: the flattened SKILL is over 64KB, so a piped
-# grep -q would SIGPIPE the producer and flip this negative check (loom-9qlw).
+# Here-string, not a pipe, as hardening (loom-9qlw). This input is one long
+# line, so grep reads it all and doesn't SIGPIPE today. The race needs
+# multi-line input over 64KB. A here-string removes the whole race class.
 if grep -qE 'queue it for \*\*per-item human review\*\*|Never batch-applies' <<<"$flat_skill"; then
   fail "SKILL --apply-drift blurb no longer promises per-item review"
 else
