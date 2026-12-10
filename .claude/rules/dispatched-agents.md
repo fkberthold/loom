@@ -647,9 +647,9 @@ mechanisms, easy to conflate, and conflating them is harmful:
   ref-based checks in this section.
 - `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) is **loom's own
   check**, on the **Edit/Write/MultiEdit** tools, refusing writes that
-  resolve outside the worktree. When it blocks a write — including an
+  resolve outside the worktree. When it blocks a write, including an
   out-of-worktree scratchpad `Write`, as it correctly did for two
-  workers this session — **it is working exactly as designed**. Don't
+  workers this session, **it is working exactly as designed**. Don't
   treat that block as the same problem, and don't look for a bypass.
   Write inside the worktree instead.
 

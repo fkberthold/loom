@@ -5,7 +5,7 @@
 #
 # Closes loom-vr6k.
 #
-# THE GAP. hooks/edit-write-pwd-guard.sh (loom-ymc) is inert from the
+# THE GAP. plugin/checks/07-edit-write-pwd-guard.py (loom-ymc) is inert from the
 # main checkout BY DESIGN: its own resolution rules say "cwd is NOT in a
 # linked worktree -> exit 0". It models the WORKER->MAIN leak — cwd sits
 # in a worktree and the target path escapes it. This hook is the exact
@@ -220,7 +220,7 @@ You are editing a source/test file directly in the MAIN checkout while
 $IP_BEAD is in_progress. Loom's convention is one bead = one branch
 (frank/$IP_BEAD) = one worktree — the work belongs in a worktree, not in
 main's working tree. This is the inverse of the worker->MAIN leak
-hooks/edit-write-pwd-guard.sh catches, and it is why a P0 bug's RED test
+plugin/checks/07-edit-write-pwd-guard.py catches, and it is why a P0 bug's RED test
 landed in main on 2026-07-24 (loom-vr6k).
 
 Expected worktree:

@@ -274,6 +274,6 @@ False-positive seams worth watching:
     pre-check (HAW f1 verbatim)
   - `superpowers:systematic-debugging` alt-hypothesis gate
     (liza f7 verbatim)
-- Sibling pattern: `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) —
+- Sibling pattern: `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc),
   same PreToolUse-on-Edit/Write/MultiEdit shape, different failure
   family (worktree path leak vs. TDD slip).
