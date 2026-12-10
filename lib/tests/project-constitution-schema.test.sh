@@ -228,6 +228,7 @@ except jsonschema.ValidationError:
   pm_check "package_manager string 'uv' validates" "'uv'" valid
   pm_check "package_manager list ['uv','pnpm'] validates" "['uv','pnpm']" valid
   pm_check "package_manager empty list is rejected" "[]" invalid
+  pm_check "package_manager list containing 'none' is rejected" "['none','uv']" invalid
   pm_check "package_manager list with an unknown manager is rejected" "['uv','bogus']" invalid
 fi
 

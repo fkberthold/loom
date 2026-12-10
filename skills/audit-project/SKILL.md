@@ -2343,7 +2343,7 @@ Then emit KG triples for the tooling so the fingerprint is queryable
 (via `mempalace_kg_add`):
 
 - `<project> uses_shell <shell.enter>` (omit when no shell wrapper)
-- `<project> uses_package_manager <package_manager>`
+- `<project> uses_package_manager <package_manager>` (a list gives one fact per manager)
 - `<project> uses_language <language.runtime>`
 
 These triples let session-startup, subagent-dispatch briefs, and the

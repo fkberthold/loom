@@ -114,7 +114,10 @@ def _lines(v):
 def _managers(v):
     """The package managers a constitution names: one string or a list of them."""
     items = v if isinstance(v, list) else [v]
-    return [m for m in (scalar(x).strip() for x in items) if m]
+    out = [m for m in (scalar(x).strip() for x in items) if m]
+    # "none" means no manager, so beside a real one it must not switch the
+    # competing-manager block off.
+    return [m for m in out if m != "none"] if len(out) > 1 else out
 
 
 def profile_of(data):

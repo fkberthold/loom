@@ -42,7 +42,7 @@
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {"$ref": "#/$defs/package_manager_name"}
+          "items": {"$ref": "#/$defs/package_manager_name", "not": {"const": "none"}}
         }
       ]
     },

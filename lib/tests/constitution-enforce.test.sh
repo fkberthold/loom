@@ -664,6 +664,15 @@ if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'npm install'; then
 else fail "list let npm install through. rc=$rc" "$out"; fi
 rm -rf "$LISTED"
 
+echo "==> package_manager list holding none: none doesn't switch the block off"
+NONEL=$(mk_pm_project "package_manager:
+  - none
+  - uv")
+out=$(run_hook "$NONEL" "npm install lodash"); rc=$?
+if [ "$rc" -eq 2 ]; then pass "list [none, uv] still denies npm install"
+else fail "list [none, uv] let npm install through. rc=$rc" "$out"; fi
+rm -rf "$NONEL"
+
 echo "==> package_manager string: unchanged"
 STR=$(mk_pm_project "package_manager: pnpm")
 out=$(run_hook "$STR" "pnpm install"); rc=$?
