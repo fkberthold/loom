@@ -39,9 +39,16 @@ skip() { echo "  SKIP: $1"; skipped=$((skipped + 1)); }
 
 cd "$LOOM_ROOT"
 
-if ! command -v "$BD_BIN" >/dev/null 2>&1 || [ ! -x "$CANON" ]; then
-  skip "bd not on PATH or canonicalizer missing — integration test not applicable"
-  echo "determinism: 0/0 passed, ${skipped} skipped"; exit 0
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
+if [ "$BD_BIN" = bd ]; then
+  if ! loom_test_require bd; then
+    echo "determinism: 0/0 passed, 1 skipped (bd allowed missing)"; exit 0
+  fi
+elif ! command -v "$BD_BIN" >/dev/null 2>&1; then
+  echo "  FAIL: BD_BIN=$BD_BIN is not on PATH"; exit 1
+fi
+if [ ! -x "$CANON" ]; then
+  echo "  FAIL: canonicalizer missing or not executable: $CANON"; exit 1
 fi
 
 bd_ver="$("$BD_BIN" version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"

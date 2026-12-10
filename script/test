@@ -19,6 +19,21 @@
 
 set -u
 
+# --- tool preflight (loom-fu1p, loom-REQ-61) ---------------------------
+# A missing tool refuses the run. It never skips green. Opt out per tool
+# with LOOM_TEST_ALLOW_MISSING=<tool,...>. The list and install hints
+# live in lib/tests/tool-preflight.sh, shared with the test files so a
+# single file run directly refuses the same way.
+_preflight_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/tests/tool-preflight.sh"
+# shellcheck source=../lib/tests/tool-preflight.sh
+. "$_preflight_lib"
+if ! loom_tools_preflight mkdocs mkdocs-material mkdocs-include-markdown-plugin \
+    yq jq shellcheck bd git python3 zsh jsonschema pyyaml; then
+  echo "script/test: refusing to run, tools above are missing (or set LOOM_TEST_ALLOW_MISSING=<tool,...> for one run)" >&2
+  exit 1
+fi
+# --- end tool preflight ------------------------------------------------
+
 dir="${LOOM_TEST_DIR:-lib/tests}"
 
 # Resolve the default relative to the repo root so the script works from
@@ -37,11 +52,14 @@ for f in "$dir"/*.test.sh; do
   ran=$((ran + 1))
   # </dev/null (loom-6kot): a hook test that never feeds its hook stdin
   # would block forever on `cat` when the caller's stdin is an open pipe.
+  file_start=$SECONDS
   if ! bash "$f" </dev/null; then
     fail=1
     failed_files+=("$f")
     echo "FAILED: $f" >&2           # kept verbatim — existing parsers rely on it
   fi
+  # Per-file elapsed seconds (loom-jw6j), so a slow file shows up here.
+  echo "script/test: $(basename "$f") $((SECONDS - file_start))s"
 done
 
 if [ "$ran" -eq 0 ]; then
@@ -60,9 +78,9 @@ fi
 # either stream self-sufficient; the stderr lines above are unchanged, so
 # this is purely additive.
 if [ "$fail" -eq 0 ]; then
-  echo "script/test: ran $ran test file(s); ALL GREEN"
+  echo "script/test: ran $ran test file(s); ALL GREEN in ${SECONDS}s"
 else
-  echo "script/test: ran $ran test file(s); FAILURES PRESENT (${#failed_files[@]} of $ran):"
+  echo "script/test: ran $ran test file(s); FAILURES PRESENT (${#failed_files[@]} of $ran) in ${SECONDS}s:"
   for f in "${failed_files[@]}"; do
     echo "  FAILED: $f"
   done

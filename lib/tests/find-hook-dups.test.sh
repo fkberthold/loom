@@ -34,10 +34,8 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 
 # Skip the whole suite if jq isn't available — the script needs it
 # to parse settings.json + plugin.json hook blocks.
-if ! command -v jq >/dev/null 2>&1; then
-  echo "SKIP: jq not available"
-  exit 0
-fi
+. "$(dirname "${BASH_SOURCE[0]}")/tool-preflight.sh"
+loom_test_require jq || exit 0
 
 # ----------------------------------------------------------------------
 # Fixture builder

@@ -34,6 +34,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 HELPERS="$LOOM_ROOT/lib/loom-hook-helpers.sh"
 WFS="$LOOM_ROOT/lib/workflow-state.sh"
 
@@ -109,7 +110,7 @@ eq "json_get_py command" "bd close x" \
 
 # Fallback path (jq forced unavailable) routes through python3. Mask jq
 # but keep python3 + coreutils reachable.
-if command -v python3 >/dev/null 2>&1; then
+if loom_test_require python3; then
   PYDIR=$(mktemp -d)
   PLANT=$(mktemp -d)
   CNT=$(mktemp)
@@ -133,8 +134,6 @@ if command -v python3 >/dev/null 2>&1; then
   )
   read -r passed failed < "$CNT"
   rm -rf "$PYDIR" "$PLANT" "$CNT"
-else
-  echo "  SKIP: python3 unavailable for json_get_py fallback test"
 fi
 
 # ----------------------------------------------------------------------
