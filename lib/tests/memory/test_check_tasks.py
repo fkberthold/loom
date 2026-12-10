@@ -29,12 +29,10 @@ T2 = "2026-12-03T06:05:00.000Z"
 
 
 def deny_line(bead_id):
-    return ("Save what bead %s taught before closing it: decisions and why, "
-            "what went wrong and what fixed it, standing preferences, where "
-            "things live. Use mempalace_add_drawer or mempalace_kg_add (load "
-            "them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,"
-            "mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, "
-            "close it with --reason \"Memory: nothing to save, <why>\"."
+    return ("Save what bead %s taught before closing it, with "
+            "mempalace_add_drawer or mempalace_kg_add. If nothing is worth "
+            "keeping, close it with --reason \"Memory: nothing to save, <why>\". "
+            "Rules: .claude/rules/loom-process.md, What to save."
             % bead_id)
 
 
@@ -591,8 +589,10 @@ class CloseTest(Base):
             transcript=t)
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stderr.strip(), deny_line("loom-a"))
+        self.assertIn(
+            'close it with --reason "Memory: nothing to save, <why>".', r.stderr)
         self.assertTrue(r.stderr.strip().endswith(
-            'close it with --reason "Memory: nothing to save, <why>".'))
+            "Rules: .claude/rules/loom-process.md, What to save."))
 
     def test_echoed_close_with_decline_is_not_a_close(self):
         self.hub_up()

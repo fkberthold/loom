@@ -36,7 +36,10 @@ import record  # noqa: E402
 try:
     rec = record.load_path(rec_path)
 except record.RecordError as e:
-    sys.stderr.write(str(e).splitlines()[0] + "\n")
+    sys.stderr.write(
+        "The requirements record can't be read: %s. Fix .claude/requirements.yaml "
+        "so it loads, then retry. Its fields are in docs/reference/intent-record.md "
+        "in the loom repo.\n" % (str(e).splitlines() or ["unknown error"])[0][:150])
     sys.exit(2)
 if not isinstance(rec, dict):
     sys.exit(0)
@@ -56,5 +59,8 @@ if len(missing) > MAX_IDS:
     shown += " and %d more" % (len(missing) - MAX_IDS)
 sys.stderr.write(
     "Take the yes/no on %s's Requirements delta before writing the plan. "
-    "Not in the record yet: %s.\n" % (os.path.relpath(spec, root), shown))
+    "Bring each item to the owner in chat, apply the answers to the record "
+    "with Edit, then retry. Rules: .claude/rules/loom-process.md, The "
+    "Requirements delta. Not in the record yet: %s.\n"
+    % (os.path.relpath(spec, root), shown))
 sys.exit(2)

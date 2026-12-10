@@ -50,6 +50,8 @@ def body():
         msg = iv.get("message", "").strip()
         if msg and msg[-1] not in ".!?":
             msg += "."
+        if not msg:
+            msg = "Read that invariant in the Source file and change the call to keep it."
         label = " (%s)" % iv["id"] if iv.get("id") else ""
         common.deny("This %s call violates a project invariant%s. %sSource: %s"
                     % (tool, label, msg + " " if msg else "", path))

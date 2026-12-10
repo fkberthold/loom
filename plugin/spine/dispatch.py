@@ -26,6 +26,22 @@ SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
 CUT_MARK = "[cut]"
 
+# Every deny ends with a file-a-bead line (loom-1n9g, loom-REQ-64). A check
+# owns its route. The spine owns the way to report a block that's wrong.
+# bead_footer() picks the form, so every event branch just calls it.
+BEAD_MARK = "file a bead"
+BEAD_MAIN = (
+    "If you think the block itself is a Loom bug, file a bead: run `bd create` "
+    "titled \"loom check {name} blocked: <what you did>\" with the command you "
+    "ran, this message and what you expected.")
+BEAD_NO_TRACKER = (
+    "If you think the block itself is a Loom bug, report it to the owner with "
+    "the command you ran, this message and what you expected, so they can "
+    "file a bead in the loom repo.")
+BEAD_WORKER = (
+    "If you think the block itself is a Loom bug, put the command you ran, "
+    "this message and what you expected in your report, so the main session "
+    "can file a bead.")
 DENY_MAIN = (
     "Loom check {name} blocked this. {line}\n"
     "If you think the check is wrong here, ask the owner. Name the check and "
@@ -36,7 +52,25 @@ DENY_WORKER = (
     "You're a worker, so don't ask the owner yourself. Report this block to "
     "the main session and stop this step. Retry once the main session says "
     "the owner agreed.")
-CRASH_LINE = "Check {name} crashed. Ask the owner to look at the Loom log."
+CRASH_LINE = ("Check {name} crashed, so this call is blocked. Retry once, then "
+              "report it with the command and the last lines of the Loom log.")
+
+
+def bead_footer(name, line, payload, root):
+    """The file-a-bead line for a deny, or "" when LINE already has one."""
+    if BEAD_MARK in (line or ""):
+        return ""
+    if payload.get("agent_id"):
+        return BEAD_WORKER
+    if root and os.path.isdir(os.path.join(root, ".beads")):
+        return BEAD_MAIN.format(name=name)
+    return BEAD_NO_TRACKER
+
+
+def with_footer(text, name, line, payload, root, sep="\n"):
+    """TEXT plus the bead footer for a deny of LINE by check NAME."""
+    foot = bead_footer(name, line, payload, root)
+    return text + sep + foot if foot else text
 
 
 def checks_dir():
@@ -219,12 +253,13 @@ def run_tool_event(event, payload, st):
                 text = text[:CONTEXT_CAP - len(CUT_MARK) - 1] + "\n" + CUT_MARK
             return 0, _emit_context(event, text), ""
         return 0, "", ""
-    if payload.get("agent_id"):
-        full = DENY_WORKER.format(name=deny_name, line=deny_line)
-    else:
-        full = DENY_MAIN.format(name=deny_name, line=deny_line)
     if event == "PostToolUse":
-        return 0, json.dumps({"decision": "block", "reason": deny_line}), ""
+        reason = with_footer(deny_line, deny_name, deny_line, payload,
+                             st.root, sep=" ")
+        return 0, json.dumps({"decision": "block", "reason": reason}), ""
+    tpl = DENY_WORKER if payload.get("agent_id") else DENY_MAIN
+    full = with_footer(tpl.format(name=deny_name, line=deny_line),
+                       deny_name, deny_line, payload, st.root)
     return 2, "", full
 
 

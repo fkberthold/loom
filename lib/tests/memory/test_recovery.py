@@ -215,7 +215,9 @@ class RecoveryTest(unittest.TestCase):
                          fat=[hub.Proxy(4242, 230000, "/some/where")])
         line = recovery.down_line(fat)
         self.assertNotIn("\n", line)
-        self.assertTrue(line.endswith("Restart the Claude Code session in /some/where."))
+        self.assertTrue(line.endswith(
+            "Restart the Claude Code session in /some/where. Rules: "
+            ".claude/rules/loom-process.md, When memory is down."), line)
         self.assertIn("fat mempalace-mcp proxy", line)
         mixed = hub.Status("down", "health check failed (URLError)",
                            fat=[hub.Proxy(4242, 230000, "/some/where")])

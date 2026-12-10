@@ -117,7 +117,8 @@ def body():
     wt = "%s/.worktrees/%s" % (main, bead)
     common.deny(
         "%s on %s edits the main checkout while %s is in progress. Run "
-        "`git worktree add %s -b frank/%s`, then edit there, or run /dispatch-middle %s."
+        "`git worktree add %s -b frank/%s`, then edit there, or run /dispatch-middle %s. "
+        "Rules: the `loom:conventions` skill, dispatch path discipline."
         % (tool, target, bead, wt, bead, bead))
 
 
