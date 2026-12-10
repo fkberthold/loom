@@ -101,6 +101,8 @@ annotations, and drops a leading `optional ` marker before comparing.
 | Exit | always 0 — a DETECTOR, not a gate (loom's nudge-not-block design) |
 | Requires | `jq` (degrades silently to "no wave" if absent) |
 
+Before merging a wave, run `loom-fanout-detect --check-actual <branch> <branch>...`. It lists each branch's actual changed files and prints every pairwise overlap. It exits 1 on an overlap and 2 on a usage error (loom-4bvc).
+
 This owns **across-bead** parallelism. The within-bead test→code split is
 owned separately by [`/dispatch-middle`](dispatch-middle.md); the two
 compose — the detector proposes a wave of N file-disjoint beads, each of

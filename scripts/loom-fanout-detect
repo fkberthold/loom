@@ -71,7 +71,7 @@ if [ "${1:-}" = "--check-actual" ]; then
   n=0
   for br in "$@"; do
     n=$((n + 1))
-    if ! git diff --name-only "$base...$br" > "$tmp/$n" 2>"$tmp/err"; then
+    if ! git diff --name-only --no-renames "$base...$br" > "$tmp/$n" 2>"$tmp/err"; then
       err "cannot diff $base...$br: $(cat "$tmp/err")"
       exit 2
     fi

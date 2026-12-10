@@ -616,6 +616,26 @@ else
 fi
 rm -rf "$REPO"
 
+# Rename: a branch that renames X away still clashes with one that edits X.
+REPO=$(mktemp -d)
+(
+  cd "$REPO" || exit 1
+  git init -q -b main . && git config user.email t@t && git config user.name t
+  printf 'one\ntwo\nthree\nfour\nfive\n' > x.txt
+  git add -A && git commit -qm base
+  git checkout -q -b bead-r && git mv x.txt y.txt && git commit -qm rename
+  git checkout -q main && git checkout -q -b bead-e && echo six >> x.txt
+  git commit -qam edit
+  git checkout -q main
+) >/dev/null 2>&1
+out=$(cd "$REPO" && bash "$BIN" --check-actual bead-r bead-e 2>&1); rc=$?
+if [ "$rc" = "1" ] && printf '%s' "$out" | grep -q 'x.txt'; then
+  pass "rename-away vs edit of the same file: overlap on x.txt reported"
+else
+  fail "rename case should report overlap on x.txt, rc=$rc" "$out"
+fi
+rm -rf "$REPO"
+
 # =====================================================================
 # Summary
 # =====================================================================
