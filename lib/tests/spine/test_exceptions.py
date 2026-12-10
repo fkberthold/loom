@@ -116,6 +116,68 @@ class ExceptionsTest(unittest.TestCase):
         with self.assertRaises(exc.NoDeny):
             exc.add_from_last_deny(KEY, "c1")
 
+    def test_last_deny_takes_only_the_given_session(self):
+        self.deny(target="echo mine", session="sA")
+        self.deny(target="echo theirs", session="sB")
+        r = exc.add_from_last_deny(KEY, "c1", session="sA")
+        self.assertEqual((r["target"], r["session"]), ("echo mine", "sA"))
+
+    def test_last_deny_raises_when_session_has_no_deny(self):
+        self.deny(session="sB")
+        with self.assertRaises(exc.NoDeny):
+            exc.add_from_last_deny(KEY, "c1", session="sA")
+
+    def _cli(self, *args, session="sA"):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        old = os.environ.get("CLAUDE_CODE_SESSION_ID")
+        os.environ["CLAUDE_CODE_SESSION_ID"] = session
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = exc.main(["exceptions.py", "add", "--repo-key", KEY,
+                                 "--check", "edit-write-pwd-guard"] + list(args))
+        finally:
+            if old is None:
+                os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+            else:
+                os.environ["CLAUDE_CODE_SESSION_ID"] = old
+        return code, out.getvalue(), err.getvalue()
+
+    def _requests(self):
+        return [r for r in log.read(KEY, path=exc._path(KEY))
+                if r.get("kind") == "request"]
+
+    def test_cli_last_deny_ignores_other_session(self):
+        self.deny(target="echo theirs", session="sB", check="edit-write-pwd-guard")
+        code, out, err = self._cli("--last-deny", session="sA")
+        self.assertEqual(code, 1)
+        self.assertNotIn("Recorded", out)
+        self.assertEqual(self._requests(), [])
+
+    def test_cli_relative_target_resolves_to_realpath(self):
+        real = os.path.realpath(os.path.join(os.getcwd(), "rel-target.txt"))
+        self.deny(target=real, session="sA", check="edit-write-pwd-guard")
+        code, out, err = self._cli("--target", "rel-target.txt")
+        self.assertEqual(code, 0)
+        self.assertIn("Recorded", out)
+        reqs = self._requests()
+        self.assertEqual(reqs[0]["target_sha"], exc.target_sha(real))
+
+    def test_cli_target_without_matching_deny_warns(self):
+        self.deny(target="/some/other/file", session="sA", check="edit-write-pwd-guard")
+        code, out, err = self._cli("--target", "rel-target.txt")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("Recorded", out)
+        self.assertIn("No block", err)
+        self.assertEqual(self._requests(), [])
+
+    def test_cli_command_target_matches_as_typed(self):
+        self.deny(target="git push", session="sA", check="edit-write-pwd-guard")
+        code, out, err = self._cli("--target", "git push")
+        self.assertEqual(code, 0)
+        self.assertIn("Recorded", out)
+
     def test_concurrent_grant(self):
         self.deny()
         exc.add(KEY, "c1", TARGET, "s1")
