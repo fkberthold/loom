@@ -201,14 +201,13 @@ The allowed commands:
 | `sort` | No `-o`, `--output` or `--compress-program`. They write a file or run a program. |
 | `uniq` | One file at most, since a second one is its output. |
 | `sed` | The script prints a line or a range, like `1,5p` or `$p`, and the only flags are `-n`, `-E`, `-r`, `--quiet` or `--silent`. sed's `w` and `e` write and run. |
-| `less` | Only the flags `-R`, `-N`, `-S`, `-X`, `-F`, `-K` and `-i`. `-o` writes a log file. |
 | `echo`, `printf`, `bd` | A word that names the record must also hold whitespace, as prose in a quoted argument does. A bare path word is refused, since it could be a file argument. |
 | `bd` | Also, no file flag may take the record as its value. That's `-o`, `--output`, `--db`, `--file`, `--path`, `--mem-profile`, `--agents-file`, and any other flag ending in `-file`, `-path` or `profile`. bd writes the file some of these name. |
 | `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
 | `git` | After any `--no-pager`, `-P` or `-C <dir>`, the next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. A `GIT_PAGER=cat` or `PAGER=cat` prefix may come first. |
 
-So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. So is `awk`, which can run a program. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. So are `awk`, which can run a program, and `less`, which runs whatever `LESSOPEN` or a lesskey file set in an earlier call names. `cat` does the same job. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 
 Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A quoted operator is a word too, so `grep ';'` passes. Three more rules keep the scan closed:
 

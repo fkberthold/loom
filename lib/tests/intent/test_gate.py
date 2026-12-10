@@ -1021,15 +1021,15 @@ class GateTest(unittest.TestCase):
 
     def test_bash_line_more_readers(self):
         # loom-n56i. Readers off the first allowlist. sort -o, uniq's second
-        # file, sed's w and e, less -o and sort's compress program all write
-        # or run, so they stay denied, and awk always does.
+        # file, sed's w and e and sort's compress program all write
+        # or run, so they stay denied. awk always does, and so does less,
+        # since LESSOPEN or a lesskey file set in an earlier call runs a program.
         F = ".claude/requirements.yaml"
         for ok in ("cat " + F + " | sort", "sort " + F, "sort -u " + F, "sort -t: -k2 " + F,
                    "cat " + F + " | uniq", "uniq -c " + F, "cat " + F + " | sort | uniq -c",
                    "yq -o=json . " + F + " | jq .", "jq -r .requirements " + F,
                    "cat " + F + " | cut -d: -f1", "cut -c1-20 " + F,
                    "cat " + F + " | tr a b", "cat " + F + " | nl", "nl " + F,
-                   "cat " + F + " | less", "less -R " + F,
                    "cat " + F + " | sed -n 1,5p", "sed -n 3p " + F, "sed -n '$p' " + F):
             self.assertIsNone(gate.bash_line(ok), ok)
         for bad in ("cat " + F + " | sort -o " + F, "sort -o " + F + " x", "sort -uo /tmp/x " + F,
@@ -1042,6 +1042,7 @@ class GateTest(unittest.TestCase):
                     "sed -n 1p --in-place " + F, "cat " + F + " | sed -n -e 1p -e 'w x'",
                     "cat " + F + " | awk '{print}'", "ls " + F + " | awk '{system(\"rm \" $0)}'",
                     "cat " + F + " | less -o /tmp/x", "less -O/tmp/x " + F,
+                    "cat " + F + " | less", "less -R " + F, "less " + F,
                     "cat " + F + " | less --log-file=/tmp/x", "less '+!rm x' " + F,
                     "cat " + F + " | jq . > /tmp/x", "jq -r . " + F + " | sh",
                     "cat " + F + " | tr a b | sh", "cut -d: -f1 " + F + " | xargs rm"):

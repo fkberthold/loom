@@ -68,7 +68,6 @@ GIT_GLOBAL = ("--no-pager", "-P")
 # sed scripts that only print a line or a range.
 SED_PRINT = re.compile(r"^(?:\d+|\$)(?:,(?:\d+|\$))?p$")
 SED_FLAGS = re.compile(r"^-[nEr]+$|^--(?:quiet|silent)$")
-LESS_FLAGS = re.compile(r"^-[RNSXFKi]+$")
 # Commands that may mention the record in prose but not take it as a file.
 # A bare path word could be a file argument, so only a word with whitespace
 # in it, as in a quoted note, may name the record.
@@ -572,8 +571,6 @@ def _allowed(toks, assign=True):
         return _uniq_ok(args)
     if cmd == "sed":
         return _sed_ok(args)
-    if cmd == "less":
-        return all(LESS_FLAGS.match(a) for a in args if a.startswith(("-", "+")))
     return False
 
 
