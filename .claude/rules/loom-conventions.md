@@ -429,11 +429,12 @@ carries on either way.
 `superpowers:brainstorming` has you write a design doc to
 `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` and then hand off
 to `writing-plans`. **In a project with a bead tracker, the design lands
-as beads instead.** The skill leaves room for this. Right after it names
-the path it says "Your human partner's preferences override both." This
-is that preference, stated once so every session has it.
+as beads instead.** The skill leaves room for this. In the same paragraph
+it says "Your human partner's preferences override both." This is that
+preference, stated once so every session has it.
 
-The skill sizes the work, and each size ends somewhere different.
+The skill sizes the work and also allows a spike. Each ends somewhere
+different.
 
 - **A project** ends at an epic plus child beads, not a spec file and
   not `writing-plans`.
