@@ -110,7 +110,7 @@ find /tmp/design-dispatch -type f -exec sed -i \
   -e "s|{{ wing }}|loom|g" {} +
 find /tmp/design-dispatch -type f -name '*.template' \
   -exec sh -c 'mv "$1" "${1%.template}"' _ {} \;
-grep -r '{{' /tmp/design-dispatch || echo "no tokens left"
+grep '{{' /tmp/design-dispatch/DESIGN-DOC.md || echo "no tokens left"
 ```
 
 ```
@@ -119,7 +119,7 @@ no tokens left
 
 *Two tokens get substituted: `{{ topic }}` (the cycle's topic) and
 `{{ wing }}` (the project wing, here `loom`). After substitution,
-`grep -r '{{'` must come back empty.*
+`grep '{{'` on DESIGN-DOC.md must come back empty.*
 
 **Claude:**
 

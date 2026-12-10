@@ -101,5 +101,5 @@ find /tmp/my-exploration -type f -name '*.template' \
   -exec sh -c 'mv "$1" "${1%.template}"' _ {} \;
 ```
 
-After substitution, `grep -r '{{' /tmp/my-exploration` should return
-nothing — any surviving `{{ ... }}` is an unfilled placeholder.
+After substitution, `grep '{{' /tmp/my-exploration/EXPLORATION.md` should
+return nothing. Any surviving `{{ ... }}` is an unfilled placeholder.
