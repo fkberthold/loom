@@ -41,7 +41,8 @@ def body():
     if (target + "/").startswith(root + "/"):
         return
     common.deny(
-        "%s target %s is outside the worktree %s. Use a path under %s."
+        "%s target %s is outside the worktree %s. Use a path under %s. "
+        "Rules: the `loom:conventions` skill, dispatch path discipline."
         % (tool, target, root, root))
 
 

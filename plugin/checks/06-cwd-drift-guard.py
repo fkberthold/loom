@@ -56,7 +56,9 @@ def body():
         wt, main = found
     common.deny(
         "This shell sits in the linked worktree %s, so the command would hit "
-        "the wrong tree. Run `cd %s` as its own Bash call, then retry." % (wt, main))
+        "the wrong tree. Run `cd %s` as its own Bash call, then retry. "
+        "Rules: the `loom:conventions` skill, dispatch path discipline."
+        % (wt, main))
 
 
 def main_root(wt):

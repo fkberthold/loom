@@ -26,17 +26,28 @@ SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
 CUT_MARK = "[cut]"
 
+# Every deny ends with a file-a-bead line (loom-1n9g, loom-REQ-64). A check
+# owns its route. The spine owns the way to report a block that's wrong.
+BEAD_MAIN = (
+    "If you think the block itself is a Loom bug, file a bead: run `bd create` "
+    "titled \"loom check {name} blocked: <what you did>\" with the command you "
+    "ran, this message and what you expected.")
+BEAD_WORKER = (
+    "If you think the block itself is a Loom bug, put the command you ran, "
+    "this message and what you expected in your report, so the main session "
+    "can file a bead.")
 DENY_MAIN = (
     "Loom check {name} blocked this. {line}\n"
     "If you think the check is wrong here, ask the owner. Name the check and "
     "say why. If they agree, they type `loom allow {name}`. Then run "
-    "`loom exception {name} --last-deny` and retry once.")
+    "`loom exception {name} --last-deny` and retry once.\n" + BEAD_MAIN)
 DENY_WORKER = (
     "Loom check {name} blocked this. {line}\n"
     "You're a worker, so don't ask the owner yourself. Report this block to "
     "the main session and stop this step. Retry once the main session says "
-    "the owner agreed.")
-CRASH_LINE = "Check {name} crashed. Ask the owner to look at the Loom log."
+    "the owner agreed.\n" + BEAD_WORKER)
+CRASH_LINE = ("Check {name} crashed, so this call is blocked. Retry once, then "
+              "report it with the command and the last lines of the Loom log.")
 
 
 def checks_dir():
@@ -224,7 +235,9 @@ def run_tool_event(event, payload, st):
     else:
         full = DENY_MAIN.format(name=deny_name, line=deny_line)
     if event == "PostToolUse":
-        return 0, json.dumps({"decision": "block", "reason": deny_line}), ""
+        bead = BEAD_WORKER if payload.get("agent_id") else BEAD_MAIN
+        reason = "%s %s" % (deny_line, bead.format(name=deny_name))
+        return 0, json.dumps({"decision": "block", "reason": reason}), ""
     return 2, "", full
 
 

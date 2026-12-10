@@ -37,9 +37,9 @@ def body():
         return
     common.deny(
         "This question carries %d authored options and the cap is %d. A third "
-        "option means the problem needs research or holds more than one problem, "
-        "so dispatch a researcher or split the question, then ask again with %d "
-        "options at most." % (most, CAP, CAP))
+        "means it needs research or holds more than one problem, so research "
+        "more or split it, then ask again with %d at most. Rules: "
+        ".claude/rules/loom-conventions.md, The ask contract." % (most, CAP, CAP))
 
 
 if __name__ == "__main__":

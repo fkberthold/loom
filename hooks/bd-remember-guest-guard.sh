@@ -98,5 +98,10 @@ cat >&2 <<'EOF'
 
 Bypass (rarely correct — implies you actually do want this in the host's bd):
   loom guest off
+
+If you think this block is a Loom bug, file a bead in the loom repo titled
+"bd-remember-guest-guard blocked: <what you did>" with the command you ran,
+this message and what you expected. A worker puts that in its report so the
+main session can file it.
 EOF
 exit 2

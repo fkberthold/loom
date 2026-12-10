@@ -119,8 +119,20 @@ class Check(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertEqual(p.stderr, (
             "Take the yes/no on docs/superpowers/specs/2026-12-03-x-design.md's "
-            "Requirements delta before writing the plan. Not in the record yet: "
-            "demo-REQ-47.\n"))
+            "Requirements delta before writing the plan. Bring each item to the "
+            "owner in chat, apply the answers to the record with Edit, then "
+            "retry. Rules: .claude/rules/loom-process.md, The Requirements "
+            "delta. Not in the record yet: demo-REQ-47.\n"))
+
+    def test_unreadable_record_gives_the_fix(self):
+        d = self.repo("project: demo\nrequirements: [unclosed\n")
+        p = self.run_check("superpowers:writing-plans", d)
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertTrue(p.stderr.startswith("The requirements record can't be read: "),
+                        p.stderr)
+        self.assertIn("Fix .claude/requirements.yaml so it loads, then retry.", p.stderr)
+        self.assertIn("docs/reference/intent-record.md", p.stderr)
+        self.assertEqual(p.stderr.count("\n"), 1, p.stderr)
 
     def test_passes_when_all_answered(self):
         d = self.repo(record_text([("demo-REQ-47", "active"), ("demo-REQ-48", "retired")]))

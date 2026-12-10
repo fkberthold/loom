@@ -99,7 +99,7 @@ class MatcherErrorTest(unittest.TestCase):
         self.add("closed")
         rc, out, err = self.run_event()
         self.assertEqual(rc, 2)
-        self.assertIn("Check m crashed.", err)
+        self.assertIn("Check m crashed, so this call is blocked.", err)
         self.add("open")
         rc, out, err = self.run_event()
         self.assertEqual((rc, out, err), (0, "", ""))

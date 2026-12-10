@@ -299,7 +299,8 @@ def tooling_violation(cmd, profile):
                 return ("`%s` is forbidden by this project's constitution. " % phrase
                         + ("Use `%s` instead." % _install_hint(pkg)
                            if pkg and pkg != "none"
-                           else "Remove it or pick the project's canonical command."))
+                           else "Run the project's canonical command from the "
+                           "constitution instead (see Source)."))
         if pkg and pkg != "none" and prog in COMPETING and prog not in pkgs:
             verb = tail[0] if tail and not tail[0].startswith("-") else ""
             if verb in PKG_VERBS:

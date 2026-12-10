@@ -365,8 +365,8 @@ invariants:
 EOF
 payload=$(bash_payload "rm -rf /tmp/x")
 err=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 >/dev/null ); rc=$?
-if [ "$rc" -eq 2 ] && echo "$err" | grep -q 'violates a project invariant\. Source: ' && ! echo "$err" | grep -q '  '; then
-  pass "no id and no message: denies on the pattern, one space before Source"
+if [ "$rc" -eq 2 ] && echo "$err" | grep -q 'violates a project invariant\. Read that invariant in the Source file and change the call to keep it\. Source: ' && ! echo "$err" | grep -q '  '; then
+  pass "no id and no message: denies on the pattern, gives a route, one space before Source"
 else
   fail "id-less invariant misbehaved. rc=$rc" "$err"
 fi

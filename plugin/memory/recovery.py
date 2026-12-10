@@ -64,6 +64,7 @@ def down_line(st) -> str:
     head = (f"MemPalace is down ({st.detail}), and that blocks tasks until "
             "it's fixed.")
     if _fat_only(st) and st.fat:
-        return f"{head} Restart the Claude Code session in {st.fat[0].cwd}."
+        return (f"{head} Restart the Claude Code session in {st.fat[0].cwd}. "
+                "Rules: .claude/rules/loom-process.md, When memory is down.")
     return (f"{head} Try {RESTART_TEXT}, and if it stays down see "
             f"{RUNBOOK} in the loom repo.")

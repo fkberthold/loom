@@ -32,12 +32,10 @@ WINDOW_S = 2.0
 BEAD_ID = re.compile(r"^[A-Za-z0-9_]+-[A-Za-z0-9.]+$")
 # Flags of bd close that take a value. The value is never a bead id.
 VALUE_FLAGS = ("--reason", "-r", "--reason-file", "--session")
-DENY = ("Save what bead {id} taught before closing it: decisions and why, "
-        "what went wrong and what fixed it, standing preferences, where "
-        "things live. Use mempalace_add_drawer or mempalace_kg_add (load "
-        "them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,"
-        "mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, "
-        "close it with --reason \"Memory: nothing to save, <why>\".")
+DENY = ("Save what bead {id} taught before closing it, with "
+        "mempalace_add_drawer or mempalace_kg_add. If nothing is worth "
+        "keeping, close it with --reason \"Memory: nothing to save, <why>\". "
+        "Rules: .claude/rules/loom-process.md, What to save.")
 
 
 def simple_commands(command):
