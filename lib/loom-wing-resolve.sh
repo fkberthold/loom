@@ -12,7 +12,7 @@
 #   1. explicit --wing flag
 #   2. <root>/mempalace.yaml              wing:
 #   3. .claude/project-constitution.md    wing:
-#   4. basename $root
+#   4. basename $root, lowercased, with - turned to _
 #
 # Rung 2 outranks rung 3 because mempalace.yaml is MemPalace's own
 # declaration and already carries the wing plus its rooms. Where a
@@ -20,28 +20,21 @@
 # already carry a constitution get a home for the wing without anyone
 # writing a new file. No project has to move.
 #
-# WHAT WENT WRONG BEFORE THIS (loom-kpke, P1). Both
-# scripts/loom-audit-resolve and scripts/loom-mine-history took
-# `basename $root` verbatim and never read mempalace.yaml. Measured on
-# tla-puzzles 2026-08-05, both resolved `tla-puzzles`, a wing that does
-# not exist. The live wing is `tla_puzzles` with 932 drawers. Nothing
-# errored. A mine run without a manual --wing override would have filed
-# 144 drawers into a brand-new wrong wing and split the project's memory
-# across two spellings.
+# THE BASENAME RULE (loom-rnoh, 2026-12-09). Rung 4 lowercases the
+# basename and turns `-` into `_`. That is the rule
+# plugin/rules/sections/16-memory.md states, and the live palace follows
+# it. mempalace_list_wings on 2026-12-09 showed dreamer_engine,
+# reddit_archiver, palimpsest_minecraft, societyrules, filksongripper,
+# tla_puzzles, loom and sharedvoice, for repos named Dreamer-Engine,
+# reddit-archiver, palimpsest-minecraft, SocietyRules, filkSongRipper,
+# tla-puzzles, loom and sharedvoice. tla-puzzles also carries a
+# mempalace.yaml naming tla_puzzles, so rung 2 answers for it.
 #
-# WHY THE BASENAME OUTRANKS THE BD PREFIX (the 2026-08-21 amendment).
-# Measured 2026-08-20 over the 8 repos under ~/repos that carry
-# `.beads/issues.jsonl`, the bd prefix and the directory name disagree
-# three times, and the directory name is right all three times:
-#
-#   dreamer-engine   prefix `dream`   wing `dreamer-engine` (1350 drawers)
-#   sharedvoice      prefix `sv`      wing `sharedvoice`    (192 drawers)
-#   tla-puzzles      prefix `tla`     wing `tla_puzzles`    (via rung 2)
-#
-# Wings `dream` and `sv` hold nothing. A chain that ranked the prefix
-# above the directory name sent two live projects to empty wings, which
-# is the defect loom-kpke filed. So the prefix is a poor guess whenever a
-# root is in hand, and rung 4 says so.
+# WHY THE BASENAME OUTRANKS THE BD PREFIX. The bd prefix and the
+# directory name disagree for some repos (dreamer-engine has prefix
+# `dream`, sharedvoice has `sv`), and the directory name is the one that
+# maps to a live wing. A chain that ranked the prefix first sent those
+# projects to empty wings (loom-kpke). So rung 4 uses the directory name.
 #
 # WHY THE PREFIX IS NOT A RUNG AT ALL (loom-6fyj, the same day). It went
 # below the basename first, then off the chain. The step in between is
@@ -332,7 +325,7 @@ loom_wing_resolve_kv() {
   # there is no fifth rung here (loom-6fyj): a rung under this one could
   # never fire, and a flag feeding it could never change an answer.
   if [ -z "$wing" ] && [ -n "$root" ]; then
-    wing=$(basename "$root")
+    wing=$(basename "$root" | tr 'A-Z-' 'a-z_')
     src="basename"
   fi
 

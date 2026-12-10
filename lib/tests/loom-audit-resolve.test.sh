@@ -97,7 +97,7 @@ cleanup_proj "$PROJ"
 # 2. default wing = basename VERBATIM (no _↔- substitution). Verbatim
 #    is the only rule correct for both underscore and dash wings.
 # =====================================================================
-echo "==> 2. default wing = basename verbatim"
+echo "==> 2. default wing = basename, lowercased, - to _ (loom-rnoh)"
 
 # Underscore wing preserved verbatim.
 PROJ=$(mk_proj liza_base "skills" 1 0 0)
@@ -109,24 +109,23 @@ else
 fi
 cleanup_proj "$PROJ"
 
-# DECIDING CASE: dash wing preserved verbatim (a -→_ transform would
-# break this; this is why verbatim is canonical).
+# Dash basename becomes underscore (the live palace follows this rule, checked 2026-12-09).
 PROJ=$(mk_proj golden-path "skills" 1 0 0)
 out=$("$BIN" --root "$PROJ" 2>/dev/null)
-if [ "$(val "$out" wing)" = "golden-path" ]; then
-  pass "dir 'golden-path' → wing 'golden-path' (dash preserved — the deciding case)"
+if [ "$(val "$out" wing)" = "golden_path" ]; then
+  pass "dir 'golden-path' → wing 'golden_path' (dash becomes underscore)"
 else
-  fail "dash wing not verbatim (would break golden-path/dreamer-engine)" "got '$(val "$out" wing)' want 'golden-path'"
+  fail "dash basename not turned to underscore" "got '$(val "$out" wing)' want 'golden_path'"
 fi
 cleanup_proj "$PROJ"
 
 # Verbatim also means NO case-folding (SKILL.md: "no case-folding").
 PROJ=$(mk_proj MyProj_Repo "skills" 1 0 0)
 out=$("$BIN" --root "$PROJ" 2>/dev/null)
-if [ "$(val "$out" wing)" = "MyProj_Repo" ]; then
-  pass "dir 'MyProj_Repo' → wing 'MyProj_Repo' (no case-folding)"
+if [ "$(val "$out" wing)" = "myproj_repo" ]; then
+  pass "dir 'MyProj_Repo' → wing 'myproj_repo' (lowercased)"
 else
-  fail "wing was case-folded (not verbatim)" "got '$(val "$out" wing)'"
+  fail "wing was not lowercased" "got '$(val "$out" wing)'"
 fi
 cleanup_proj "$PROJ"
 

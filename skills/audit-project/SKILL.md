@@ -347,16 +347,15 @@ Resolve the project's MemPalace wing through the shared chain in
 3. `<root>/.claude/project-constitution.md` front matter, key `wing:`.
    Optional, and there so a project that already carries a
    constitution gets a home for the wing without a new file.
-4. Basename of the resolved root, used verbatim — no case-folding,
-   no `_`↔`-` substitution (e.g., a root at `/home/frank/repos/loom`
-   → wing `loom`; a root at `/home/frank/repos/hundred_acre_woods` →
-   wing `hundred_acre_woods`; a root at `/home/frank/repos/liza_base`
-   → wing `liza_base`). The palace's de-facto wing convention follows
-   filesystem naming, so the verbatim basename is the right default
-   for a project that declares nothing.
+4. Basename of the resolved root, lowercased, with `-` turned to `_`
+   (e.g., a root at `/home/frank/repos/loom` → wing `loom`; a root at
+   `/home/frank/repos/Dreamer-Engine` → wing `dreamer_engine`; a root
+   at `/home/frank/repos/liza_base` → wing `liza_base`). This is the
+   rule `plugin/rules/sections/16-memory.md` states, and the live
+   palace followed it when checked on 2026-12-09 (loom-rnoh).
 
-Verbatim at rung 4 is the only rule correct for both underscore wings
-(`liza_base`) and dash wings (`golden-path`). Rungs 2 and 3 exist for
+The rule gives the live wing for every repo that declares nothing.
+Rungs 2 and 3 exist for
 the projects where the directory name is not the wing at all, which
 rung 4 alone got wrong in silence: tla-puzzles resolved to a wing
 named `tla-puzzles` while its 932 drawers sat in `tla_puzzles`

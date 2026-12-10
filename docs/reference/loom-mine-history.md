@@ -55,7 +55,7 @@ Mined drawers land in **the project's own wing**, in the **same
 `decisions` room** as native captures — distinguished by the
 `provenance:mined` tag, **not** a separate room. This is deliberate:
 
-- The wing defaults to the sanitized repo basename; `--wing`
+- The wing defaults to the repo basename, lowercased, with `-` turned to `_`. `--wing`
   overrides it. The skill reads it from `<out>/wing` and never
   re-derives it.
 - Keeping mined drawers in the `decisions` room (rather than a
@@ -125,7 +125,7 @@ drawers carry both `provenance:mined` and `synthesis:arc` tags. Without
 | Flag | Effect |
 |---|---|
 | `--root <dir>` | Repo root to mine (default: cwd's git root). |
-| `--wing <name>` | MemPalace wing for the mined drawers (default: sanitized repo basename, read from `<out>/wing`). |
+| `--wing <name>` | MemPalace wing for the mined drawers (default: repo basename, lowercased, with `-` turned to `_`, read from `<out>/wing`). |
 | `--since <DATE>` | Harvest only history after `DATE`. |
 | `--since-release <TAG>` | Harvest only history after release tag `TAG`. |
 | `--since-sha <SHA>` | Harvest only `SHA..HEAD`. Set automatically from the watermark on a re-mine; takes precedence over `--since-release`. |

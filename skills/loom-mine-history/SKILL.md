@@ -50,7 +50,7 @@ watermark spans runs, `--resume` spans an interruption within one run.
 3. **Project's own wing, shared room, `provenance:mined` tag.** Mined
    drawers land in `<resolved-wing>/decisions` — the SAME room as native
    captures — distinguished by the `provenance:mined` tag, not a separate
-   room. The wing defaults to the sanitized repo basename; `--wing`
+   room. The wing defaults to the repo basename, lowercased, with `-` turned to `_`. `--wing`
    overrides. Read it from `<out>/wing` — never re-derive it.
 
 ## Procedure
@@ -68,7 +68,7 @@ identity, the same string the wrapper writes to `<out>/wing` and the
 `mined_from` object the engine's triples carry. Resolve it the way the
 wrapper does, through the shared chain in `lib/loom-wing-resolve.sh`
 (the user's `--wing`, then `<root>/mempalace.yaml`, then the
-constitution's `wing:` key, then the repo-root basename verbatim), so
+constitution's `wing:` key, then the repo-root basename, lowercased, with `-` turned to `_`), so
 the query keys on the same entity the write in step 4d will use.
 
 1. **Query** — `mempalace_kg_query(entity=<repo-entity>)` and look for an

@@ -135,18 +135,18 @@ for fn in loom_wing_resolve loom_wing_resolve_kv loom_wing_from_mempalace_yaml \
 done
 
 # =====================================================================
-# 1. RUNG 4 — basename VERBATIM (no _<->- substitution, no case-fold).
-#    This is the pre-existing behavior of both call sites and must be
-#    preserved for every project that declares nothing.
+# 1. RUNG 4: basename, lowercased, with - turned to _ (loom-rnoh).
+#    The live palace was checked 2026-12-09 and follows this rule, the
+#    same one plugin/rules/sections/16-memory.md states.
 # =====================================================================
-echo "==> 1. rung 4 — basename verbatim"
+echo "==> 1. rung 4: basename, lowercased, - to _"
 
 PROJ=$(mk_root golden-path - - -)
 out=$(res --root "$PROJ")
-if [ "$(val "$out" wing)" = "golden-path" ]; then
-  pass "dash basename preserved verbatim (golden-path)"
+if [ "$(val "$out" wing)" = "golden_path" ]; then
+  pass "dash basename becomes underscore (golden-path -> golden_path)"
 else
-  fail "dash basename not verbatim" "got '$(val "$out" wing)' want 'golden-path'"
+  fail "dash basename not turned to underscore" "got '$(val "$out" wing)' want 'golden_path'"
 fi
 if [ "$(val "$out" wing_source)" = "basename" ]; then
   pass "wing_source=basename when nothing is declared"
@@ -166,12 +166,43 @@ cleanup_root "$PROJ"
 
 PROJ=$(mk_root MyProj_Repo - - -)
 out=$(res --root "$PROJ")
-if [ "$(val "$out" wing)" = "MyProj_Repo" ]; then
-  pass "basename not case-folded (MyProj_Repo)"
+if [ "$(val "$out" wing)" = "myproj_repo" ]; then
+  pass "basename is lowercased (MyProj_Repo -> myproj_repo)"
 else
-  fail "basename case-folded" "got '$(val "$out" wing)'"
+  fail "basename not lowercased" "got '$(val "$out" wing)'"
 fi
 cleanup_root "$PROJ"
+
+# The live-palace pins (loom-rnoh). Wings checked 2026-12-09:
+# dreamer_engine, societyrules, filksongripper, loom, tla_puzzles.
+for pair in "Dreamer-Engine:dreamer_engine" "SocietyRules:societyrules" \
+            "filkSongRipper:filksongripper" "loom:loom"; do
+  base="${pair%%:*}"; want="${pair##*:}"
+  PROJ=$(mk_root "$base" - - -)
+  out=$(res --root "$PROJ")
+  if [ "$(val "$out" wing)" = "$want" ]; then
+    pass "live repo $base -> $want"
+  else
+    fail "live repo $base resolved wrong" "got '$(val "$out" wing)' want '$want'"
+  fi
+  cleanup_root "$PROJ"
+done
+
+PROJ=$(mk_root tla-puzzles tla_puzzles - -)
+out=$(res --root "$PROJ")
+if [ "$(val "$out" wing)" = "tla_puzzles" ] && [ "$(val "$out" wing_source)" = "mempalace_yaml" ]; then
+  pass "tla-puzzles with mempalace.yaml -> tla_puzzles (rung 2 wins)"
+else
+  fail "tla-puzzles fixture resolved wrong" "$out"
+fi
+cleanup_root "$PROJ"
+
+# The prose rule the resolver mirrors must still be stated.
+if grep -qF "base name in lowercase, with \`-\` turned to \`_\`" "$LOOM_ROOT/plugin/rules/sections/16-memory.md"; then
+  pass "16-memory.md still states the wing rule"
+else
+  fail "16-memory.md no longer states the lowercase, - to _ wing rule"
+fi
 
 # =====================================================================
 # 2. THE PREFIX BUILDING BLOCK — off the chain, still exported.
@@ -193,12 +224,12 @@ PROJ=$(mk_root dreamer-engine - - dream-boc)
 
 # The fixture carries BOTH a bd tracker and a plain directory name.
 # This is the case the 2026-08-21 amendment turned on: prefix `dream`
-# names an empty wing, `dreamer-engine` names the live one.
+# names an empty wing, `dreamer_engine` names the live one.
 out=$(res --root "$PROJ")
-if [ "$(val "$out" wing)" = "dreamer-engine" ]; then
+if [ "$(val "$out" wing)" = "dreamer_engine" ]; then
   pass "a bd tracker does not divert the answer from the basename"
 else
-  fail "the bd prefix beat the basename" "got '$(val "$out" wing)' want 'dreamer-engine'"
+  fail "the bd prefix beat the basename" "got '$(val "$out" wing)' want 'dreamer_engine'"
 fi
 if [ "$(val "$out" wing_source)" = "basename" ]; then
   pass "wing_source=basename with a tracker present"
@@ -410,10 +441,10 @@ cleanup_root "$PROJ"
 # what the fixture pins is that a tracker cannot divert the answer.
 PROJ=$(mk_root dreamer-engine - - dream-boc)
 out=$(res --root "$PROJ")
-if [ "$(val "$out" wing)" = "dreamer-engine" ]; then
+if [ "$(val "$out" wing)" = "dreamer_engine" ]; then
   pass "rung 4 answers past a tracker whose prefix disagrees"
 else
-  fail "the bd prefix diverted rung 4" "got '$(val "$out" wing)' want 'dreamer-engine'"
+  fail "the bd prefix diverted rung 4" "got '$(val "$out" wing)' want 'dreamer_engine'"
 fi
 cleanup_root "$PROJ"
 
@@ -480,10 +511,10 @@ fi
 cleanup_root "$PROJ"
 
 # Regression guard: a project declaring nothing still resolves to the
-# basename, verbatim.
+# basename, lowercased, with - turned to _.
 PROJ=$(mk_root golden-path - - -)
 out=$("$AUDIT" --root "$PROJ" 2>&1)
-if [ "$(val "$out" wing)" = "golden-path" ]; then
+if [ "$(val "$out" wing)" = "golden_path" ]; then
   pass "loom-audit-resolve unchanged for undeclared projects"
 else
   fail "loom-audit-resolve regressed the basename default" "got '$(val "$out" wing)'"
@@ -544,8 +575,8 @@ cleanup_root "$PROJ"
 
 PROJ=$(mk_git_root e2e-api-tests -)
 out=$(PATH="$STUBS:$PATH" bash "$MINE" --root "$PROJ" --dry-run 2>&1)
-if printf '%s' "$out" | grep -q "(wing for filing: e2e-api-tests)"; then
-  pass "loom-mine-history unchanged for undeclared projects (dash verbatim)"
+if printf '%s' "$out" | grep -q "(wing for filing: e2e_api_tests)"; then
+  pass "loom-mine-history unchanged for undeclared projects (dash becomes underscore)"
 else
   fail "loom-mine-history regressed the basename default" "$out"
 fi
@@ -644,10 +675,10 @@ out=$(PATH="$STUBS:$PATH" GH_AUTH_OK=0 CLAUDE_REPLY_FILE="$SALIENT" \
       bash "$MINE" --root "$PROJ" --out "$OUT" --model fake 2>&1)
 mf_obj=$(grep '"predicate":"mined_from"' "$OUT/kg-triples.jsonl" 2>/dev/null | head -1 \
   | sed -n 's/.*"object":"\([^"]*\)".*/\1/p')
-if [ "$mf_obj" = "e2e-api-tests" ]; then
+if [ "$mf_obj" = "e2e_api_tests" ]; then
   pass "mined_from falls back to the basename wing for undeclared projects"
 else
-  fail "mined_from fallback wrong" "got '$mf_obj' want 'e2e-api-tests'"
+  fail "mined_from fallback wrong" "got '$mf_obj' want 'e2e_api_tests'"
 fi
 rm -rf "$OUT"
 cleanup_root "$PROJ"
@@ -793,11 +824,11 @@ res_in() { local d="$1"; shift; ( cd "$d" && bash "$LIB" "$@" 2>&1 ); }
 read -r MAINR WTR <<< "$(mk_worktree wt-proj-alpha - -)"
 if [ -n "${MAINR:-}" ] && [ -d "${WTR:-/nonexistent}" ]; then
   out=$(res_in "$WTR")
-  if [ "$(val "$out" wing)" = "wt-proj-alpha" ]; then
+  if [ "$(val "$out" wing)" = "wt_proj_alpha" ]; then
     pass "default from inside a worktree → the MAIN checkout's basename"
   else
     fail "default from inside a worktree took the worktree's name" \
-         "got '$(val "$out" wing)' want 'wt-proj-alpha'"
+         "got '$(val "$out" wing)' want 'wt_proj_alpha'"
   fi
   if [ "$(val "$out" wing_source)" = "basename" ]; then
     pass "wing_source=basename (of the main root, not the worktree)"
@@ -817,7 +848,7 @@ if [ -n "${MAINR:-}" ] && [ -d "${WTR:-/nonexistent}" ]; then
 
   # An explicit --root naming the worktree is left exactly as given.
   out=$(res --root "$WTR")
-  if [ "$(val "$out" wing)" = "agent-d3adb33fca7e01234" ]; then
+  if [ "$(val "$out" wing)" = "agent_d3adb33fca7e01234" ]; then
     pass "explicit --root <worktree> is honored verbatim (not redirected)"
   else
     fail "explicit --root <worktree> was redirected to the main checkout" \
@@ -830,7 +861,7 @@ if [ -n "${MAINR:-}" ] && [ -d "${WTR:-/nonexistent}" ]; then
   # ordinary subdirectory. This pins that the answer is unaffected.
   mkdir -p "$MAINR/sub/deeper"
   out=$(res_in "$MAINR/sub/deeper")
-  if [ "$(val "$out" wing)" = "wt-proj-alpha" ]; then
+  if [ "$(val "$out" wing)" = "wt_proj_alpha" ]; then
     pass "default from a subdirectory of the main checkout is unchanged"
   else
     fail "default from a main-checkout subdirectory regressed" "got '$(val "$out" wing)'"
@@ -839,11 +870,11 @@ if [ -n "${MAINR:-}" ] && [ -d "${WTR:-/nonexistent}" ]; then
   # CALL SITE — scripts/loom-audit-resolve defaults its own root, so the
   # policy has to reach it too or the fix stops at the library.
   out=$( cd "$WTR" && "$AUDIT" 2>&1 )
-  if [ "$(val "$out" wing)" = "wt-proj-alpha" ]; then
+  if [ "$(val "$out" wing)" = "wt_proj_alpha" ]; then
     pass "loom-audit-resolve from inside a worktree → the main wing"
   else
     fail "loom-audit-resolve from inside a worktree took the worktree's name" \
-         "got '$(val "$out" wing)' want 'wt-proj-alpha'"
+         "got '$(val "$out" wing)' want 'wt_proj_alpha'"
   fi
 
   cleanup_root "$MAINR"
