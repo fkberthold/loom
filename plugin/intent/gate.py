@@ -168,6 +168,7 @@ WRITERS = ("rm", "mv", "cp", "tee", "truncate", "sed", "perl", "dd", "install", 
            "touch", "shred", "rsync", "patch", "ed", "ex", "unlink", "chmod", "chown",
            "awk", "yq", "xargs")
 MAX_ALTS = 256
+MAX_DIRS = 64
 
 
 def _braces(s):
@@ -261,7 +262,10 @@ def _could_name(tok):
     for piece in tok.lower().split():
         if not any(c in piece for c in GLOB):
             continue
-        alts = _braces(piece)
+        try:
+            alts = _braces(piece)
+        except RecursionError:
+            return True
         if alts is None:
             return True
         for a in alts:
@@ -329,7 +333,9 @@ def _after_cd(words, dirs):
     for n in new:
         if n not in out:
             out.append(n)
-    return out
+    # A long run of cds can't grow the list without bound. Past the cap the
+    # folder is unknown, which judges every glob as though it could match.
+    return out if len(out) <= MAX_DIRS else [None]
 
 
 # Variables that choose a program git or a reader runs. Setting one in a call
@@ -368,8 +374,11 @@ SCRIPTED = ("sed", "awk", "perl")
 
 # Words that point at the record's folder or name. The gate stops accidents,
 # not an adversary, so a $-built path counts only when its literal parts, or
-# a value set earlier in the same call, say one of these.
+# a value set earlier in the same call, say requirements or end at the
+# .claude folder, where a variable could finish the record's path. A deeper
+# path like .claude/worktrees/a doesn't count.
 MENTION = re.compile(r"(?i)requirements|\.claude")
+POINTS = re.compile(r"(?i)requirements|\.claude/?$")
 VAR_NAME = re.compile(r"\$\{?(\w+)")
 VAR_PART = re.compile(r"\$\{[^}]*\}|\$\w+")
 
@@ -390,12 +399,12 @@ def _dollar_write(marked, text):
     def sus(word):
         if not VAR_REF.search(word):
             return False
-        return bool(MENTION.search(VAR_PART.sub("", word))
+        return bool(POINTS.search(VAR_PART.sub("", word))
                     or any(v in hot for v in VAR_NAME.findall(word)))
 
     def note(word):
         name, _, value = word.partition("=")
-        if MENTION.search(value) or any(v in hot for v in VAR_NAME.findall(value)):
+        if POINTS.search(value) or any(v in hot for v in VAR_NAME.findall(value)):
             hot.add(name)
 
     writer = dynamic = target = skip_in = declare = False

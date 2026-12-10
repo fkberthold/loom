@@ -1155,18 +1155,35 @@ class PathFormsTest(unittest.TestCase):
                    'cat <<EOF >"$(echo x)"\nx\nEOF', "rm $(echo x)", "rm `echo x`",
                    "echo x 2>$LOG", "sed -i 1d $F", "cat x | tee $OUT", "ls $a.yaml | xargs rm",
                    'rm "${a}.yaml"', "sed -e 's/$/x/' -i $F", "X=build; rm $X/out",
-                   "cat .claude/settings.json; rm $TMP/x"):
+                   "cat .claude/settings.json; rm $TMP/x",
+                   # A path deeper than .claude can't be the record.
+                   'rm -rf "$WT/.claude/worktrees/a"', 'echo hi > "$D/.claude/rules/x.md"',
+                   "echo x > $D/.claude/x", 'cp a "$d/.Claude/x"',
+                   "export O=.claude/x; echo y > $O",
+                   'rm -rf "$(git rev-parse --show-toplevel)/.claude/worktrees/a"'):
             self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
         for bad in ('rm "$D/requirements.yaml"', 'X=.claude; rm "$X/requirements.yaml"',
                     'echo x > "$HOME/.claude/requirements.yaml"', "X=.claude; rm $X/r.yaml",
-                    "a=.claude/requirements; rm $a.yaml", "echo x > $D/.claude/x",
-                    'cp a "$d/.Claude/x"', "export O=.claude/x; echo y > $O",
+                    "a=.claude/requirements; rm $a.yaml", 'echo x > "$D/.claude/$F"',
+                    'cp a "$d/.Claude"', "export O=.claude; echo y > $O/r",
                     "echo x > $(echo .claude)/y", 'P=.claude; Q=$P/r; rm "$Q.yaml"',
-                    "X=.claude; echo y | tee ${X}/z", "X=.CLAUDE; ls $X/z | xargs rm"):
+                    "X=.claude; echo y | tee ${X}/z", "X=.CLAUDE; ls $X/z | xargs rm",
+                    'rm "$D/.claude${F}"'):
             self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
         # In a repo without a record, the $-built rule is off.
-        for ok in ("X=.claude; rm $X/r.yaml", "echo x > $D/.claude/x"):
+        for ok in ("X=.claude; rm $X/r.yaml", 'echo x > "$D/.claude/$F"'):
             self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
+
+    def test_long_cd_chain_and_deep_braces_stay_fast(self):
+        # loom-6518.10 review F2 and F3. Past 64 folders the cwd is unknown,
+        # and brace nesting too deep to expand counts as naming the record.
+        chain = "cd a && " * 2000 + "rm r*.yaml"
+        start = time.monotonic()
+        self.assertEqual(gate.bash_line(chain, cwd=self.repo), BASH_DENY)
+        self.assertLess(time.monotonic() - start, 2.0)
+        self.assertIsNone(gate.bash_line("cd a && " * 2000 + "ls", cwd=self.repo))
+        deep = "rm " + "{a," * 3000 + "b" + "}" * 3000 + "*"
+        self.assertEqual(gate.bash_line(deep, cwd=self.repo), BASH_DENY)
 
 
 class ArithmeticTest(unittest.TestCase):
