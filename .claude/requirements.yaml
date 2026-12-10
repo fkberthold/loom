@@ -875,3 +875,14 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-fu1p"}
       - {rev: 1, date: 2026-12-09, change: activate, reason: "yes/no once loom-fu1p was built", reply: {text: "accept.", date: 2026-12-09}}
+
+  - id: loom-REQ-62
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "When a SESSION starts or compacts, the LOOM WORKFLOW shall deliver the tracker's whole primer to the SESSION, whatever its size."
+    anchor: {quote: "We need another mechanism.", date: 2026-12-09, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, answering the bd prime hook cap question (loom-sd0d)"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-sd0d"}
