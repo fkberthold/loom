@@ -1019,6 +1019,21 @@ class GateTest(unittest.TestCase):
                     "ls " + F + ' | grep "$(xargs rm)"'):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_default_assignment_and_last_argument(self):
+        # loom-n56i review L1. ${x:=F} sets x, and $_ holds the last word of
+        # the command before. The folder has no record, so the $-built writer
+        # rule is off and only these rules can catch them.
+        F = ".claude/requirements.yaml"
+        for bad in ("cat ${x:=" + F + "}; rm $x", "cat ${x=" + F + "}; rm $x",
+                    'cat "${x:=' + F + '}"; echo $x | xargs rm',
+                    "cat ${x:-y} ${x:=" + F + "}; bash -c \"rm $x\"",
+                    "cat " + F + "; rm $_", "cat " + F + "; rm ${_}",
+                    "cat " + F + " && truncate -s0 \"$_\"",
+                    "ls " + F + "\nrm $_", "cat " + F + "; bash -c 'rm \"$1\"' x \"$_\""):
+            self.assertEqual(gate.bash_line(bad, cwd=self.tmp.name), BASH_DENY, bad)
+        for ok in ("cat ${x:-" + F + "}", "cat " + F + "; echo done", "cat $_ " + F):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.tmp.name), ok)
+
     def test_bash_line_more_readers(self):
         # loom-n56i. Readers off the first allowlist. sort -o, uniq's second
         # file, sed's w and e and sort's compress program all write

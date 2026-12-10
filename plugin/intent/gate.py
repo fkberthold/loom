@@ -359,6 +359,10 @@ def _steers(words):
 
 
 SEQ_OPS = ("&&", "||", ";", "&", "\n", ";;")
+# ${x:=...} and ${x=...} assign x when it's unset or empty.
+DEFAULT_SET = re.compile(r"\$\{\w+:?=")
+# $_ and ${_}, the last word of the command before.
+LAST_ARG = re.compile(r"\$(?:_(?!\w)|\{_\})")
 SCRIPTED = ("sed", "awk", "perl")
 
 
@@ -687,7 +691,10 @@ def _check(command, depth, strict):
     dirs_at, named = [], []
     for chain in chains:
         dirs_at.append(list(_CTX["dirs"]))
-        named.append(any(_names_record(w) for words, _ in chain for w in words))
+        # $_ is the last word of the command before, so once a chain names
+        # the record, a later $_ might be its path.
+        named.append(any(_names_record(w) or (any(named) and LAST_ARG.search(w))
+                         for words, _ in chain for w in words))
         for words, _ in chain:
             _CTX["dirs"] = _after_cd(words, _CTX["dirs"])
     # A path built from a variable or a substitution could be the record's,
@@ -701,7 +708,9 @@ def _check(command, depth, strict):
         return BASH_DENY
     # A variable set from the record can carry its path to any later command
     # in the call, so the whole call is held to the allowlist.
-    if any(_assigns(words) for chain, hit in zip(chains, named) if hit for words, _ in chain):
+    # A ${x:=...} or ${x=...} in any word sets x too.
+    if any(_assigns(words) or any(DEFAULT_SET.search(w) for w in words)
+           for chain, hit in zip(chains, named) if hit for words, _ in chain):
         strict = True
     for chain, hit, dirs in zip(chains, named, dirs_at):
         if not (hit or strict):
