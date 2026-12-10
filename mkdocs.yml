@@ -162,7 +162,6 @@ nav:
           - context-budget-sensor: reference/hooks/context-budget-sensor.md
           - dispatch-nudge: reference/hooks/dispatch-nudge.md
           - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
-          - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
           - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
           - loom-drift-nudge: reference/hooks/loom-drift-nudge.md
           - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
@@ -176,6 +175,7 @@ nav:
       # LOOM-DOCS-GEN:END
       - Spine guard checks:
           - cwd-drift-guard: reference/cwd-drift-guard.md
+          - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md

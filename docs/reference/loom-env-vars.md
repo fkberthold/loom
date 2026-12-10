@@ -115,7 +115,6 @@ hook offers one.
 | `LOOM_BD_WORKTREE_PRESEED_SKIP` | `bd-worktree-preseed.sh` — fresh-worktree dolt preseed | [bd-worktree-preseed](bd-worktree-preseed.md) |
 | `LOOM_DISPATCH_NUDGE_SKIP` | `dispatch-nudge.sh` — inline-vs-dispatch nudge (non-blocking) | [Hooks](hooks/index.md) |
 | `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP` | `edit-after-failure-guard.sh` — post-failure source-edit block | [edit-after-failure-guard](hooks/edit-after-failure-guard.md) |
-| `LOOM_EDIT_WRITE_GUARD_SKIP` | `edit-write-pwd-guard.sh` — out-of-worktree write block | [edit-write-pwd-guard](edit-write-pwd-guard.md) |
 | `LOOM_BD_PRECLOSE_STRICT_SKIP` | `bd-preflight-docs-strict.sh` — `mkdocs build --strict` at `bd close`/`bd preflight` | [bd-preflight-docs-strict](hooks/bd-preflight-docs-strict.md) |
 | `LOOM_BD_POST_REWRITE_SKIP` | `post-rewrite.sh` — re-export jsonl from dolt after rebase/amend (full no-op) | [bd-state integrity](bd-state-integrity.md) |
 | `LOOM_BD_POST_REWRITE_NO_COMMIT` | `post-rewrite.sh` — re-export the working tree but skip the auto-commit | [bd-state integrity](bd-state-integrity.md) |

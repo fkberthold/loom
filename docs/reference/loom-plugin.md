@@ -282,6 +282,19 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, ported from hooks/cwd-drift-guard.sh (loom-27ft.2)
 ```
 
+### edit-write-pwd-guard
+
+`plugin/checks/07-edit-write-pwd-guard.py` denies an Edit, Write or MultiEdit whose target resolves outside the linked git worktree the session runs in. It does nothing in a main checkout. The deny is one line that names the worktree root. See [edit-write-pwd-guard](edit-write-pwd-guard.md). Its header:
+
+```
+# check: edit-write-pwd-guard
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit
+# fail: open
+# reason: A worker in an isolated worktree can write through an absolute or ../ path into the main checkout.
+# added: 2026-12-09, ported from hooks/edit-write-pwd-guard.sh (loom-27ft.2)
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
