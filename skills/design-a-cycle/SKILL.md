@@ -113,7 +113,10 @@ find /tmp/design-<topic> -type f -name '*.template' \
 Then file the populated body as a drawer via `mempalace_add_drawer`
 into the project's **`<wing>/decisions`** room. The two tokens are
 `{{ topic }}` (the cycle's topic) and `{{ wing }}` (the project wing,
-e.g. `loom`). After substitution, `grep '{{' /tmp/design-<topic>/DESIGN-DOC.md` must return nothing. Don't grep the whole folder, since the copied README.md discusses the token syntax in prose.
+e.g. `loom`). After substitution,
+`grep '{{' /tmp/design-<topic>/DESIGN-DOC.md` must return nothing.
+Don't grep the whole folder, since the copied README.md discusses the
+token syntax in prose.
 The fresh drawer starts at cycle-number 0, soundness-status red, one
 seed `[CLARIFICATION]` marker.
 
