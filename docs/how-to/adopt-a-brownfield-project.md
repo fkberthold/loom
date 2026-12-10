@@ -181,7 +181,7 @@ The history-mine phase files into the project's **own** wing, in the
 ```
 
 Or search for `provenance: mined` to review the whole mined set. With `--synthesize`,
-the mine also files narrative-arc drawers with a `synthesis: arc` line — narrow
+the mine also files narrative-arc drawers with a `synthesis: arc` line. Narrow
 to those to read the higher-level story it stitched together. Because
 mined drawers share the `decisions` room (rather than a separate `mined`
 room), **bug-family search reaches them** the same way it reaches native

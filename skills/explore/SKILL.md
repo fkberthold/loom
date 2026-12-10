@@ -42,7 +42,7 @@ the soft-recommendation posture of the design-cycle KG predicate set
   it's design-ready ("/explore event-sourced facility state", "let's
   explore whether X is even the right framing").
 - The user wants to ADVANCE an in-flight exploration (a drawer in the
-  `explorations` room with `status=active` already exists;
+  `explorations` room with `status=active` already exists,
   `session-startup` step 1e surfaces these on cold start).
 - The thinking would benefit from grounding in **peer-reviewed
   literature** — the gap none of brainstorming / research-a-bead /
@@ -219,7 +219,7 @@ particular exploration is free to deviate.
 
 `session-startup` **step 1e** (ALREADY SHIPPED in
 `skills/session-startup/SKILL.md`) surfaces active explorations —
-drawers in the `explorations` room, filed there above — under an
+drawers in the `explorations` room, filed there above, under an
 `ACTIVE EXPLORATION` header on cold start, so a fresh session resumes
 the *thinking*, not just the bead queue. Step 1e reads each drawer's
 status field to pick the active ones. This

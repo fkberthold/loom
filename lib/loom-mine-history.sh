@@ -868,10 +868,10 @@ Files touched: $files"
 
     # drawer_body = verbatim + separated synthesis + anchor line.
     local drawer_body
-    drawer_body="${verbatim}"$'\n\n'"---"$'\n\n'"${synthesis}"$'\n\n'"Source: ${typ} ${id} (${anchor}) by ${author} on ${date}"
+    drawer_body="provenance: mined"$'\n\n'"${verbatim}"$'\n\n'"---"$'\n\n'"${synthesis}"$'\n\n'"Source: ${typ} ${id} (${anchor}) by ${author} on ${date}"
 
     # EMIT one draft.
-    printf '{"source_id":"%s","source_type":"%s","anchor":{"id":"%s","url":"%s","date":"%s","author":"%s"},"verbatim":"%s","synthesis":"%s","drawer_body":"%s","room":"decisions","tags":["provenance:mined"]}\n' \
+    printf '{"source_id":"%s","source_type":"%s","anchor":{"id":"%s","url":"%s","date":"%s","author":"%s"},"verbatim":"%s","synthesis":"%s","drawer_body":"%s","room":"decisions"}\n' \
       "$(printf '%s' "$id" | _lmh_json_escape)" \
       "$typ" \
       "$(printf '%s' "$id" | _lmh_json_escape)" \
@@ -1006,9 +1006,9 @@ ${prompt_units}" --model "$model" --output-format text </dev/null 2>/dev/null)
       # Arc drawer_body = narrative + constituent links. NO tier-1
       # verbatim duplication — references constituents by anchor only.
       local arc_body
-      arc_body="${narrative}"$'\n\n'"Constituent decisions:"$'\n'"${constituents_block}"$'\n'"Theme: ${key} (mined from ${repo})"
+      arc_body="provenance: mined"$'\n'"synthesis: arc"$'\n\n'"${narrative}"$'\n\n'"Constituent decisions:"$'\n'"${constituents_block}"$'\n'"Theme: ${key} (mined from ${repo})"
 
-      printf '{"arc_title":"%s","theme":"%s","narrative":"%s","constituents":[%s],"drawer_body":"%s","room":"decisions","tags":["provenance:mined","synthesis:arc"]}\n' \
+      printf '{"arc_title":"%s","theme":"%s","narrative":"%s","constituents":[%s],"drawer_body":"%s","room":"decisions"}\n' \
         "$(printf '%s' "$arc_title" | _lmh_json_escape)" \
         "$(printf '%s' "$key" | _lmh_json_escape)" \
         "$(printf '%s' "$narrative" | _lmh_json_escape)" \

@@ -67,6 +67,10 @@ no tag tool, loom-j2kc), **not** a separate room. This is deliberate:
   to the project they came from. (The exception is when loom itself is
   the repo being mined.)
 
+Mined drawers filed before 2026-12-09 carry the `provenance:mined` tag
+only and have no body line, so a search for `provenance: mined` won't
+find them. Find those through the tag metadata or by wing and date.
+
 To find mined drawers afterward, search filtered to `<wing>/decisions`
 or search for `provenance: mined`. With `--synthesize` (below),
 `synthesis: arc` narrows further to the narrative-arc drawers.

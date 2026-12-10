@@ -36,7 +36,7 @@
 <!-- Human-readable status cue — keep this comment's status value in
      sync with the **status:** field above on every REST/PROMOTE flip.
      Discovery itself is via the `explorations` room (loom-j2kc). This
-     marker is not the discovery mechanism. -->
+     marker isn't the discovery mechanism. -->
 - **tiers-touched:**
   - _(none yet — list each source tier touched: 1 self · 2 repo+docs ·
     3 web · 4 literature)_

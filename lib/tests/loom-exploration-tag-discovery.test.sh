@@ -62,15 +62,19 @@ assert_not_contains_fixed() {
 MINE_FILE="$LOOM_ROOT/skills/loom-mine-history/SKILL.md"
 
 # ---------------------------------------------------------------------------
-echo "==> Marker 1: no mempalace_tag_drawer call in skills, commands, agents, templates"
-for d in skills commands agents templates; do
-  hits=$(grep -rlF "mempalace_tag_drawer" "$LOOM_ROOT/$d" 2>/dev/null || true)
-  if [ -z "$hits" ]; then
-    pass "$d/ has no mempalace_tag_drawer"
-  else
-    fail "$d/ still names mempalace_tag_drawer" "$hits"
-  fi
-done
+echo "==> Marker 1: no tag_drawer mention in skills, commands, agents, templates, docs, CLAUDE.md"
+# docs/superpowers holds dated specs and plans, so it is excluded.
+# docs/reference/mempalace-mcp.md names the retired memory-server's tool
+# on purpose, so that one file is allowed (checked in Marker 5).
+hits=$(grep -rlF "tag_drawer" "$LOOM_ROOT/skills" "$LOOM_ROOT/commands" \
+  "$LOOM_ROOT/agents" "$LOOM_ROOT/templates" "$LOOM_ROOT/docs" \
+  "$LOOM_ROOT/CLAUDE.md" --exclude-dir=superpowers 2>/dev/null \
+  | grep -v "docs/reference/mempalace-mcp.md" || true)
+if [ -z "$hits" ]; then
+  pass "no tag_drawer mention outside the retired-tool reference"
+else
+  fail "tag_drawer still mentioned" "$hits"
+fi
 
 # ---------------------------------------------------------------------------
 echo "==> Marker 2: tag_filter retired from the discovery path"
@@ -108,6 +112,25 @@ assert_contains_fixed \
   "loom-mine-history says how bug-family search finds mined drawers" \
   "$MINE_FILE" \
   "bug-family search"
+
+# ---------------------------------------------------------------------------
+echo "==> Marker 5: mempalace-mcp.md marks the tag tools as retired memory-server tools"
+MCP_FILE="$LOOM_ROOT/docs/reference/mempalace-mcp.md"
+assert_contains_fixed \
+  "mempalace-mcp.md says the tag tools are the retired memory-server's" \
+  "$MCP_FILE" \
+  "retired memory-server"
+
+# ---------------------------------------------------------------------------
+echo "==> Marker 6: session-startup names the query and the status line"
+assert_contains_fixed \
+  "session-startup names mempalace_search with the explorations room" \
+  "$SESSION_STARTUP_FILE" \
+  'mempalace_search(query="exploration status active"'
+assert_contains_fixed \
+  "session-startup reads each body's status line" \
+  "$SESSION_STARTUP_FILE" \
+  "status line"
 
 echo ""
 echo "==================================="

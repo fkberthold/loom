@@ -176,13 +176,15 @@ also runs the tier-2 clustering+narration pass and emits
   new `history_mined_through` fact AFTER the filing loop completes.
 - `<out>/drafts.jsonl` — one JSON/line:
   `{source_id, source_type, anchor{id,url,date,author}, verbatim,
-  synthesis, drawer_body, room, tags}`.
+  synthesis, drawer_body, room}`. The `drawer_body` already opens with
+  a `provenance: mined` line (loom-j2kc).
 - `<out>/kg-triples.jsonl` — one JSON/line:
   `{subject, predicate, object}`.
 - `<out>/arcs.jsonl` — **only present when `--synthesize` was passed**
   (tier-2). One JSON/line:
   `{arc_title, theme, narrative, constituents[], drawer_body, room,
-  tags}`. Each entry in `constituents` is a **`source_id`** matching a
+  }`. The `drawer_body` opens with `provenance: mined` and
+  `synthesis: arc` lines. Each entry in `constituents` is a **`source_id`** matching a
   draft line in `drafts.jsonl`. The arc's `drawer_body` references its
   constituents by source ANCHOR (PR#/SHA), because the engine has no
   drawer_ids — step 4b rewrites those to the real drawer_ids it filed.
@@ -214,14 +216,13 @@ rewrite arc constituents. For each draft line in `<out>/drafts.jsonl`:
    `mempalace_add_drawer(wing=WING, room="decisions",
    content=<drawer_body>, source_file=<anchor.url or anchor.id>)`.
    Capture the returned `drawer_id`.
-3. **Mark provenance in the body** — upstream MemPalace has no tag
-   tool (loom-j2kc), so provenance lives in the drawer text. Make the
-   first line of `content` in step 2 `provenance: mined`, ahead of the
-   draft's `drawer_body`. Do this before filing, since a drawer body
-   can't be patched afterward without a full rewrite. Bug-family search
-   finds mined drawers with an ordinary `mempalace_search` for
-   `provenance: mined` plus the topic. To list them all, search for the
-   bare phrase in the project wing, room `decisions`.
+3. **Provenance lives in the body.** Upstream MemPalace has no tag
+   tool (loom-j2kc), so the engine writes `provenance: mined` as the
+   first line of every `drawer_body`. File the body as given and add
+   nothing. Bug-family search finds mined drawers with an ordinary
+   `mempalace_search` for `provenance: mined` plus the topic. To list
+   them all, search for the bare phrase in the project wing, room
+   `decisions`.
 4. **Record the mapping** — add `source_id → drawer_id` to `ID_MAP`,
    keyed by this draft's `source_id`. This is the lookup table step 4b
    consumes.
@@ -251,11 +252,11 @@ or the file is empty. Otherwise — **only after every per-unit draft in
 4. **File the arc drawer** —
    `mempalace_add_drawer(wing=WING, room="decisions",
    content=<rewritten drawer_body>)`. Capture the returned `drawer_id`.
-5. **Mark provenance in the body** — as in 4a step 3, make the first
-   two lines of the step-4 `content` `provenance: mined` and
-   `synthesis: arc`. The arc line's `tags` array (`provenance:mined`,
-   `synthesis:arc`) names the same two facts. Bug-family search finds
-   arc drawers the same way it finds per-unit ones.
+5. **Provenance lives in the body.** The engine writes
+   `provenance: mined` and `synthesis: arc` as the first two lines of
+   the arc `drawer_body`, and the step-2 rewrite leaves them in place.
+   Bug-family search finds arc drawers the same way it finds per-unit
+   ones.
 
 #### 4c — KG triples
 
