@@ -252,7 +252,9 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Only this session counts.** A batch answered in a session that ended gets shown again.
 
-**It sees one Bash call at a time.** A variable or a folder set in an earlier call can't be seen. So in a repo with a record, any redirect to a `$`-built path, or any writer given one, is refused. That's `rm`, `mv`, `cp`, `tee`, `sed`, `truncate` and the like, plus `xargs`. In a repo without a record, those pass.
+**It stops accidents, not an adversary.** The gate keeps an agent from editing the record without the owner's reply by mistake. A deliberate bypass can get past it.
+
+**It sees one Bash call at a time.** A variable or a folder set in an earlier call can't be seen. In a repo with a record, a redirect to a `$`-built path, or a writer given one, is refused only when the path points at the record. That's when the word's own text says `.claude` or `requirements` in any case, or a variable it uses got such a value earlier in the same call. So `X=.claude; rm $X/r.yaml` and `echo x > "$D/.claude/x"` are refused, and `rm "$TMP/x"` and `echo x > $OUT` pass. A `$(...)` in that spot counts when the call mentions either word anywhere. The writers are `rm`, `mv`, `cp`, `tee`, `sed`, `truncate` and the like, plus `xargs`. A variable that got the record's path in an earlier call passes. In a repo without a record, the rule is off.
 
 **Indirect writes slip past.** A script that writes the record, or code that builds the path at run time, as in `python3 -c` string sums or a `base64 -d | sh`, hides the path from the scan. An interpreter given a `$`-built path isn't counted as a writer. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
 

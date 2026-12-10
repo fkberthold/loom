@@ -1105,20 +1105,16 @@ class PathFormsTest(unittest.TestCase):
                     "cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF",
                     "cd .claude && cat <<EOF > r*.yaml\nx\nEOF",
                     "echo x > .claude/REQUIREMENTS.yaml",
-                    "cat <<EOF >$OUT\nx\nEOF", 'cat <<EOF >"$(echo x)"\nx\nEOF',
                     "cd .claude && rm requirements.yaml",
                     "a=.claude/requirements; rm $a.yaml",
                     "rm .claude/*", "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",
                     "cd .claude && sed -i s/a/b/ r?quirements.yaml",
-                    "rm .Claude/Requirements.YAML", "ls $a.yaml | xargs rm",
+                    "rm .Claude/Requirements.YAML",
                     "cp x .claude/requirements.yam[l]", "cp x .claude/{a,b,r}*",
                     "cd /tmp; cd " + R + "/.claude && rm r*", "rm " + R + "/.claude/r*",
                     "bash -c 'rm .claude/r*.yaml'", "cd .claude/../.claude && rm *",
                     "cd $D && rm r*.yaml", "cd ~/x && rm r*.yaml", "cd && rm .claude/*",
-                    "truncate -s0 .claude/R*", 'rm "${a}.yaml"', "rm `echo x`",
-                    "rm $(echo x)", "echo x > $(echo y)", "echo x > `echo y`",
-                    "echo x 2>$LOG", "cat <<EOF > $OUT\nx\nEOF", "sed -i 1d $F",
-                    "sed -e 's/$/x/' -i $F", "cat x | tee $OUT"):
+                    "truncate -s0 .claude/R*"):
             self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
         inside = os.path.join(R, ".claude")
         for bad in ("rm r*.yaml", "rm *", "sed -i s/a/b/ *.yaml", "echo x > R*"):
@@ -1150,10 +1146,27 @@ class PathFormsTest(unittest.TestCase):
                    "echo $HOME 2>&1 >/dev/null", "cd $D && make", "cat <<EOF\n$HOME\nEOF",
                    "rm x && echo $(date)", "cat $F > out.txt"):
             self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
-        # $-built paths only deny in a repo that has a record.
-        for ok in ("echo x > $OUT", "rm $a.yaml", "cat <<EOF >$OUT\nx\nEOF"):
+
+    def test_dollar_paths_deny_only_when_they_point_at_the_record(self):
+        # The gate stops accidents. A $-built path counts only when its own
+        # words, or a value set earlier in the call, say .claude or requirements.
+        R = self.repo
+        for ok in ('rm "$TMP/x"', "echo x > $OUT", 'cp a "$d/b"', "cat <<EOF >$OUT\nx\nEOF",
+                   'cat <<EOF >"$(echo x)"\nx\nEOF', "rm $(echo x)", "rm `echo x`",
+                   "echo x 2>$LOG", "sed -i 1d $F", "cat x | tee $OUT", "ls $a.yaml | xargs rm",
+                   'rm "${a}.yaml"', "sed -e 's/$/x/' -i $F", "X=build; rm $X/out",
+                   "cat .claude/settings.json; rm $TMP/x"):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+        for bad in ('rm "$D/requirements.yaml"', 'X=.claude; rm "$X/requirements.yaml"',
+                    'echo x > "$HOME/.claude/requirements.yaml"', "X=.claude; rm $X/r.yaml",
+                    "a=.claude/requirements; rm $a.yaml", "echo x > $D/.claude/x",
+                    'cp a "$d/.Claude/x"', "export O=.claude/x; echo y > $O",
+                    "echo x > $(echo .claude)/y", 'P=.claude; Q=$P/r; rm "$Q.yaml"',
+                    "X=.claude; echo y | tee ${X}/z", "X=.CLAUDE; ls $X/z | xargs rm"):
+            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
+        # In a repo without a record, the $-built rule is off.
+        for ok in ("X=.claude; rm $X/r.yaml", "echo x > $D/.claude/x"):
             self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
-            self.assertEqual(gate.bash_line(ok, cwd=R), BASH_DENY, ok)
 
 
 class ArithmeticTest(unittest.TestCase):

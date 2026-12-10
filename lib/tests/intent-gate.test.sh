@@ -266,8 +266,7 @@ for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
            $'cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF' \
            $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
            "echo x > .claude/REQUIREMENTS.yaml" \
-           $'cat <<EOF >$OUT\nx\nEOF' \
-           $'cat <<EOF >"$(echo x)"\nx\nEOF' \
+           "X=.claude; rm \$X/r.yaml" \
            "cd .claude && rm requirements.yaml" \
            "a=.claude/requirements; rm \$a.yaml"; do
   run "$(bash_payload "$cmd")"
@@ -275,7 +274,8 @@ for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
 done
 
 echo "bash_ordinary_paths_allowed"
-for cmd in "cd .claude && ls" "cat .claude/settings.json" "git status"; do
+for cmd in "cd .claude && ls" "cat .claude/settings.json" "git status" \
+           "rm \"\$TMP/x\"" "echo x > \$OUT" "cp a \"\$d/b\""; do
   run "$(bash_payload "$cmd")"
   check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
 done

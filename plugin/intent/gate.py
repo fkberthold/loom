@@ -366,26 +366,53 @@ LAST_ARG = re.compile(r"\$(?:_(?!\w)|\{_\})")
 SCRIPTED = ("sed", "awk", "perl")
 
 
-def _dollar_write(marked):
-    """True when a writer and a $-built word share a list item.
+# Words that point at the record's folder or name. The gate stops accidents,
+# not an adversary, so a $-built path counts only when its literal parts, or
+# a value set earlier in the same call, say one of these.
+MENTION = re.compile(r"(?i)requirements|\.claude")
+VAR_NAME = re.compile(r"\$\{?(\w+)")
+VAR_PART = re.compile(r"\$\{[^}]*\}|\$\w+")
 
-    A list item runs from one `;`, `&`, `&&`, `||` or newline to the next, so
-    a pipe or a substitution stays inside it. A sed, awk or perl script isn't
-    a path, so its `$` doesn't count."""
-    writer = dynamic = target = skip_in = False
+
+def _dollar_write(marked, text):
+    """True when a writer or a redirect takes a $-built path that might be the record's.
+
+    A $-built word counts when its literal parts mention .claude or
+    requirements, or a variable it uses was set to such a value earlier in
+    the call. A substitution counts when the call mentions either anywhere.
+    A writer and its word share a list item, which runs from one `;`, `&`,
+    `&&`, `||` or newline to the next. A sed, awk or perl script isn't a
+    path, so its `$` doesn't count."""
+    if not MENTION.search(text):
+        return False
+    hot = set()
+
+    def sus(word):
+        if not VAR_REF.search(word):
+            return False
+        return bool(MENTION.search(VAR_PART.sub("", word))
+                    or any(v in hot for v in VAR_NAME.findall(word)))
+
+    def note(word):
+        name, _, value = word.partition("=")
+        if MENTION.search(value) or any(v in hot for v in VAR_NAME.findall(value)):
+            hot.add(name)
+
+    writer = dynamic = target = skip_in = declare = False
     start, scripted, pending, skip, prev = True, False, False, False, None
     for t, op in marked:
         if op:
             subs = shellwords._split_op(t)
+            opens = "`" in subs or ("(" in subs and prev == "$")
             # A redirect whose target opens a substitution writes where it says.
-            if target and ("`" in subs or ("(" in subs and prev == "$")):
+            if target and opens:
                 return True
             target = False
             if any(s in SEQ_OPS for s in subs):
                 if writer and dynamic:
                     return True
                 writer = dynamic = False
-            if "`" in subs or ("(" in subs and prev == "$"):
+            if opens:
                 dynamic = True
             if subs and subs[-1] in shellwords.REDIRECT_OPS:
                 target = True
@@ -396,18 +423,18 @@ def _dollar_write(marked):
                 skip_in = True
                 prev = t
                 continue
-            start, scripted, pending, skip, prev = True, False, False, False, t
+            start, scripted, pending, skip, declare, prev = True, False, False, False, False, t
             continue
         if target:
             # The word after a redirect is its target. A digit or - after >&
             # copies a descriptor.
             target = False
-            if t == "$" or VAR_REF.search(t):
-                if t != "$":
-                    return True
+            if t == "$":
                 prev = t
                 target = True
                 continue
+            if sus(t):
+                return True
             prev = t
             continue
         prev = t
@@ -416,10 +443,15 @@ def _dollar_write(marked):
             continue
         if start:
             if ASSIGN.match(t):
+                note(t)
                 continue
             start = False
             writer = writer or t in WRITERS
             scripted = pending = t in SCRIPTED
+            declare = t in DECLARE
+            continue
+        if declare and ASSIGN.match(t):
+            note(t)
             continue
         if skip:
             skip = pending = False
@@ -430,7 +462,7 @@ def _dollar_write(marked):
         if pending and not t.startswith("-"):
             pending = False
             continue
-        if VAR_REF.search(t):
+        if sus(t):
             dynamic = True
     return writer and dynamic
 
@@ -700,7 +732,7 @@ def _check(command, depth, strict):
     # A path built from a variable or a substitution could be the record's,
     # so in a repo with a record, a redirect to one or a writer given one
     # is refused.
-    if _CTX["record"] and _dollar_write(marked):
+    if _CTX["record"] and _dollar_write(marked, rest):
         return BASH_DENY
     # A call that names the record can't also change what git or a reader
     # runs, since that would turn a read into a write.
