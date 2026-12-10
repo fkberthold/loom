@@ -17,6 +17,18 @@ set -uo pipefail
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DETECTOR="$LOOM_ROOT/lib/docs-generated.sh"
 
+# Isolate every git lookup from the real global config and the real
+# home dir. The detector reads core.excludesFile and the XDG ignore
+# file, so a developer's own ignore rules could flip a verdict
+# (loom-x489).
+ISO_HOME="$(mktemp -d)"
+trap 'rm -rf "$ISO_HOME"' EXIT
+export HOME="$ISO_HOME"
+unset XDG_CONFIG_HOME
+export GIT_CONFIG_GLOBAL="$ISO_HOME/gitconfig"
+export GIT_CONFIG_NOSYSTEM=1
+: >"$GIT_CONFIG_GLOBAL"
+
 passed=0
 failed=0
 
@@ -358,6 +370,35 @@ else
 fi
 rm -rf "$TMP_WT" "$TMP_EXC" "$TMP_GLOB"
 
+# XDG fallback: no core.excludesFile set, so git's default global ignore
+# file ($XDG_CONFIG_HOME/git/ignore, else ~/.config/git/ignore) counts.
+TMP_XDG="$(mktemp -d)"
+mkdir -p "$TMP_XDG/proj/docs" "$TMP_XDG/xdg/git" "$TMP_XDG/home/.config/git"
+echo "# x" >"$TMP_XDG/proj/docs/index.md"
+git -C "$TMP_XDG/proj" init -q 2>/dev/null
+printf '/docs/\n' >"$TMP_XDG/xdg/git/ignore"
+out=$(XDG_CONFIG_HOME="$TMP_XDG/xdg" bash "$DETECTOR" "$TMP_XDG/proj" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "x489: XDG_CONFIG_HOME/git/ignore with /docs/ detected"
+else
+  fail "x489: XDG_CONFIG_HOME/git/ignore should be detected" "rc=$rc reason: $out"
+fi
+rm -f "$TMP_XDG/xdg/git/ignore"
+printf '/docs/\n' >"$TMP_XDG/home/.config/git/ignore"
+out=$(HOME="$TMP_XDG/home" bash "$DETECTOR" "$TMP_XDG/proj" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "x489: ~/.config/git/ignore fallback detected when XDG_CONFIG_HOME is unset"
+else
+  fail "x489: ~/.config/git/ignore should be detected" "rc=$rc reason: $out"
+fi
+out=$(HOME="$TMP_XDG/empty" bash "$DETECTOR" "$TMP_XDG/proj" 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then
+  pass "x489: no global ignore file means not generated"
+else
+  fail "x489: no global ignore file should exit 1" "rc=$rc reason: $out"
+fi
+rm -rf "$TMP_XDG"
+
 # --- loom-zqss: optional second arg names the docs dir to check --------
 # tla-puzzles shape: docs/ is build output (gitignored), module-docs/ is
 # the authored source. The detector must judge module-docs/ on its own.
@@ -400,6 +441,25 @@ if grep -q -- "--target <dir>" "$LOOM_ROOT/skills/docs-scaffold/SKILL.md" && gre
   pass "zqss: SKILL.md and the command both document --target <dir>"
 else
   fail "zqss: --target <dir> missing from SKILL.md or commands/docs-scaffold.md"
+fi
+
+# loom-x489: the generated-tree refusal names the target dir, not docs/.
+# Every blockquote line of the M3 case 1 and case 2 messages (opt-out
+# and generated refusals) must be free of a hardcoded `docs/`.
+msgs="$(sed -n '/^1\. \*\*`<root>\/<dir>\/\.no-diataxis`/,/^3\. \*\*`<root>/p' "$LOOM_ROOT/skills/docs-scaffold/SKILL.md" | grep '^ *>')"
+if [ -z "$msgs" ]; then
+  fail "x489: could not extract the M3 refusal messages"
+elif printf '%s\n' "$msgs" | grep -q '`docs/'; then
+  fail "x489: an M3 refusal message still names docs/" "$(printf '%s\n' "$msgs" | grep '`docs/')"
+else
+  pass "x489: M3 refusal messages name <dir>, not docs/"
+fi
+if printf '%s\n' "$msgs" | grep -q '<root>/<dir>/` is generated' \
+   && printf '%s\n' "$msgs" | grep -q 'rm -rf <dir>/' \
+   && printf '%s\n' "$msgs" | grep -q '<dir>/.no-diataxis'; then
+  pass "x489: M3 messages carry the <dir> forms"
+else
+  fail "x489: M3 messages lost a <dir> form"
 fi
 
 rm -rf "$TMP_TARGET"

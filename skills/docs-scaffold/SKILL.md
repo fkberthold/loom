@@ -125,10 +125,11 @@ index.
 
 Four cases, each handled differently:
 
-1. **`<root>/docs/.no-diataxis` present.** The project has explicitly
+1. **`<root>/<dir>/.no-diataxis` present** (`<dir>` is `docs`
+   without `--target`). The project has explicitly
    opted out. **Refuse** with this message:
 
-   > This project carries `docs/.no-diataxis` (opt-out marker). The
+   > This project carries `<dir>/.no-diataxis` (opt-out marker). The
    > project has chosen a non-Diataxis docs convention. Remove the
    > marker and re-run if you want to switch; otherwise this skill
    > respects the opt-out.
@@ -141,7 +142,7 @@ Four cases, each handled differently:
    `--target` value or `docs`. Exit 0 means generated). **Refuse** with this message, parameterised on the
    detector's reason and the build-source it identified:
 
-   > [SCAFFOLD SKIP][GENERATED] `<root>/docs/` is generated, not
+   > [SCAFFOLD SKIP][GENERATED] `<root>/<dir>/` is generated, not
    > hand-written.
    >
    > Detector: <one-line reason from `lib/docs-generated.sh`>
@@ -149,13 +150,13 @@ Four cases, each handled differently:
    > Scaffolding into a generated tree would write template files
    > that the next build cycle erases — silent breakage. The
    > scaffold is whole-tree only; there is no per-file mode that
-   > would survive a `rm -rf docs/ && rebuild` cycle.
+   > would survive a `rm -rf <dir>/ && rebuild` cycle.
    >
    > If you want a Diataxis surface for this project, edit the
    > build script to copy from a Diataxis-shaped source tree (e.g.
    > `docs-src/`), then re-run `/docs-scaffold --root <docs-src>`
    > against the source. Or remove the build pipeline that
-   > generates `docs/` and let the scaffold own the directory.
+   > generates `<dir>/` and let the scaffold own the directory.
 
    Stop. Do not proceed. (loom-3hb.)
 
@@ -269,6 +270,11 @@ For each `[NEW]` file:
    `## Auto-discovered primitives` heading up to (not including) the
    `## Static reference pages` heading, so no empty table or orphan
    intro stays behind. (loom-b79a.)
+6. When `<dir>` isn't `docs`, rewrite the other hardcoded `docs/`
+   paths in the copied files. In `mkdocs.yml`, set `edit_uri` to
+   `edit/main/<dir>/`. In `.github/workflows/docs.yml`, rewrite
+   the `docs/**` workflow path filter to `<dir>/**`. Skip this
+   step for the default target. (loom-x489.)
 
 Substitution mechanism: use the same four-line `sed` pass documented
 in `templates/diataxis-README.md` — `cp -r` the staged subset, then
