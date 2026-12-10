@@ -165,6 +165,6 @@ chain merge `&&` close).
 
 - Merge driver — loom-4um (bd-state auto-merge protection)
 - post-rewrite hook — loom-yjo (follow-up to loom-4um, covers rebase/amend)
-- Worktree-side companion — loom-x4m (hook retired in loom-27ft.5)
+- Worktree-side companion (loom-x4m, hook retired in loom-27ft.5)
 - Worktree-export-to-root precedent — loom-22h
 - Open hazard (main-side dirty-tree analogue) — loom-n1sk (P1, open)

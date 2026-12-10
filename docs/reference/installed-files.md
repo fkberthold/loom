@@ -72,7 +72,7 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── audit-project.md
 │   ├── lineage.md
 │   └── wrap-up.md
-├── hooks/                        # 16 hooks
+├── hooks/                        # 15 hooks
 │   ├── bd-claim-research.sh
 │   ├── workflow-mode-onboarding.sh
 │   ├── dispatch-nudge.sh

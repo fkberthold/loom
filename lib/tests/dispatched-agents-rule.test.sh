@@ -8,7 +8,7 @@
 #   2. Import  — python3 -c 'import <pkg>; print(<pkg>.__file__)' must
 #                resolve to a worktree path (Mode 5 — landed in loom-rsk)
 #   3. bd state — bd list -n 1 returns at least one issue, not empty
-#                (retired Mode 3, loom-x4m; now checks bd resolves to a populated db)
+#                (retired Mode 3, loom-x4m, now checks bd resolves to a populated db)
 #
 # Companion to loom-rsk's "## Python import resolution" section in the
 # same file. g5k adds adjacent "## Pwd verification" and "## bd state"
@@ -119,13 +119,13 @@ assert_contains "python section cites loom-rsk" 'loom-rsk'
 # 4. bd state section (retired Mode 3 / loom-x4m, retired in loom-27ft.5)
 # =====================================================================
 
-echo "==> bd state section — retired risk + smoke"
+echo "==> bd state section, retired risk + smoke"
 assert_contains "bd state names the retired empty-dolt risk" \
   'empty bd dolt|empty dolt|embedded.?dolt'
 assert_contains "bd state smoke uses bd list -n 1" \
   'bd list -n 1'
 assert_contains "bd state section records the preseed hook retirement" \
-  'loom-x4m.*loom-27ft\.5|bd-worktree-preseed'
+  'loom-x4m.*loom-27ft\.5'
 assert_contains "bd state section says bd shares the main database" \
   'bd 1\.3\.0.*main checkout|main checkout.s\s+database'
 assert_contains "battery step 4 checks bd resolves to a non-empty database" \

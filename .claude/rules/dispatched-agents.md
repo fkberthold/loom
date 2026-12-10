@@ -83,7 +83,7 @@ toplevel** — if it points at MAIN, the shadow is active.
 python3 -c 'import <project_name>; print(<project_name>.__file__)'
 ```
 
-**Step 4 — bd state.** bd must resolve to a non-empty database. An
+**Step 4 (bd state).** bd must resolve to a non-empty database. An
 error or an empty listing means bd isn't reading the main checkout's
 database, so stop and escalate. Read the id prefix too. It is step 1's
 corroborating identity signal.
