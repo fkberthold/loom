@@ -470,6 +470,22 @@ if [ -f "$LOOM_ROOT/$OWNED_TEMPLATE" ]; then
   else
     fail "owned template explains why the harness line wins by position"
   fi
+
+  # superpowers 7.0.2 brainstorming no longer says "Propose 2-3 approaches"
+  # or "User preferences for spec location override this default". The
+  # template must not quote text the skill dropped (loom-3t3l).
+  if printf '%s' "$flat_owned" | grep -qE 'Propose 2-3 approaches|preferences for spec location override'; then
+    fail "owned template quotes no brainstorming text 7.0.2 dropped"
+  else
+    pass "owned template quotes no brainstorming text 7.0.2 dropped"
+  fi
+
+  # The two-option cap must survive the rewrite.
+  if printf '%s' "$flat_owned" | grep -qE 'The cap is two'; then
+    pass "owned template keeps the two-option cap"
+  else
+    fail "owned template keeps the two-option cap"
+  fi
 fi
 
 echo
