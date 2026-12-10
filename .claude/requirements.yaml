@@ -864,3 +864,13 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-03, change: propose, reason: "MemPalace in Loom design, Requirements delta"}
       - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
+  - id: loom-REQ-61
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "If a tool that Loom's test suite needs is missing, then the LOOM WORKFLOW shall install it or refuse to proceed until it is installed."
+    anchor: {quote: "we really should either have it get auto installed, or basically refuse to move forward until it is installed", date: 2026-12-09, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, answering the mkdocs question (loom-fu1p)"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-fu1p"}
