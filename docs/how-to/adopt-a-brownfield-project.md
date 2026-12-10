@@ -52,7 +52,7 @@ orchestrator is for the full treatment, not a single step.
    of time:
 
    ```bash
-   bd init      # only if .beads/ does not already exist
+   bd init --skip-hooks && bd hooks install --beads   # only if .beads/ does not already exist
    ```
 
 3. **Run the orchestrator.** The `loom-adopt` skill is manual-only. No
