@@ -1197,6 +1197,35 @@ else
 fi
 
 # ----------------------------------------------------------------------
+# 36. loom-8b4r — an ANNOTATED INFERRED marker must reach the worklist
+# ----------------------------------------------------------------------
+# INVARIANT: given a report containing `[INFERRED — I did not attempt the
+# move]`, the reader emits that claim for attended review. Before the fix
+# the marker matched only as the bare word, so an annotated one fell through
+# every branch and vanished while the reader reported OK. That fails open.
+# One annotated marker carries an arrow in its annotation, which must not
+# be read as a command citation (and so must not trip F2).
+ANNOT="$SUB/agent-annot.jsonl"
+emit_bash   "$ANNOT" 'echo hello'
+emit_result "$ANNOT" 'hello'
+emit_text   "$ANNOT" 'Done.
+
+The move would break the index.   [INFERRED — I did not attempt the move]
+The cache is stale after reload.   [INFERRED, I did not try it]
+The retry loop hides the error.   [INFERRED (saw it once -> not rerun)]
+The echo probe printed hello.   [echo hello -> hello]'
+
+run "annotated INFERRED markers reach the worklist (loom-8b4r)"
+reader --json agent-annot
+njson=$(jq -s 'length' "$OUTF" 2>/dev/null)
+if [ "$RC" -eq 0 ] && [ "$njson" = "3" ]; then
+  pass "all 3 annotated INFERRED claims emitted, no F2 on the arrow annotation"
+else
+  fail "expected rc=0 and 3 worklist entries (got n=$njson rc=$RC)" \
+    "out=$(cat "$OUTF")"
+fi
+
+# ----------------------------------------------------------------------
 echo
 echo "RESULTS: $passed passed, $failed failed"
 [ "$failed" -eq 0 ] && exit 0 || exit 1
