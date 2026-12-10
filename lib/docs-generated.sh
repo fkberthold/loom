@@ -12,8 +12,8 @@
 #     exit 2 = usage error
 #
 # Two signals — either sufficient:
-#   1. docs/ matches a .gitignore entry under <root> (any .gitignore file
-#      under root, not just root-level)
+#   1. docs/ matches an ignore entry in <root>/.gitignore, the git dir's
+#      info/exclude, or core.excludesFile (never a recursive .gitignore scan)
 #   2. docs/* referenced as a cp/build target in any of:
 #        - scripts/*.sh
 #        - Makefile (root)
@@ -56,15 +56,37 @@ if [ ! -d "$ROOT/$DOCS" ]; then
 fi
 
 # ---------------------------------------------------------------------
-# Signal 1 — docs/ matches a .gitignore entry under <root>
+# Signal 1 — docs/ matches an ignore entry (root .gitignore, info/exclude, global)
 # ---------------------------------------------------------------------
 # A line matches when, after stripping leading/trailing whitespace and
 # any leading '/', it equals one of:  docs   docs/   docs/*   /docs   /docs/
 # We DO NOT match substrings (so 'mydocs/' or 'old-docs/' don't count).
 # Comment lines and blank lines are ignored.
+
+# Candidate ignore files, anchored. Never a recursive descent: a find
+# for .gitignore reaches .claude/worktrees/agent-*/ and judges the
+# project by a stale worktree's rules (loom-d061).
+ignore_candidates() {
+  printf '%s\0' "$ROOT/.gitignore"
+  local exclude excl_file
+  exclude="$(git -C "$ROOT" rev-parse --git-path info/exclude 2>/dev/null)" || exclude=""
+  if [ -n "$exclude" ]; then
+    case "$exclude" in /*) ;; *) exclude="$ROOT/$exclude" ;; esac
+    printf '%s\0' "$exclude"
+  fi
+  excl_file="$(git -C "$ROOT" config --get core.excludesFile 2>/dev/null)" || excl_file=""
+  if [ -z "$excl_file" ]; then
+    excl_file="${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore"
+  fi
+  # shellcheck disable=SC2088  # matching a literal leading tilde on purpose
+  case "$excl_file" in '~/'*) excl_file="$HOME/${excl_file#\~/}" ;; esac
+  printf '%s\0' "$excl_file"
+}
+
 check_gitignore() {
   local gi
   while IFS= read -r -d '' gi; do
+    [ -f "$gi" ] || continue
     while IFS= read -r line || [ -n "$line" ]; do
       # strip leading/trailing whitespace
       line="${line#"${line%%[![:space:]]*}"}"
@@ -77,12 +99,12 @@ check_gitignore() {
       # also strip trailing /* or **
       case "$norm" in
         "$DOCS"|"$DOCS"/|"$DOCS"/\*|"$DOCS"/\*\*)
-          echo "Signal 1: $DOCS/ matches .gitignore entry '$line' in $gi"
+          echo "Signal 1: $DOCS/ matches ignore entry '$line' in $gi"
           return 0
           ;;
       esac
     done <"$gi"
-  done < <(find "$ROOT" -name .gitignore -type f -print0 2>/dev/null)
+  done < <(ignore_candidates)
   return 1
 }
 
