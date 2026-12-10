@@ -223,18 +223,18 @@ class UsabilityTest(Base):
         self.assertTrue(self.reason(post).endswith(TAIL), self.reason(post))
         self.assert_pending(OTHER)
 
-    def test_stash_back_to_an_approved_record_passes(self):
-        # The stash leaves the record as an earlier approved change made it,
-        # and the repo's approved history holds that sha (third review, 7).
+    def test_stash_of_an_approved_edit(self):
+        # The stash drops an approved, uncommitted edit without moving HEAD,
+        # so the owner says which way it goes (fourth review, 2).
         self.approve(OTHER)
         self.call("git stash -q")
-        self.assertIsNone(self.blocked())
-        self.assertEqual(self.read(), SEED)
+        self.assert_pending(SEED)
 
-    def test_stash_pop_back_to_an_approved_edit_passes(self):
+    def test_stash_then_reject_restores_the_approved_edit(self):
         self.approve(OTHER)
         self.call("git stash -q")
-        self.call("git stash pop -q")
+        self.assert_pending(SEED)
+        self.said("reject record change")
         self.assertIsNone(self.blocked())
         self.assertEqual(self.read(), OTHER)
 
@@ -311,8 +311,10 @@ class ApprovedTest(Base):
         p = self.payload("Bash", command=cmd)
         self.assertEqual(self.event("PreToolUse", p).returncode, 2)
         self.run_bash(cmd)
-        # Another call's events can't use the "any" note.
-        self.assertIsNotNone(self.blocked())
+        # Another agent's call can't use the "any" note.
+        other = self.payload("Bash", command="ls")
+        other["agent_id"] = "a1"
+        self.assertEqual(self.event("PreToolUse", other).returncode, 2)
         self.assertEqual(self.event("PostToolUse", p).stdout, b"")
         self.assertIsNone(self.blocked())
         self.assertEqual(self.read(), "granted\n")
@@ -471,6 +473,84 @@ class ReviewThreeTest(Base):
         r = self.event("PreToolUse", self.payload("Bash", command="ls"))
         self.assertNotIn(b"loom exception", r.stderr)
         self.assertNotIn(b"bd create", r.stderr)
+
+
+class ReviewFourTest(Base):
+    """loom-mqfw fourth review. a, a2, b, b2 and c are the reviewer's probes."""
+
+    def run_bash(self, command):
+        return super().run_bash("F=.claude/requi" + "rements.yaml; " + command)
+
+    def approve(self, text):
+        pl = self.payload("Edit", file_path=self.rec, old_string=self.read(), new_string=text)
+        self.assertEqual(self.event("PreToolUse", pl).returncode, 0)
+        self.write(text)
+        return self.event("PostToolUse", pl)
+
+    def test_a_backdated_write_doesnt_replay_an_old_accept(self):
+        self.write(OTHER)
+        self.assertIsNotNone(self.blocked())
+        self.said("accept record change")
+        self.assertIsNone(self.blocked())
+        time.sleep(1.1)
+        self.call("printf '# sneaky\\n' >> $F; touch -d '1 hour ago' $F")
+        self.assertIsNotNone(self.blocked())
+
+    def test_a2_cp_p_from_an_older_file_doesnt_replay(self):
+        bak = os.path.join(self.tmp, "bak.yaml")
+        with open(bak, "w") as f:
+            f.write(SEED + "# from backup\n")
+        os.utime(bak, (time.time() - 600, time.time() - 600))
+        self.write(OTHER)
+        self.said("accept record change")
+        self.assertIsNone(self.blocked())
+        time.sleep(1.1)
+        self.call("cp -p %s $F" % bak)
+        self.assertIsNotNone(self.blocked())
+
+    def test_b_checkout_of_an_old_approved_record_goes_pending(self):
+        self.approve(OTHER)
+        self.git("commit", "-qam", "approved")
+        self.call("git checkout HEAD~1 -- .claude")
+        self.assert_pending(SEED)
+
+    def test_b2_discarding_an_approved_uncommitted_edit_goes_pending(self):
+        self.approve(OTHER)
+        self.call("git checkout -- .")
+        self.assert_pending(SEED)
+
+    def test_c_allowed_edit_that_never_ran_leaves_no_note(self):
+        new = SEED + "# via bash\n"
+        pl = self.payload("Edit", file_path=self.rec, old_string=SEED, new_string=new)
+        self.assertEqual(self.event("PreToolUse", pl).returncode, 0)
+        # The owner declines the permission prompt: no write, no PostToolUse.
+        self.call("printf '# via bash\\n' >> $F")
+        self.assert_pending(new)
+
+    def test_two_pending_checkouts_listed_in_the_block_and_the_reply(self):
+        wt = os.path.join(self.repo, ".worktrees", "x")
+        self.git("worktree", "add", "-q", "-b", "x", wt)
+        wpay = lambda: dict(self.payload("Bash", command="ls"), cwd=wt)
+        self.assertEqual(self.event("PreToolUse", wpay()).returncode, 0)
+        with open(os.path.join(wt, REC), "a") as f:
+            f.write("# x\n")
+        self.write(OTHER)
+        self.assertEqual(self.event("PreToolUse", wpay()).returncode, 2)
+        line = self.blocked()
+        self.assertEqual(line.count(".diff"), 2, line)
+        self.assertIn("One reply settles all of them", line)
+        reply = self.reason(self.said("reject record change"))
+        self.assertIn(wt, reply)
+        self.assertIn(self.repo + "/", reply)
+
+    def test_subagent_reply_payload_settles_nothing_itself(self):
+        self.write(OTHER)
+        self.assertIsNotNone(self.blocked())
+        self.row("accept record change")
+        r = self.event("UserPromptSubmit", {"cwd": self.repo, "session_id": "s1",
+                                            "agent_id": "a1", "prompt": "accept record change",
+                                            "transcript_path": self.t})
+        self.assertEqual(r.stdout, b"")
 
 
 if __name__ == "__main__":

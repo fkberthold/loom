@@ -65,14 +65,24 @@ BLOCK = ("The requirements record changed outside the Edit tool. Don't change th
          "record any other way. Show the owner the diff in %s and ask them to type "
          "\"accept record change\" or \"reject record change\". The rules are in "
          "docs/reference/intent-record.md. " + OWNER_ONLY + " " + PENDING_TAIL)
+BLOCK_MANY = ("The requirements record changed outside the Edit tool in several "
+              "checkouts. Don't change the record any other way. Show the owner the diffs "
+              "in %s and ask them to type \"accept record change\" or \"reject record "
+              "change\". One reply settles all of them. The rules are in "
+              "docs/reference/intent-record.md. " + OWNER_ONLY + " " + PENDING_TAIL)
 
 
-def pending_line(diff):
-    """The one line every block carries while a change is pending."""
-    return BLOCK % diff
-ACCEPTED = "Loom took .claude/requirements.yaml as it is now as the approved record."
-REJECTED = ("Loom put back the approved .claude/requirements.yaml. The changed text "
-            "is in .claude/requirements.yaml.loom-displaced.")
+def pending_line(diffs):
+    """The one line every block carries while changes are pending."""
+    if isinstance(diffs, str):
+        diffs = [diffs]
+    diffs = [d for d in diffs if d]
+    if len(diffs) > 1:
+        return BLOCK_MANY % ", ".join(diffs)
+    return BLOCK % (diffs[0] if diffs else "the record-pending folder")
+ACCEPTED = "Loom took .claude/requirements.yaml as it is now as the approved record"
+REJECTED = ("Loom put back the approved .claude/requirements.yaml, with the changed "
+            "text beside it in .claude/requirements.yaml.loom-displaced,")
 NO_SOURCE = ("Loom has no approved copy of .claude/requirements.yaml to put back, "
              "since its baseline was deleted or edited. Owner: run "
              "`! git checkout <ref> -- .claude/requirements.yaml` with the commit you "
@@ -138,7 +148,7 @@ def witnesses(path, repo, repo_key):
 
 
 def _load_one(p):
-    """The witness as (sha, bytes, history), None when absent, or "bad"."""
+    """The witness as (sha, bytes, history, saved), None when absent, or "bad"."""
     raw = _read(p)
     if raw is None:
         return None
@@ -148,7 +158,7 @@ def _load_one(p):
         data = None if copy is None else base64.b64decode(copy)
         if _sha(data) != sha or not isinstance(hist, list):
             return "bad"
-        return sha, data, [h for h in hist if isinstance(h, str)]
+        return sha, data, [h for h in hist if isinstance(h, str)], float(w.get("saved", 0))
     except (ValueError, KeyError, TypeError):
         return "bad"
 
@@ -189,7 +199,7 @@ def _ever(repo_key, path):
 def save(path, repo, repo_key, data, history):
     w = {"path": path, "sha": _sha(data),
          "copy": None if data is None else base64.b64encode(data).decode("ascii"),
-         "history": history[-HISTORY_CAP:]}
+         "history": history[-HISTORY_CAP:], "saved": time.time()}
     blob = json.dumps(w).encode()
     for p in witnesses(path, repo, repo_key):
         _write(p, blob)
@@ -211,7 +221,7 @@ def approve(repo_key, payload, sha, path):
         return
     _write(os.path.join(_notes_dir(repo_key), snapshot.call_key(payload) + ".json"),
            json.dumps({"sha": sha, "record": _k(path), "tool_use_id": tid,
-                       "t": time.time()}).encode())
+                       "agent": _agent(payload), "t": time.time()}).encode())
 
 
 def _notes(repo_key, path):
@@ -231,6 +241,37 @@ def _notes(repo_key, path):
             _remove(p)
         elif note.get("record") == k:
             out.append((p, note))
+    return out
+
+
+def _agent(payload):
+    """(session, agent) for an event, or None without a session."""
+    if not payload or not payload.get("session_id"):
+        return None
+    return "%s/%s" % (payload.get("session_id"), payload.get("agent_id") or "main")
+
+
+def _calls_dir(repo_key):
+    return os.path.join(_state(repo_key), "calls")
+
+
+def _head_moved_onto(path, call, data):
+    """True when HEAD moved during the call and the record is HEAD's, as
+    after a merge, a pull or a rebase."""
+    now = snapshot.head(path)
+    return (now is not None and now != call.get("head")
+            and snapshot.committed(path) == data)
+
+
+def _current_baselines(repo, repo_key, path):
+    """The baseline sha of every other checkout of the repo."""
+    out = set()
+    for p in _paths(repo, repo_key):
+        if p == path:
+            continue
+        st, w = load(p, repo, repo_key)
+        if st == "ok" and w[0] is not None:
+            out.add(w[0])
     return out
 
 
@@ -269,10 +310,13 @@ def _flag(repo_key, path, kind, ref, data):
     if t is None:
         # When the change happened, as near as Loom can tell: the record's
         # mtime. Owner words typed after it settle it, so an answer typed
-        # before any hook noticed still counts. Words typed before a newer
-        # change don't.
+        # before any hook noticed still counts. An mtime can be old (touch -d,
+        # cp -p, mv), so the time never goes below the baseline's last save.
+        # Words the owner typed before that settled the last change, not this
+        # one (fourth review, 1).
+        floor = ref[3] if ref else 0
         try:
-            t = min(os.path.getmtime(path), time.time())
+            t = min(max(os.path.getmtime(path), floor), time.time())
         except OSError:
             t = time.time()
     _write(js, json.dumps({"kind": kind, "observed": _sha(data), "path": path,
@@ -281,11 +325,12 @@ def _flag(repo_key, path, kind, ref, data):
     return diff
 
 
-def status(path, repo, repo_key, own=None, after_call=False):
+def status(path, repo, repo_key, who=None, own=False, after_call=False, call=None):
     """Check the record. Returns None when it's approved, or the block line.
 
-    own is the payload of a call whose PostToolUse this is, so its "any" note
-    counts. after_call is True after a tool call, whose PreToolUse set the
+    who is the payload of the event. own is True in that call's PostToolUse,
+    so its note counts. call is what its PreToolUse saw (HEAD), for a Bash
+    call. after_call is True after a tool call, whose PreToolUse set the
     witnesses, so finding none then means the call deleted them."""
     st, w = load(path, repo, repo_key)
     data = _read(path)
@@ -300,22 +345,33 @@ def status(path, repo, repo_key, own=None, after_call=False):
             _clear(repo_key, path)
             return None
     if st == "ok":
-        sha, copy, hist = w
+        sha, copy, hist, _ = w
         if cur == sha:
             _clear(repo_key, path)
             return None
-        tid = (own or {}).get("tool_use_id")
+        tid = (who or {}).get("tool_use_id")
+        me = _agent(who)
         for p, note in _notes(repo_key, path):
-            if note.get("sha") == cur or (
-                    note.get("sha") == "any" and tid and note.get("tool_use_id") == tid):
-                save(path, repo, repo_key, data, hist + ([cur] if cur else []))
+            if own and tid and note.get("tool_use_id") == tid:
+                # The call's own PostToolUse spends its note.
                 _remove(p)
-                _clear(repo_key, path)
+                if note.get("sha") in (cur, "any"):
+                    save(path, repo, repo_key, data, hist + ([cur] if cur else []))
+                    _clear(repo_key, path)
+                    return None
+            elif me is not None and note.get("agent") == me:
+                # The same agent moved on to another call, so the noted one
+                # never ran, as when the owner declined its permission prompt
+                # (fourth review, 3).
+                _remove(p)
+            elif note.get("sha") == cur:
+                # Another agent's call is writing it now. Its own PostToolUse
+                # takes it as the baseline.
                 return None
-        # A record some approved change already made, in this checkout or
-        # another worktree of the repo, as when central merges a worker's
-        # approved Edit.
-        if cur is not None and cur in _history(repo, repo_key):
+        if cur is not None and (
+                cur in _current_baselines(repo, repo_key, path)
+                or (own and call and _head_moved_onto(path, call, data)
+                    and cur in _history(repo, repo_key))):
             save(path, repo, repo_key, data, hist + [cur])
             _clear(repo_key, path)
             return None
@@ -406,7 +462,7 @@ def _settle_one(path, repo, repo_key, verb):
         return ACCEPTED
     if w is None:
         return NO_SOURCE
-    sha, copy, hist = w
+    sha, copy, hist, _ = w
     if data is not None:
         _write(path + DISPLACED, data)
         _exclude(repo)
@@ -424,7 +480,7 @@ def settle(repo, repo_key, transcript, verb=None):
     """Settle each pending record in the repo the owner answered after it was
     flagged. verb, when given, must match what the owner typed. Returns
     (lines, how many were pending)."""
-    lines, waiting = [], 0
+    done, waiting = {}, 0
     for path in _paths(repo, repo_key):
         r = state.find_repo(os.path.dirname(os.path.dirname(path)))
         if r is None or status(path, r, repo_key) is None:
@@ -433,9 +489,14 @@ def settle(repo, repo_key, transcript, verb=None):
         said = _owner_said(transcript, (pending(repo_key, path) or {}).get("t", time.time()))
         if said is None or (verb is not None and said != verb):
             continue
-        line = _settle_one(path, r, repo_key, said)
-        if line not in lines:
-            lines.append(line)
+        done.setdefault(_settle_one(path, r, repo_key, said), []).append(path)
+    # Name every record settled, so the owner sees one reply covered them all.
+    lines = []
+    for msg, paths in done.items():
+        if msg == NO_SOURCE:
+            lines.append(msg + " (" + ", ".join(paths) + ")")
+        else:
+            lines.append("%s, for %s." % (msg, " and ".join(paths)))
     return lines, waiting
 
 
@@ -445,18 +506,22 @@ def pre(payload, repo_key):
     path, repo = locate(payload.get("cwd") or os.getcwd())
     if path is None:
         return None
-    line = status(path, repo, repo_key)
+    if payload.get("tool_name") == "Bash" and payload.get("tool_use_id"):
+        _write(os.path.join(_calls_dir(repo_key), snapshot.call_key(payload) + ".json"),
+               json.dumps({"head": snapshot.head_and_mains(path)[0]}).encode())
+    line = status(path, repo, repo_key, who=payload)
     if line is None:
         return None
     # The owner may have answered in a prompt whose hook ran before the
     # transcript held it.
     settled, _ = settle(repo, repo_key, _transcript(payload))
     if settled:
-        line = status(path, repo, repo_key)
+        line = status(path, repo, repo_key, who=payload)
         if line is None:
             return "context", " ".join(settled), None
-    diff = (pending(repo_key, path) or {}).get("diff")
-    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line, diff
+    diffs = [(pending(repo_key, p) or {}).get("diff") for p in _paths(repo, repo_key)]
+    diffs = [d for d in diffs if d]
+    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line, diffs
 
 
 def post(payload, repo_key):
@@ -464,7 +529,16 @@ def post(payload, repo_key):
     path, repo = locate(payload.get("cwd") or os.getcwd())
     if path is None:
         return []
-    line = status(path, repo, repo_key, own=payload, after_call=True)
+    call = None
+    if payload.get("tool_name") == "Bash" and payload.get("tool_use_id"):
+        cp = os.path.join(_calls_dir(repo_key), snapshot.call_key(payload) + ".json")
+        raw = _read(cp)
+        _remove(cp)
+        try:
+            call = json.loads(raw.decode("utf-8")) if raw else None
+        except ValueError:
+            call = None
+    line = status(path, repo, repo_key, who=payload, own=True, after_call=True, call=call)
     return [line] if line else []
 
 
