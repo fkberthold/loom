@@ -18,11 +18,10 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# Lib ladder (loom-8ztk): the hook cases below must load the WORKTREE's
-# lib/, not the installed ~/.claude/lib symlink into MAIN.
+# Lib ladder (loom-8ztk): load the WORKTREE's lib/, not the installed
+# ~/.claude/lib symlink into MAIN.
 export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
 HELPER="$LOOM_ROOT/lib/bd-id-extract.sh"
-HOOK="$LOOM_ROOT/hooks/bd-claim-research.sh"
 
 passed=0
 failed=0
@@ -307,7 +306,7 @@ fi
 #      Any <prefix>-<word>.<ext> path parses as a bead id. This defect
 #      lives in BOTH scan paths: the prefix-anchored `bd_id_pattern` in
 #      lib/bd-id-extract.sh, and the generic fallback regex in
-#      hooks/bd-claim-research.sh (used when the prefix is undetectable).
+#      the retired bd-claim-research hook (used when the prefix is undetectable).
 #   2. The hook scans the WHOLE command line — payloads included — and
 #      takes `head -1`, so a path appearing BEFORE the operand of the
 #      `bd update ... --claim` outranks the bead actually being claimed.
@@ -460,91 +459,10 @@ else
   fail "case 11b: payload path outranks the operand" "(scan: $out_11b)"
 fi
 
-# ---------------------------------------------------------------------------
-# Case 12: the GENERIC FALLBACK regex (hooks/bd-claim-research.sh)
-# ---------------------------------------------------------------------------
-#
-# The second code path. When no bd prefix is detectable the hook drops to
-# a hand-rolled pattern that carries the SAME extension defect — and it
-# is worse there, because with no prefix anchor a bare `some-config.json`
-# parses as a bead id outright. Reached by a fixture whose issues.jsonl
-# is empty and whose fake `bd list` yields nothing usable.
-
-echo "==> Case 12: generic fallback regex rejects filenames (loom-ib6y)"
-
-TMP_FB="$(mktemp -d)"
-trap 'rm -rf "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP_OVR" "$TMP_FB"' EXIT
-
-mk_project "$TMP_FB"            # no seed IDs -> prefix undetectable
-mkdir -p "$TMP_FB/.claude"
-printf '{"v":1,"mode":"full"}\n' >"$TMP_FB/.claude/workflow.json"
-
-# run_hook <proj> <command> — feed the hook a PreToolUse Bash payload
-# against <proj>; sets HOOK_OUT.
-HOOK_OUT=""
-run_hook() {
-  local proj="$1" cmd="$2" payload tmp
-  payload=$(CMD_TEXT="$cmd" python3 -c 'import json,os; print(json.dumps({"tool_name":"Bash","tool_input":{"command":os.environ["CMD_TEXT"]}}))')
-  tmp=$(mktemp)
-  (cd "$proj" && PATH="$proj/bin:$PATH" HOME="$proj/fakehome" \
-    bash "$HOOK" <<<"$payload" >"$tmp" 2>&1)
-  HOOK_OUT=$(cat "$tmp")
-  rm -f "$tmp"
-}
-
-# claimed_id <hook-output> — the ID announced in "About to claim <id>."
-# Captured to the next SPACE, not the next dot: a dot-terminated capture
-# would truncate dotted sub-IDs here in the harness and mask the defect.
-claimed_id() {
-  printf '%s' "$1" | grep -oE 'About to claim [^ ]+' | head -1 \
-    | sed -E 's/^About to claim //; s/\.$//'
-}
-
-# 12a. The live failure, through the fallback path.
-run_hook "$TMP_FB" 'git add commands/check-loom-upstream.md && bd update loom-apcn --claim'
-got_12a="$(claimed_id "$HOOK_OUT")"
-if [ "$got_12a" = "loom-apcn" ]; then
-  pass "case 12a: fallback announces the operand (loom-apcn)"
-else
-  fail "case 12a: fallback announced a filename" "(announced '$got_12a', expected 'loom-apcn')"
-fi
-
-# 12b. .sh extension.
-run_hook "$TMP_FB" 'bash lib/tests/spine-cli-guest.test.sh; bd update loom-apcn --claim'
-got_12b="$(claimed_id "$HOOK_OUT")"
-if [ "$got_12b" = "loom-apcn" ]; then
-  pass "case 12b: fallback ignores a .sh path"
-else
-  fail "case 12b: fallback announced a .sh filename" "(announced '$got_12b', expected 'loom-apcn')"
-fi
-
-# 12c. .json extension, with NO project prefix in the filename at all —
-# the shape only the unanchored fallback can mis-parse.
-run_hook "$TMP_FB" 'jq . config/some-config.json; bd update loom-apcn --claim'
-got_12c="$(claimed_id "$HOOK_OUT")"
-if [ "$got_12c" = "loom-apcn" ]; then
-  pass "case 12c: fallback ignores a .json path"
-else
-  fail "case 12c: fallback announced a .json filename" "(announced '$got_12c', expected 'loom-apcn')"
-fi
-
-# 12d/12e. Regression guards on the same fallback: the loom-6mf7 shapes
-# must not be collateral damage of the extension rule.
-run_hook "$TMP_FB" 'bd update liza_base-6r49 --claim'
-got_12d="$(claimed_id "$HOOK_OUT")"
-if [ "$got_12d" = "liza_base-6r49" ]; then
-  pass "case 12d: fallback still round-trips liza_base-6r49"
-else
-  fail "case 12d: fallback truncated the underscored prefix" "(announced '$got_12d')"
-fi
-
-run_hook "$TMP_FB" 'bd update loom-z3m.1.4 --claim'
-got_12e="$(claimed_id "$HOOK_OUT")"
-if [ "$got_12e" = "loom-z3m.1.4" ]; then
-  pass "case 12e: fallback still round-trips loom-z3m.1.4"
-else
-  fail "case 12e: fallback truncated the dotted tail" "(announced '$got_12e')"
-fi
+# Cases 12, 14, 15 and 16 pinned hooks/bd-claim-research.sh, which
+# loom-ltnw retired. plugin/checks/30-memory-claim.py now takes the
+# claimed id from the `bd update` operand with a shell tokenizer, so
+# a path elsewhere in the command can't win by position.
 
 # ===========================================================================
 # loom-ib6y (round 2) — an extension ENUMERATION is not the class.
@@ -596,14 +514,14 @@ fi
 #     do NOT exist — those are the dead links it reports. Existence-
 #     validation inside the scan would make its dead-list permanently
 #     empty.
-#   - `hooks/bd-claim-research.sh` wants the one candidate that DOES
+#   - the retired bd-claim-research hook wants the one candidate that DOES
 #     exist — the bead being claimed.
 # So existence-validation, if that is the chosen answer, belongs at the
 # HOOK, not in the lib's scan. The lib's permissiveness is correct for
 # its own caller.
 #
 # A NOTE FOR THE FIX (recorded, not implemented here).
-# `hooks/bd-claim-research.sh` ALREADY calls `bd show "$BEAD_ID"`
+# the retired bd-claim-research hook ALREADY calls `bd show "$BEAD_ID"`
 # immediately after extraction, to read the bead's type. The ground
 # truth — does this id exist in the tracker — is therefore already being
 # fetched, just one step too late to reject a bogus candidate. Whether
@@ -647,84 +565,6 @@ for ext in tf zig qqq; do
     fail "case 13b: .$ext mid-token filename outranks the operand" "(first match '$first_13b', expected 'loom-apcn'; scan: $out_13b)"
   fi
 done
-
-# ---------------------------------------------------------------------------
-# Case 14: the HOOK, prefix-anchored path — path-embedded, ANY extension
-# ---------------------------------------------------------------------------
-#
-# The live path: a project whose prefix IS detectable and whose bead
-# loom-apcn really exists. This is the configuration that announced
-# "About to claim loom-upstream.md" on 2026-08-14.
-
-echo "==> Case 14: hook (anchored) announces the operand for ANY extension (loom-ib6y)"
-
-TMP_HK="$(mktemp -d)"
-trap 'rm -rf "$TMP1" "$TMP2" "$TMP3" "$TMP4" "$TMP5" "$TMP6" "$TMP7" "$TMP_OVR" "$TMP_FB" "$TMP_HK"' EXIT
-
-mk_project "$TMP_HK" loom-apcn loom-z3m.1.4
-mkdir -p "$TMP_HK/.claude"
-printf '{"v":1,"mode":"full"}\n' >"$TMP_HK/.claude/workflow.json"
-
-for ext in $UNLISTED_EXTS; do
-  run_hook "$TMP_HK" "git add infra/loom-cluster.$ext && bd update loom-apcn --claim"
-  got_14="$(claimed_id "$HOOK_OUT")"
-  if [ "$got_14" = "loom-apcn" ]; then
-    pass "case 14: hook ignores a .$ext path; announces loom-apcn"
-  else
-    fail "case 14: hook announced a .$ext filename" "(announced '$got_14', expected 'loom-apcn')"
-  fi
-done
-
-# ---------------------------------------------------------------------------
-# Case 15: the HOOK, fallback path — path-embedded, ANY extension
-# ---------------------------------------------------------------------------
-
-echo "==> Case 15: hook (fallback) announces the operand for ANY extension (loom-ib6y)"
-
-for ext in $UNLISTED_EXTS; do
-  run_hook "$TMP_FB" "git add infra/loom-cluster.$ext && bd update loom-apcn --claim"
-  got_15="$(claimed_id "$HOOK_OUT")"
-  if [ "$got_15" = "loom-apcn" ]; then
-    pass "case 15: fallback ignores a .$ext path; announces loom-apcn"
-  else
-    fail "case 15: fallback announced a .$ext filename" "(announced '$got_15', expected 'loom-apcn')"
-  fi
-done
-
-# ---------------------------------------------------------------------------
-# Case 16: BARE ARGUMENT — pinned at the HOOK only
-# ---------------------------------------------------------------------------
-#
-# `loom-notes.qqq` is at a command-token boundary and is token-identical
-# to the real ghost id `loom-9z1.deadie` (case 4). No syntactic rule can
-# separate them, so this is deliberately NOT asserted against
-# `bd_id_scan` — only against the hook, which has a tracker to consult
-# and an unambiguous right answer: the bead being claimed is loom-apcn.
-#
-# The fixture seeds loom-apcn so the correct answer is reachable: a hook
-# that validates existence must still be able to announce it.
-
-echo "==> Case 16: hook rejects a BARE filename argument (loom-ib6y)"
-
-for ext in qqq tf zig; do
-  run_hook "$TMP_HK" "git add loom-notes.$ext && bd update loom-apcn --claim"
-  got_16="$(claimed_id "$HOOK_OUT")"
-  if [ "$got_16" = "loom-apcn" ]; then
-    pass "case 16: bare .$ext argument rejected; announces loom-apcn"
-  else
-    fail "case 16: bare .$ext argument announced as the bead" "(announced '$got_16', expected 'loom-apcn')"
-  fi
-done
-
-# A bare argument with no extension at all, for the same reason: a
-# tracker-absent token must not outrank a tracker-present one.
-run_hook "$TMP_HK" 'git add loom-scratch && bd update loom-apcn --claim'
-got_16b="$(claimed_id "$HOOK_OUT")"
-if [ "$got_16b" = "loom-apcn" ]; then
-  pass "case 16b: extensionless bare argument rejected; announces loom-apcn"
-else
-  fail "case 16b: extensionless bare argument announced as the bead" "(announced '$got_16b', expected 'loom-apcn')"
-fi
 
 # ---------------------------------------------------------------------------
 # Case 17: polarity guard — the LIB must stay permissive for Check 2a

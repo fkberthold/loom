@@ -115,9 +115,11 @@ loom_env_enabled() {
 # ---------------------------------------------------------------------------
 # SOURCE/TEST PATH CLASSIFICATION (loom-p5ee)
 #
-# Shared by hooks/dispatch-nudge.sh and, as plugin/guards/pathclass.py,
-# plugin/checks/08-main-checkout-edit-guard.py (loom-vr6k, loom-27ft.3).
-# lib/tests/pathclass-parity.test.sh keeps the two copies equal. Answers "is this file_path a SOURCE file, a TEST file, or
+# The live copy is plugin/guards/pathclass.py, which
+# plugin/checks/08-main-checkout-edit-guard.py uses (loom-vr6k, loom-27ft.3).
+# No hook calls this bash copy since loom-ltnw retired dispatch-nudge.sh.
+# It stays as the oracle lib/tests/pathclass-parity.test.sh checks the
+# Python copy against. Answers "is this file_path a SOURCE file, a TEST file, or
 # neither?" for an arbitrary project — NOT just loom's own bash layout.
 #
 # WHY THIS EXISTS. dispatch-nudge.sh used to hardcode loom's layout:
@@ -141,9 +143,8 @@ loom_env_enabled() {
 #   memory `yq-required-for-constitution-enforce` records that
 #   constitution-enforce.sh silently failed open (no enforcement, only a
 #   stderr WARN) for weeks on a yq-less machine and it went undetected.
-#   The fallback here must still CLASSIFY, so the consuming hook still
-#   nudges. It does — and it is pinned by lib/tests/dispatch-nudge.test.sh
-#   case 10d.
+#   The fallback here must still CLASSIFY. The no-yq pass of
+#   lib/tests/pathclass-parity.test.sh pins it.
 #
 #   Rejected alternatives: pattern-list-only (goes dark on the next
 #   unanticipated language) and constitution-only (fails open on every

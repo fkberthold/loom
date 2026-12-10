@@ -16,8 +16,8 @@
 #
 # WHAT IT DOES.
 #   default → for each shipped primitive, ensure a nav page exists. If a
-#     CURATED rich page is registered (15 today: 6 skill/command + 9 hook
-#     pages), use it verbatim and NEVER overwrite it; else GENERATE a thin
+#     CURATED rich page is registered (7 today: 6 skill/command + 1 hook
+#     page), use it verbatim and NEVER overwrite it. Else GENERATE a thin
 #     include-wrapper page at docs/reference/<navdir>/<name>.md. Orphan
 #     generated wrappers (primitive removed or newly curated) are pruned.
 #     Then rewrite the LOOM-DOCS-GEN sentinel nav block in mkdocs.yml,
@@ -31,8 +31,8 @@
 #
 # The curated registry is EXPLICIT (loom-9z1.7 lesson: a hard-coded map is
 # honest about where truth lives; fuzzy matching introduces silent bugs).
-# It absorbs the naming irregularity that two hook pages live in the
-# hooks/ subdir rather than at the reference/ top level.
+# It can absorb a curated page that lives in a navdir subfolder rather
+# than at the reference/ top level (two hook pages did until loom-ltnw).
 #
 # Root resolves from this script's location; LOOM_DOCS_ROOT overrides it
 # (the fixture-override shape script/test uses with LOOM_TEST_DIR).
@@ -91,9 +91,6 @@ curated_page() {
     skills:loom-mine-history|commands:loom-mine-history) echo "loom-mine-history.md" ;;
     skills:upstream-a-bead|commands:upstream-a-bead)     echo "upstream-a-bead.md" ;;
     hooks:bd-remember-guest-guard)  echo "bd-remember-guest-guard.md" ;;
-    hooks:pytest-tempdir-prune)     echo "pytest-tempdir-prune.md" ;;
-    hooks:edit-after-failure-guard) echo "hooks/edit-after-failure-guard.md" ;;
-    hooks:bd-preflight-docs-strict) echo "hooks/bd-preflight-docs-strict.md" ;;
     *) echo "" ;;
   esac
 }

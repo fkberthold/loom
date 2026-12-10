@@ -27,13 +27,13 @@ For the mechanism underneath this flow, see
 ## Steps
 
 1. **Notice the nudge (optional).** At the start of a session in a
-   drifted project, a SessionStart hook may have already printed:
+   drifted project, the `constitution-health` SessionStart check may
+   have already added a note:
 
    ```text
-   [loom-drift-nudge] INFO: this project's loom-convention stamp
-   (hash=abc123456789..., synced 2026-06-01) is behind loom's current
-   conventions (hash=def987654321...) — run `/audit-project
-   --apply-drift` to resync.
+   Conventions: this project's sync stamp (hash abc123456789..., synced
+   2026-06-01) is behind Loom's current conventions (hash def987654321...).
+   Run `/audit-project --apply-drift` to sync it.
    ```
 
    This is purely informational and fires at most once per session.

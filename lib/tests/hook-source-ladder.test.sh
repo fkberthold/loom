@@ -25,7 +25,7 @@
 #   before `$HOME/.claude/lib` and before the repo-relative fallback; a
 #   gate in `script/test` fails naming any hook that does not.
 #
-# The canonical ladder shape (see hooks/loom-drift-nudge.sh):
+# The canonical ladder shape (see hooks/pre-push-mkdocs-strict.sh):
 #
 #   if [ -n "${LOOM_TEST_LIB_DIR:-}" ] && [ -f "$LOOM_TEST_LIB_DIR/<lib>" ]; then
 #     . "$LOOM_TEST_LIB_DIR/<lib>"
@@ -36,7 +36,7 @@
 #   fi
 #
 # ...or the assign-then-source variant used where the fallback rung is
-# deliberately absent (fail-open), e.g. hooks/dispatch-nudge.sh:
+# deliberately absent (fail-open), as the retired dispatch-nudge.sh did:
 #
 #   if [ -n "${LOOM_TEST_LIB_DIR:-}" ] && [ -f "$LOOM_TEST_LIB_DIR/<lib>" ]; then
 #     WFS_LIB="$LOOM_TEST_LIB_DIR/<lib>"
@@ -336,7 +336,7 @@ dyn_probe() {
 }
 
 dyn_probe post-rewrite.sh      LOOM_BD_POST_REWRITE_SKIP
-dyn_probe skill-redirect.sh    LOOM_SKILL_REDIRECT_SKIP
+dyn_probe pre-push-mkdocs-strict.sh LOOM_PRE_PUSH_MKDOCS_SKIP
 
 rm -rf "$DYN"
 

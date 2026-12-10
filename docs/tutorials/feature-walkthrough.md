@@ -203,17 +203,11 @@ proceed
 bd update loom-1ab --claim
 ```
 
-[bd-claim-research hook fires with additionalContext:
-"About to claim loom-1ab. Per the workflow-infrastructure plan:
-BEFORE designing the fix, dispatch the bug-family-researcher
-subagent... Skip this only if the bug is truly novel territory."]
-
-**[v1.5]** *Loom is in `light` mode, so the bd-claim-research hook
-stays silent — no reminder injection. Status line just bumps:*
-`WORKFLOW: light | feature:claim | bead:loom-1ab | 1s`.
+[memory-claim check adds the bead's recalled memory as context. loom-1ab
+is a feature, so there's no bug-family-researcher reminder.]
 
 *You already ran the prior-art search via the recipe step 1, so the
-hook would have been redundant anyway.*
+reminder would have been redundant anyway.*
 
 ```bash
 git worktree add .worktrees/loom-1ab -b frank/loom-1ab
@@ -720,8 +714,8 @@ Same recipe, more ceremony:
   pytest/bats/etc. tests that fail before the implementation lands.
 - Full M5 — exhaustive negative-case enumeration; if any case is
   unhandled in code, file a follow-up bead before claiming done.
-- bd-claim-research hook fires its reminder; the memory-close spine
-  check asks for a save when the bead closes.
+- The memory-claim check recalls memory at the claim, and the
+  memory-close check asks for a save when the bead closes.
 
 ### **[v1.5]** If your project has `mode: off`
 

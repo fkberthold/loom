@@ -180,8 +180,6 @@ assert_contains "exception: even the threshold PREFERS /dispatch-middle" \
   '[Pp]refer.*/dispatch-middle|even.*prefers? .*/dispatch-middle|still prefer'
 assert_contains "recording: workflow-state dispatch field" \
   'workflow-state.*dispatch field|dispatch=worker|dispatch=inline'
-assert_contains "cross-ref: dispatch-nudge hook points at /dispatch-middle" \
-  'dispatch-nudge hook|dispatch-nudge'
 
 # =====================================================================
 # 2. While-the-pipeline-runs allowed/forbidden explicit lists

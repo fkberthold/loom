@@ -52,7 +52,6 @@ mk_fake_loom_main_plus_worktree() {
   # Stub the sanity-check files the loom install.sh requires (line 35).
   mkdir -p "$main/skills/bugfix-a-bead" "$main/hooks"
   echo "stub" > "$main/skills/bugfix-a-bead/SKILL.md"
-  echo "stub" > "$main/hooks/bd-claim-research.sh"
   echo '{}' > "$main/settings.snippet.json"
 
   (cd "$main" && git add . && git commit -q -m "seed" 2>/dev/null)
@@ -185,7 +184,6 @@ echo "==> 5. Non-git directory: guard does not refuse (no false worktree error)"
 root=$(mktemp -d)
 mkdir -p "$root/skills/bugfix-a-bead" "$root/hooks"
 echo "stub" > "$root/skills/bugfix-a-bead/SKILL.md"
-echo "stub" > "$root/hooks/bd-claim-research.sh"
 echo '{}' > "$root/settings.snippet.json"
 cp "$INSTALL" "$root/install.sh"
 chmod +x "$root/install.sh"

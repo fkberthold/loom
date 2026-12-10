@@ -138,8 +138,8 @@ in plain English and Claude will match the right recipe by
 description.
 
 Claude then runs the recipe's first phase: a MemPalace search for
-prior art on this bead's family. The `bd-claim-research` hook also
-fires, reminding Claude to do exactly that. After 5–15 seconds, you
+prior art on this bead's family. The `memory-claim` check also fires
+and pulls in what memory holds for the bead. After 5–15 seconds, you
 see a "Prior art for `<your-bead-id>`" report with a recommended
 approach.
 

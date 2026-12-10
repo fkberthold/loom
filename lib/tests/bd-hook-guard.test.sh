@@ -16,10 +16,10 @@
 # env-var check, before the first bd-touching logic.
 #
 # SAFETY: only the PURELY-bd subset gets the guard. Hooks that also do
-# non-bd work (pre-push-mkdocs-strict, bd-preflight-docs-strict,
-# edit-after-failure-guard, the cwd-drift-guard check) must NOT carry it — a
-# top-level fail-open would disable their non-bd protection when bd is
-# absent. Part B below is the guard-rail that pins this.
+# non-bd work (pre-push-mkdocs-strict, the cwd-drift-guard check) must
+# NOT carry it. A top-level fail-open would disable their non-bd
+# protection when bd is absent. Part B below is the guard-rail that pins
+# this.
 #
 # The purely-bd hooks under test:
 #   hooks/post-rewrite.sh          (post-rewrite: re-export from dolt)
@@ -203,12 +203,15 @@ else
   fail "cwd-drift-guard no longer denies — protection lost"
 fi
 
-# B2. edit-after-failure-guard.sh is the TDD RED-before-source guard —
-#     pure non-bd. Must NOT carry a command-v-bd fail-open.
-if grep -qE 'command -v (bd|"\$\{?BD_BIN)' "$HOOKS/edit-after-failure-guard.sh"; then
-  fail "edit-after-failure-guard.sh carries a command-v-bd guard (it has no bd dependency)"
+# B2. pre-push-mkdocs-strict.sh runs mkdocs and has no bd dependency.
+#     It must NOT carry a command-v-bd fail-open. (This slot pinned
+#     edit-after-failure-guard.sh until loom-ltnw retired it.)
+if [ ! -f "$HOOKS/pre-push-mkdocs-strict.sh" ]; then
+  fail "hooks/pre-push-mkdocs-strict.sh is missing"
+elif grep -qE 'command -v (bd|"\$\{?BD_BIN)' "$HOOKS/pre-push-mkdocs-strict.sh"; then
+  fail "pre-push-mkdocs-strict.sh carries a command-v-bd guard (it has no bd dependency)"
 else
-  pass "edit-after-failure-guard.sh has NO command-v-bd guard"
+  pass "pre-push-mkdocs-strict.sh has NO command-v-bd guard"
 fi
 
 # B3. Functional guard-rail: the cwd-drift-guard check still REFUSES a

@@ -16,14 +16,14 @@ like the workflow is not behaving as expected, follow these steps.
    whether Claude Code reloads settings mid-session. Run `/clear`
    and re-test the failing path.
 
-2. **Smoke-test the hook script.** Pipe a synthetic event into the
-   hook and check the exit code:
+2. **Smoke-test the check.** Pipe a synthetic event into the spine
+   check from the loom checkout and read the exit code:
    ```bash
    echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' \
-     | bash ~/.claude/hooks/bd-claim-research.sh
+     | plugin/checks/30-memory-claim.py
    echo "EXIT: $?"
    ```
-   Exit 2 = hook blocked. Exit 0 = hook passed through.
+   Exit 2 = check blocked. Exit 0 = check passed through.
 
 3. **Verify the resolved mode.** Run
    `~/.claude/scripts/workflow-state mode`. Mismatch between
@@ -49,18 +49,6 @@ When a tool call is refused unexpectedly, identify which guard fired
 from its stderr message — each guard names itself and prints its
 bypass. Common ones:
 
-- **dispatch-nudge** — prompts when a RED→GREEN bead is about to be
-  worked inline without a recorded `dispatch=inline:<reason>`. Either
-  record the reason (`~/.claude/scripts/workflow-state set
-  dispatch=inline:<reason>`) or switch to `/dispatch-middle`. Bypass:
-  `LOOM_DISPATCH_NUDGE_SKIP=1`.
-- **edit-after-failure-guard** — blocks an Edit/Write that follows a
-  failing test run. It now ignores **zero-count GREEN summaries**
-  (a `0 failed` / `0 failures` line no longer trips it), so a passing
-  run does not falsely block the next edit. With no `transcript_path`
-  in the event it **fails open** (passes through — it cannot tell).
-  Bypass: `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1`, or the in-session
-  marker `touch .claude/no-edit-after-failure-guard`.
 - **cwd-drift-guard** — symptom is a `git merge` / `git push` /
   `bd close` / `bd update` refused with a message naming a
   `.claude/worktrees/agent-*/` worktree root. It fires when central's

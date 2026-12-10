@@ -11,7 +11,12 @@
 Memory down blocks the claim after Loom tries its stock recovery. Memory not
 set up lets it through silently. Any unexpected exception exits 0 with nothing
 more printed. It runs in Adopted and Guest repos alike. The logic lives in
-plugin/memory/."""
+plugin/memory/.
+
+For a bug bead it also prints one line reminding central to dispatch the
+bug-family-researcher agent. That line came from the retired
+bd-claim-research hook (loom-ltnw). It prints even when memory isn't set up,
+but not when memory down blocks the claim."""
 import json
 import os
 import subprocess
@@ -54,7 +59,12 @@ def claimed_id(command):
     return None
 
 
-def show_query(bead_id, timeout, recall):
+BUG_LINE = ("Bead %s is a bug. Before you design the fix, dispatch the "
+            "bug-family-researcher agent to find prior art for its family.")
+
+
+def show_bead(bead_id, timeout):
+    """The bead as bd show --json gives it, or None."""
     root = os.environ.get("LOOM_REPO_ROOT")
     try:
         r = subprocess.run(["bd", "show", bead_id, "--json"],
@@ -63,13 +73,24 @@ def show_query(bead_id, timeout, recall):
         data = json.loads(r.stdout)
         if isinstance(data, list):
             data = data[0] if data else None
-        if isinstance(data, dict) and (data.get("title") or data.get("description")):
-            q = recall.bead_query(data)
-            if q.strip(" ."):
-                return q
     except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        pass
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def show_query(data, bead_id, recall):
+    if data and (data.get("title") or data.get("description")):
+        q = recall.bead_query(data)
+        if q.strip(" ."):
+            return q
     return bead_id
+
+
+def bug_line(data, bead_id):
+    """The researcher reminder for a bug bead (merged from bd-claim-research)."""
+    if data and data.get("issue_type") == "bug":
+        return BUG_LINE % " ".join(bead_id.split())[:80]
+    return None
 
 
 def main():
@@ -88,10 +109,18 @@ def main():
         sys.stderr.write(recovery.down_line(st) + "\n")
         sys.exit(2)
     if st.state != "ok":
+        # Memory is off, so only the bug reminder can apply.
+        line = bug_line(show_bead(bead_id, BD_MAX_S), bead_id)
+        if line:
+            print(line)
         return
     remaining = end - time.monotonic()
     bd_timeout = min(BD_MAX_S, remaining - BD_RESERVE_S)
-    query = show_query(bead_id, bd_timeout, recall) if bd_timeout >= BD_MIN_S else bead_id
+    data = show_bead(bead_id, bd_timeout) if bd_timeout >= BD_MIN_S else None
+    query = show_query(data, bead_id, recall)
+    line = bug_line(data, bead_id)
+    if line:
+        print(line)
     remaining = end - time.monotonic()
     if remaining < gate.RECALL_MIN_S:
         print(gate.SKIPPED)

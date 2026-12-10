@@ -30,17 +30,16 @@ it, follow these steps.
    echo "EXIT: $?"
    ```
    For an **Edit-class** hook (one that matches `Edit`/`Write`/
-   `MultiEdit`, such as `dispatch-nudge` or `edit-after-failure-guard`),
-   shape the event as a file edit instead:
+   `MultiEdit`), shape the event as a file edit instead:
    ```bash
    echo '{"tool_name":"Edit","tool_input":{"file_path":"hooks/foo.sh"}}' \
-     | bash ~/.claude/hooks/dispatch-nudge.sh
+     | bash ~/.claude/hooks/<name>.sh
    echo "EXIT: $?"
    ```
    Exit 0 = passed. Exit 2 = blocked. Any other exit = script error.
 
    **Caveat — transcript-scanning hooks fail open.** Hooks that read
-   the session transcript (e.g. `edit-after-failure-guard`) need a
+   the session transcript need a
    `transcript_path` in the event. A synthetic event without one makes
    the hook **fail open** (pass through silently) — it cannot tell
    whether a failure preceded the edit, so a clean smoke result does

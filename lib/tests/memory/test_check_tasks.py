@@ -21,6 +21,8 @@ BRAINSTORM = os.path.join(CHECKS, "31-memory-brainstorm.py")
 CLOSE = os.path.join(CHECKS, "32-memory-close.py")
 SKIPPED = ("Recall was skipped to stay inside the check's time limit. "
            "Run /recall <topic> to pull it in.")
+BUG_LINE = ("Bead %s is a bug. Before you design the fix, dispatch the "
+            "bug-family-researcher agent to find prior art for its family.")
 T0 = "2026-12-03T06:00:00.000Z"
 T1 = "2026-12-03T06:01:00.000Z"
 T2 = "2026-12-03T06:05:00.000Z"
@@ -257,6 +259,40 @@ class ClaimTest(Base):
         r = self.run_check(CLAIM, cmd("bd update loom-a --claim"), budget=3.0)
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout.strip(), SKIPPED)
+
+    def test_claim_bug_reminds_to_dispatch_researcher(self):
+        self.hub_up()
+        self.fake.set_results([entry(1, "alpha")])
+        self.fake_bd([{"id": "loom-a", "title": "t", "description": "d",
+                       "issue_type": "bug"}])
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Memory for bead loom-a,", r.stdout)
+        self.assertIn(BUG_LINE % "loom-a", r.stdout)
+
+    def test_claim_non_bug_has_no_researcher_line(self):
+        self.hub_up()
+        self.fake.set_results([entry(1, "alpha")])
+        self.fake_bd([{"id": "loom-a", "title": "t", "description": "d",
+                       "issue_type": "task"}])
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 0)
+        self.assertNotIn("bug-family-researcher", r.stdout)
+
+    def test_claim_bug_reminds_when_memory_not_set_up(self):
+        self.fake_bd([{"id": "loom-a", "title": "t", "description": "d",
+                       "issue_type": "bug"}])
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertEqual(r.stdout.strip(), BUG_LINE % "loom-a")
+
+    def test_claim_bug_no_line_when_memory_down(self):
+        self.hub_down()
+        self.fake_bd([{"id": "loom-a", "title": "t", "description": "d",
+                       "issue_type": "bug"}])
+        r = self.run_check(CLAIM, cmd("bd update loom-a --claim"))
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("bug-family-researcher", r.stdout)
 
     def test_claim_ignores_other_commands(self):
         self.hub_up()
