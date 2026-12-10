@@ -83,7 +83,8 @@ class TestSmells(unittest.TestCase):
                                 ears.smells(text, ears.parse(text, RR))), verb)
 
     def test_be_with_adjective_is_not_passive(self):
-        for word in ("able to stop", "ready", "on", "safe"):
+        for word in ("able to stop", "ready", "on", "safe", "read-only",
+                     "set-up ready", "hidden-text free"):
             text = "The control system shall be %s." % word
             self.assertFalse(any(s.startswith("PASSIVE_RESPONSE") for s in
                                  ears.smells(text, ears.parse(text, RR))), word)

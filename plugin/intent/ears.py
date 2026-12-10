@@ -49,7 +49,7 @@ IRREGULAR_PARTICIPLES = (
     "sought spent spread struck stuck taught thought thrown told torn understood "
     "won worn")
 PASSIVE = re.compile(
-    r"^(not )?be (\w+(ed|en)|" + "|".join(IRREGULAR_PARTICIPLES.split()) + r")\b", re.I)
+    r"^(not )?be (\w+(ed|en)|" + "|".join(IRREGULAR_PARTICIPLES.split()) + r")(?![\w-])", re.I)
 MAX_WORDS = 35
 
 CLAUSE_KEYWORDS = [
