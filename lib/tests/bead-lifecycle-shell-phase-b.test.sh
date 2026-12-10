@@ -48,7 +48,7 @@ assert_contains() {
   fi
   local haystack
   haystack=$(tr -s '[:space:]' ' ' < "$SKILL_FILE")
-  if printf '%s' "$haystack" | grep -qE "$pattern"; then
+  if grep -qE "$pattern" <<<"$haystack"; then
     pass "$name"
   else
     fail "$name" "(pattern not found: $pattern)"
@@ -68,7 +68,7 @@ assert_contains_literal() {
   local haystack needle_norm
   haystack=$(tr -s '[:space:]' ' ' < "$SKILL_FILE")
   needle_norm=$(printf '%s' "$needle" | tr -s '[:space:]' ' ')
-  if printf '%s' "$haystack" | grep -qF -- "$needle_norm"; then
+  if grep -qF -- "$needle_norm" <<<"$haystack"; then
     pass "$name"
   else
     fail "$name" "(literal not found: $needle)"
@@ -86,7 +86,7 @@ assert_absent() {
   local haystack
   haystack=$(tr -s '[:space:]' ' ' < "$SKILL_FILE")
   if grep -qE "$pattern" "$SKILL_FILE" \
-     || printf '%s' "$haystack" | grep -qE "$pattern"; then
+     || grep -qE "$pattern" <<<"$haystack"; then
     fail "$name" "(superseded pattern still present: $pattern)"
   else
     pass "$name"
