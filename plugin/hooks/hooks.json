@@ -34,6 +34,15 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {"type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/primer/prime_slice.py\" 1 4", "timeout": 30},
+          {"type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/primer/prime_slice.py\" 2 4", "timeout": 30},
+          {"type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/primer/prime_slice.py\" 3 4", "timeout": 30},
+          {"type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/primer/prime_slice.py\" 4 4", "timeout": 30}
+        ]
       }
     ]
   }

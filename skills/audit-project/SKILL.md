@@ -2200,7 +2200,10 @@ The detection heuristics (all filesystem-marker based, relative to
   this precedence: `<root>/pnpm-lock.yaml` → `pnpm`; `<root>/yarn.lock`
   → `yarn`; `<root>/package-lock.json` → `npm`; `<root>/uv.lock` →
   `uv`; `<root>/poetry.lock` → `poetry`; `<root>/Cargo.toml` →
-  `cargo`; `<root>/go.mod` → `go`. None present → `none`.
+  `cargo`; `<root>/go.mod` → `go`. None present → `none`. When
+  lockfiles from two ecosystems are present (for example `uv.lock` and
+  `pnpm-lock.yaml`), propose a list such as `[uv, pnpm]` and let the
+  user confirm it. The schema and enforce check accept a list.
 - **`language.runtime`** — `<root>/Cargo.toml` → `rust`;
   `<root>/go.mod` → `go`; any of `pyproject.toml` / `setup.py` /
   `setup.cfg` / `requirements*.txt` → `python`; `<root>/package.json`
@@ -2340,7 +2343,7 @@ Then emit KG triples for the tooling so the fingerprint is queryable
 (via `mempalace_kg_add`):
 
 - `<project> uses_shell <shell.enter>` (omit when no shell wrapper)
-- `<project> uses_package_manager <package_manager>`
+- `<project> uses_package_manager <package_manager>` (a list gives one fact per manager)
 - `<project> uses_language <language.runtime>`
 
 These triples let session-startup, subagent-dispatch briefs, and the

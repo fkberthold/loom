@@ -635,6 +635,56 @@ fi
 rm -rf "$T" "$REPO" "$OFF"
 
 # =====================================================================
+# loom-dkx9: package_manager accepts a list. Every listed manager is exempt
+# from the competing-manager rule. A plain string behaves as before.
+mk_pm_project() {
+  # mk_pm_project <front-matter lines for package_manager>
+  local d; d=$(mktemp -d)
+  mkdir -p "$d/.claude"
+  { printf -- '---\n'; printf '%s\n' "$1"; printf -- 'forbidden: []\n---\n\n# fixture\n'; } \
+    >"$d/.claude/project-constitution.md"
+  echo "$d"
+}
+LISTED=$(mk_pm_project "package_manager:
+  - uv
+  - pnpm")
+
+echo "==> package_manager list: every listed manager is allowed"
+out=$(run_hook "$LISTED" "pnpm install"); rc=$?
+if [ "$rc" -eq 0 ]; then pass "list [uv, pnpm] allows pnpm install"
+else fail "list denied pnpm install. rc=$rc" "$out"; fi
+out=$(run_hook "$LISTED" "uv sync && uv add requests"); rc=$?
+if [ "$rc" -eq 0 ]; then pass "list [uv, pnpm] allows uv add"
+else fail "list denied uv add. rc=$rc" "$out"; fi
+
+echo "==> package_manager list: an unlisted competitor is still blocked"
+out=$(run_hook "$LISTED" "npm install lodash"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'npm install'; then
+  pass "list [uv, pnpm] still denies npm install"
+else fail "list let npm install through. rc=$rc" "$out"; fi
+rm -rf "$LISTED"
+
+echo "==> package_manager list holding none: none doesn't switch the block off"
+NONEL=$(mk_pm_project "package_manager:
+  - none
+  - uv")
+out=$(run_hook "$NONEL" "npm install lodash"); rc=$?
+if [ "$rc" -eq 2 ]; then pass "list [none, uv] still denies npm install"
+else fail "list [none, uv] let npm install through. rc=$rc" "$out"; fi
+rm -rf "$NONEL"
+
+echo "==> package_manager string: unchanged"
+STR=$(mk_pm_project "package_manager: pnpm")
+out=$(run_hook "$STR" "pnpm install"); rc=$?
+if [ "$rc" -eq 0 ]; then pass "string pnpm allows pnpm install"
+else fail "string pnpm denied pnpm install. rc=$rc" "$out"; fi
+out=$(run_hook "$STR" "uv add requests"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'pinned `pnpm`'; then
+  pass "string pnpm still denies uv add"
+else fail "string pnpm let uv add through. rc=$rc" "$out"; fi
+rm -rf "$STR"
+
+# =====================================================================
 rm -rf "$STUB_BIN"
 rm -rf "$XDG_RUNTIME_DIR"
 echo ""

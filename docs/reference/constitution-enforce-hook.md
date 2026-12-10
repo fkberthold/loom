@@ -45,7 +45,7 @@ The command splits on `;`, `&&`, `||`, `|` and `&` into sub-commands. Each one g
 
 1. **`bypass_patterns`** (allow-list). If a pattern's words appear as a contiguous run of argv tokens, the sub-command is cleared. This is how `python --version` passes on a project that otherwise forces `devbox run python`.
 2. **`forbidden`**. A phrase whose words appear as adjacent argv tokens denies. The line points at the project's package manager when one is pinned.
-3. **`package_manager`**. A competing manager (`npm` on a `pnpm` project, `pip` on a `uv` project) invoked with a mutating verb (`install`, `add`, `remove`, `ci`, `run` and so on) denies. The line names the canonical manager's install form.
+3. **`package_manager`**. A competing manager (one not named in `package_manager`, which takes a string or a list. `npm` on a `pnpm` project, `pip` on a `uv` project) invoked with a mutating verb (`install`, `add`, `remove`, `ci`, `run` and so on) denies. The line names the canonical manager's install form.
 4. **`shell.run_prefix`**. A bare language runtime (`python`, `python3`, `node` and so on, keyed off `language.runtime`) run without the `run_prefix` denies. The line gives the prefixed form, such as `devbox run python ...`.
 
 ## Anchored-regex discipline

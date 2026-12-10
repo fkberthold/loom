@@ -98,7 +98,7 @@ It's the opt-out, not a third option to weigh.
    - **Constitution present.** Read the file (front-matter is the part that matters; the prose body is rationale you can skip at cold-start to keep token cost low). Surface ONE fingerprint line derived from the front-matter — package_manager, language.runtime, and the canonical test command are the high-signal fields:
 
      ```
-     CONSTITUTION: pkg=<package_manager> · runtime=<language.runtime> · test=`<canonical_commands.test>` (.claude/project-constitution.md)
+     CONSTITUTION: pkg=<package_manager, a list joined with ", "> · runtime=<language.runtime> · test=`<canonical_commands.test>` (.claude/project-constitution.md)
      ```
 
      Keep it to one line — do NOT echo the whole file. (Common-case token cost: read the small front-matter + emit one line, well under +2000 tokens.)
