@@ -1,6 +1,6 @@
 # bd primer slices
 
-Loom delivers the whole `bd prime` output at SessionStart and PreCompact by splitting it across 4 hook commands. Each command prints one part under Claude Code's 10,000-character cap. This is loom-sd0d, for loom-REQ-62.
+Loom delivers the whole `bd prime` output at SessionStart by splitting it across 4 hook commands. Each command prints one part under Claude Code's 10,000-character cap. This is loom-sd0d, for loom-REQ-62.
 
 ## Why it's split
 
@@ -10,7 +10,7 @@ The cap is measured per hook command. The hooks reference says Claude Code "meas
 
 ## How it works
 
-`plugin/hooks/hooks.json` registers `plugin/primer/prime_slice.py <slot> 4` four times for SessionStart and four times for PreCompact. Each slot:
+`plugin/hooks/hooks.json` registers `plugin/primer/prime_slice.py <slot> 4` four times for SessionStart, whose matcher covers startup, resume, clear and compact. Each slot:
 
 1. resolves the repo state and prints nothing when Loom is Off
 2. runs `bd prime --max-memories 0 --max-memory-chars 0` itself, so a configured memory cap doesn't shrink it
@@ -33,9 +33,9 @@ Slot 4 still prints part 4, then adds a notice. The notice names the parts that 
 
 The spine dispatcher is one hook command, so its whole output shares one 10,000-character cap with every SessionStart check. It also trims SessionStart context to a 9,000-character budget. A primer routed through it would be cut again. Separate hook commands each get their own cap.
 
-## PreCompact
+## Why there are no PreCompact slots
 
-PreCompact stdout doesn't go into the session. Claude Code uses it as instructions for the compaction summary, and cuts it at 10,000 characters per hook. The slices there keep the primer whole for the summarizer. The SessionStart slots, whose matcher includes `compact`, deliver it to the session after compaction.
+PreCompact stdout doesn't go into the session. Claude Code uses it as instructions for the compaction summary. About 18 KB of primer there would steer the summarizer, not inform the session. The SessionStart slots, whose matcher includes `compact`, deliver the primer to the session after compaction.
 
 ## The beads plugin prints it too
 

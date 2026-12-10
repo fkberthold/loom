@@ -23,7 +23,7 @@ try:
     pl = mk.get("plugins", [])
     check(len(pl) == 1 and pl[0].get("name") == "loom" and pl[0].get("source") == "./plugin", "marketplace plugin entry")
     hooks = load("plugin/hooks/hooks.json")["hooks"]
-    check(sorted(hooks) == ["PostToolUse", "PreCompact", "PreToolUse", "SessionStart"], "hook events")
+    check(sorted(hooks) == ["PostToolUse", "PreToolUse", "SessionStart"], "hook events")
     want = {"PreToolUse": "*", "PostToolUse": "*", "SessionStart": "startup|resume|clear|compact"}
     for ev, matcher in want.items():
         # The bd primer slots (loom-sd0d) sit in their own groups, and

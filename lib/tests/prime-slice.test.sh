@@ -49,14 +49,19 @@ make_fixture() {
 MEM='lambda i, n: "### mem-%02d\n" % i + ("m%02d " % i * (n // 4))[:n] + "\n\n"'
 HEAD='"# Beads Workflow Context\n\nIntro line.\n\n## Persistent Memories\n\n"'
 
-# 1. Plugin registration: N slots for SessionStart and PreCompact.
-echo "==> hooks.json registers $SLOTS primer slots for SessionStart and PreCompact"
+# 1. Plugin registration: N slots for SessionStart, none for PreCompact.
+echo "==> hooks.json registers $SLOTS primer slots for SessionStart and none for PreCompact"
 REG=$("$PY3" -I -c '
 import json, sys
 hooks = json.load(open(sys.argv[1]))["hooks"]
 n = int(sys.argv[2])
 bad = []
-for ev in ("SessionStart", "PreCompact"):
+# PreCompact stdout only instructs the summarizer, and SessionStart
+# "compact" re-delivers the primer after compaction.
+if any("prime_slice" in h.get("command", "") for g in hooks.get("PreCompact", [])
+       for h in g.get("hooks", [])):
+    bad.append("PreCompact must not carry primer slots")
+for ev in ("SessionStart",):
     cmds = [h for g in hooks.get(ev, []) for h in g.get("hooks", [])
             if "primer/prime_slice.py" in h.get("command", "")]
     want = ["python3 -I \"${CLAUDE_PLUGIN_ROOT}/primer/prime_slice.py\" %d %d" % (i, n)
@@ -72,7 +77,7 @@ if not ss or not {"startup", "resume", "clear", "compact"} <= set(ss[0].get("mat
     bad.append("SessionStart primer matcher misses a source")
 print("\n".join(bad) or "ok")
 ' "$HOOKS" "$SLOTS" 2>&1)
-check "both events carry slots 1..$SLOTS in order ($REG)" '[ "$REG" = "ok" ]'
+check "SessionStart carries slots 1..$SLOTS in order, PreCompact none ($REG)" '[ "$REG" = "ok" ]'
 
 # 2. Memory boundaries: no cut inside a memory, nothing lost.
 echo "==> splits at whole-memory boundaries"
