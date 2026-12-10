@@ -156,6 +156,23 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(_read(self.path), start)
         self.assertFalse(os.path.exists(wf))
 
+    def test_mangled_record_falls_back_to_loom_keys(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        keep = {"other@x": True}
+        for bad in (None, "loom@loom", 7, {"a": 1}):
+            plugs = dict(keep, **{i: True for i in settings.PLUGIN_IDS})
+            _write(self.path, {"enabledPlugins": plugs,
+                               "extraKnownMarketplaces": dict(settings.MARKETS)})
+            _write(wf, {"state": "adopted", "loom_added": {
+                "enabledPlugins": bad, "extraKnownMarketplaces": bad}})
+            settings.unadopt_project(self.path, wf)
+            self.assertEqual(_read(self.path), {"enabledPlugins": keep}, bad)
+            _write(self.path, {"enabledPlugins": plugs})
+            _write(wf, {"guest": {"active": True},
+                        "loom_added": {"enabledPlugins": bad}})
+            settings.unguest_project(self.path, wf)
+            self.assertEqual(_read(self.path), {"enabledPlugins": keep}, bad)
+
 
 if __name__ == "__main__":
     unittest.main()

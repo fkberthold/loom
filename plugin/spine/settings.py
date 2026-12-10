@@ -110,6 +110,20 @@ def _rec_map(rec, key):
     return v if isinstance(v, dict) else {}
 
 
+def _added(rec, key, default):
+    """The names the record says Loom added under KEY.
+
+    With no record, or a KEY entry that isn't a list, the record is missing or
+    hand-mangled, so this falls back to DEFAULT, every key Loom could have
+    added. A record without KEY means Loom added nothing there."""
+    if not isinstance(rec, dict):
+        return list(default)
+    v = rec.get(key, [])
+    if not isinstance(v, list):
+        return list(default)
+    return [k for k in v if isinstance(k, str)]
+
+
 def _restore(sold, rec, key, names):
     """Removes NAMES from the KEY map, putting back any value loom_replaced holds."""
     old = _rec_map(_rec_map(rec, "loom_replaced"), key)
@@ -160,11 +174,8 @@ def unadopt_project(settings_path, wf_path):
     sold = _load(settings_path)
     wold = _load(wf_path)
     rec = wold.get("loom_added")
-    if isinstance(rec, dict):
-        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
-        marks = [k for k in rec.get("extraKnownMarketplaces", []) if isinstance(k, str)]
-    else:
-        plugs, marks = list(PLUGIN_IDS), list(MARKETS)
+    plugs = _added(rec, "enabledPlugins", PLUGIN_IDS)
+    marks = _added(rec, "extraKnownMarketplaces", MARKETS)
     snew = _restore(sold, wold, "enabledPlugins", plugs)
     snew = _restore(snew, wold, "extraKnownMarketplaces", marks)
     _save(settings_path, sold, snew)
@@ -197,11 +208,7 @@ def guest_project(settings_path, wf_path, guest):
 def unguest_project(settings_path, wf_path):
     """Remove what guest added. With no record, remove all of Loom's plugin keys."""
     sold, wold = _load(settings_path), _load(wf_path)
-    rec = wold.get("loom_added")
-    if isinstance(rec, dict):
-        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
-    else:
-        plugs = list(PLUGIN_IDS)
+    plugs = _added(wold.get("loom_added"), "enabledPlugins", PLUGIN_IDS)
     _save(settings_path, sold, _restore(sold, wold, "enabledPlugins", plugs))
     new = json.loads(json.dumps(wold))
     new.pop("guest", None)
