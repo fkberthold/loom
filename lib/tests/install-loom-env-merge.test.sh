@@ -365,8 +365,8 @@ JSON
     *retired.sh*|*gone-too.sh*) fail "case 9: stale entry survived" "$cmds" ;;
     *) pass "case 9: stale Loom entries removed" ;;
   esac
+  # shellcheck disable=SC2016
   case "$cmds" in
-    # shellcheck disable=SC2016
     *'$HOME/.claude/hooks/live.sh'*) pass "case 9: live Loom entry kept" ;;
     *) fail "case 9: live Loom entry lost" "$cmds" ;;
   esac
