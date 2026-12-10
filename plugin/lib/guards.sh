@@ -65,7 +65,9 @@ guard_pre_commit() {
         hit+=("$f"); continue ;;
     esac
     if [ "$has_block" = 1 ]; then
-      _guard_tmp_git -C "$tmp/m" -c core.excludesFile="$tmp/block" check-ignore -q --no-index -- "$f" 2> /dev/null
+      # The ./ prefix keeps a staged name like ":!odd" from reading as
+      # pathspec magic. check-ignore refuses GIT_LITERAL_PATHSPECS.
+      _guard_tmp_git -C "$tmp/m" -c core.excludesFile="$tmp/block" check-ignore -q --no-index -- "./$f" 2> /dev/null
       case $? in
         0) hit+=("$f") ;;
         1) ;;

@@ -118,6 +118,9 @@ mkdir -p secret-notes && echo x > secret-notes/n.md && git add -f secret-notes/n
 commit_rc -m "Add notes"
 check "exclude block pattern refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "secret-notes/n.md"'
 git restore --staged secret-notes/n.md
+echo x > ':!odd' && git add -- ':(literal):!odd'
+commit_rc -m "Add odd name"
+check "pathspec-looking name passes the exclude check" '[ $RC -eq 0 ]'
 
 echo "==> host_beads_allowed"
 newrepo host guest host
