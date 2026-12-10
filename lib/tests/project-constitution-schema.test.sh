@@ -201,6 +201,37 @@ assert_contains "template documents workflow.json .deploy deprecation" \
   "$TEMPLATE" 'workflow.json .deploy'
 
 # =====================================================================
+# loom-dkx9: package_manager takes a string or a non-empty list
+# =====================================================================
+echo "==> package_manager accepts a string or a non-empty list"
+if ! loom_test_require jsonschema; then
+  skip "package_manager list schema checks (python module jsonschema missing)"
+else
+  pm_check() {  # pm_check <label> <python value> <valid|invalid>
+    if python3 -c "
+import json, sys
+import jsonschema
+schema = json.load(open('$SCHEMA'))
+doc = {
+  'shell': {'enter': '', 'run_prefix': ''},
+  'package_manager': $2,
+  'language': {'runtime': 'polyglot', 'version': ''},
+  'canonical_commands': {'build': '', 'test': 'x', 'lint': '', 'gen': '', 'dev': ''},
+}
+try:
+    jsonschema.validate(doc, schema)
+except jsonschema.ValidationError:
+    sys.exit(1)
+" 2>/dev/null; then got=valid; else got=invalid; fi
+    if [ "$got" = "$3" ]; then pass "$1"; else fail "$1 (got $got, want $3)"; fi
+  }
+  pm_check "package_manager string 'uv' validates" "'uv'" valid
+  pm_check "package_manager list ['uv','pnpm'] validates" "['uv','pnpm']" valid
+  pm_check "package_manager empty list is rejected" "[]" invalid
+  pm_check "package_manager list with an unknown manager is rejected" "['uv','bogus']" invalid
+fi
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo

@@ -111,6 +111,12 @@ def _lines(v):
     return [l for l in "\n".join(scalar(x) for x in v).splitlines() if l.strip()]
 
 
+def _managers(v):
+    """The package managers a constitution names: one string or a list of them."""
+    items = v if isinstance(v, list) else [v]
+    return [m for m in (scalar(x).strip() for x in items) if m]
+
+
 def profile_of(data):
     """The fields the checks read, from the parsed front-matter."""
     invariants = []
@@ -126,9 +132,11 @@ def profile_of(data):
             "deny": scalar(item.get("deny_pattern")),
             "message": scalar(item.get("message")),
         })
+    managers = _managers(data.get("package_manager"))
     return {
         "run_prefix": scalar(_section(data, "shell", "run_prefix")),
-        "package_manager": scalar(data.get("package_manager")),
+        "package_manager": (managers or [""])[0],
+        "package_managers": managers,
         "runtime": scalar(_section(data, "language", "runtime")),
         "forbidden": _lines(data.get("forbidden")),
         "bypass": _lines(data.get("bypass_patterns")),
@@ -258,6 +266,7 @@ def tooling_violation(cmd, profile):
     """
     run_prefix = profile.get("run_prefix", "").strip()
     pkg = profile.get("package_manager", "").strip()
+    pkgs = profile.get("package_managers") or ([pkg] if pkg else [])
     runtime = profile.get("runtime", "").strip()
     forbidden = profile.get("forbidden", [])
     bypass = profile.get("bypass", [])
@@ -288,7 +297,7 @@ def tooling_violation(cmd, profile):
                         + ("Use `%s` instead." % _install_hint(pkg)
                            if pkg and pkg != "none"
                            else "Remove it or pick the project's canonical command."))
-        if pkg and pkg != "none" and prog in COMPETING and prog != pkg:
+        if pkg and pkg != "none" and prog in COMPETING and prog not in pkgs:
             verb = tail[0] if tail and not tail[0].startswith("-") else ""
             if verb in PKG_VERBS:
                 return ("`%s %s` uses a package manager other than the project's "
