@@ -339,6 +339,11 @@ else
 JSON
   printf '#!/usr/bin/env bash\n' >"$F9/hooks/live.sh"
   git -C "$F9" add -A; git -C "$F9" commit -q -m "live hook"
+  # The retired hooks are dangling links into the loom root, which is
+  # what the install prune removes. Only these names count as retired.
+  mkdir -p "$CH9/hooks"
+  ln -s "$F9/hooks/retired.sh" "$CH9/hooks/retired.sh"
+  ln -s "$F9/hooks/gone-too.sh" "$CH9/hooks/gone-too.sh"
   cat >"$CH9/settings.json" <<JSON
 {
   "hooks": {
@@ -346,7 +351,10 @@ JSON
       {"matcher": "Bash", "hooks": [
         {"type": "command", "command": "\$HOME/.claude/hooks/retired.sh"},
         {"type": "command", "command": "\$HOME/.claude/hooks/live.sh"},
-        {"type": "command", "command": "/usr/local/bin/my-own-hook.sh"}
+        {"type": "command", "command": "/usr/local/bin/my-own-hook.sh"},
+        {"type": "command", "command": "\$HOME/.claude/hooks/my-own.sh"},
+        {"type": "command", "command": "\"\$CLAUDE_PROJECT_DIR\"/.claude/hooks/proj.sh"},
+        {"type": "command", "command": "grep x ~/.claude/hooks/old.sh"}
       ]},
       {"matcher": "Edit", "hooks": [
         {"type": "command", "command": "\$HOME/.claude/hooks/gone-too.sh"}
@@ -374,6 +382,17 @@ JSON
     *'/usr/local/bin/my-own-hook.sh'*) pass "case 9: user's own hook kept" ;;
     *) fail "case 9: user's own hook lost" "$cmds" ;;
   esac
+  for keep in 'hooks/my-own.sh' 'CLAUDE_PROJECT_DIR' 'grep x ~/.claude/hooks/old.sh'; do
+    case "$cmds" in
+      *"$keep"*) pass "case 9: user hook survives ($keep)" ;;
+      *) fail "case 9: user hook removed ($keep)" "$cmds" ;;
+    esac
+  done
+  if ls "$CH9"/settings.json.2*.bak >/dev/null 2>&1; then
+    pass "case 9: timestamped backup written"
+  else
+    fail "case 9: no timestamped backup" "$(ls "$CH9")"
+  fi
   if [ "$(jq -r '.hooks.PreToolUse | length' "$S9" 2>&1)" = "1" ]; then
     pass "case 9: emptied matcher group removed"
   else

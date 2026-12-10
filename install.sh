@@ -412,6 +412,21 @@ install_link() {
 # symlinks; removes those whose target points into $LOOM_ROOT/ but
 # the source file no longer exists. Preserves .pre-loom.bak files
 # (regular files; the -type l filter excludes them).
+# Record which hook links are retired (dangling into $LOOM_ROOT) BEFORE
+# the prune deletes them. The settings merge below removes only entries
+# for these names, so a user's own hook is never touched (loom-j53b).
+RETIRED_HOOKS=""
+if [ -d "$CLAUDE_HOME/hooks" ]; then
+  while read -r _hl; do
+    case "$(readlink "$_hl")" in
+      "$LOOM_ROOT"/*)
+        [ -e "$(readlink "$_hl")" ] || RETIRED_HOOKS="$RETIRED_HOOKS $(basename "$_hl")"
+        ;;
+    esac
+  done < <(find "$CLAUDE_HOME/hooks" -maxdepth 3 -type l 2>/dev/null)
+fi
+export RETIRED_HOOKS
+
 log "Pruning dangling loom-owned symlinks..."
 for dir in skills agents commands hooks lib scripts; do
   [ -d "$CLAUDE_HOME/$dir" ] || continue
@@ -551,15 +566,18 @@ if "hooks" in snip:
 # error on every tool call. Entries for hooks still in the repo and
 # entries that aren't Loom's stay. Emptied groups and events go too.
 import os
-live_hooks = set(os.listdir("$LOOM_ROOT/hooks")) if os.path.isdir("$LOOM_ROOT/hooks") else set()
+# Names of Loom hook links the install prune is deleting (dangling links
+# into the loom root). Nothing else is ever removed.
+retired = set(os.environ.get("RETIRED_HOOKS", "").split())
 marker = "/.claude/hooks/"
+removed = 0
 
 def stale(cmd):
-    if not isinstance(cmd, str) or marker not in cmd:
+    if not isinstance(cmd, str) or marker not in cmd or "CLAUDE_PROJECT_DIR" in cmd:
         return False
     rest = cmd.split(marker, 1)[1]
     name = rest.split()[0].strip("\"'") if rest.split() else ""
-    return name.endswith(".sh") and "/" not in name and name not in live_hooks
+    return name in retired
 
 if isinstance(cur.get("hooks"), dict):
     for event in list(cur["hooks"].keys()):
@@ -570,7 +588,9 @@ if isinstance(cur.get("hooks"), dict):
         for g in groups:
             if isinstance(g, dict) and isinstance(g.get("hooks"), list):
                 before = len(g["hooks"])
-                g["hooks"] = [h for h in g["hooks"] if not (isinstance(h, dict) and stale(h.get("command")))]
+                kept = [h for h in g["hooks"] if not (isinstance(h, dict) and stale(h.get("command")))]
+                removed += len(g["hooks"]) - len(kept)
+                g["hooks"] = kept
                 if before and not g["hooks"]:
                     continue
             kept_groups.append(g)
@@ -582,6 +602,12 @@ if isinstance(cur.get("hooks"), dict):
 # Replace statusLine with snippet version (loom owns it).
 if "statusLine" in snip:
     cur["statusLine"] = snip["statusLine"]
+
+if removed:
+    import shutil, time
+    bak = "$SETTINGS." + time.strftime("%Y%m%dT%H%M%S") + ".bak"
+    shutil.copy2("$SETTINGS", bak)
+    print("[loom-install]   removed " + str(removed) + " retired hook entries, backup " + bak)
 
 with open("$SETTINGS", "w") as f:
     json.dump(cur, f, indent=2)
