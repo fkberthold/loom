@@ -25,7 +25,7 @@
 # bd_mode must be one of: host, personal, none.
 
 # Ensure project root resolution helper is available.
-__WFC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+__WFC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 # shellcheck source=workflow-mode.sh
 . "$__WFC_LIB_DIR/workflow-mode.sh"
 
@@ -37,20 +37,20 @@ workflow_config_path() {
 
 # Exit 0 if guest mode is active, non-zero otherwise.
 workflow_config_guest_active() {
-  local path
-  path=$(workflow_config_path "${1:-$PWD}")
-  [ -f "$path" ] || return 1
+  local cfg_path
+  cfg_path=$(workflow_config_path "${1:-$PWD}")
+  [ -f "${cfg_path}" ] || return 1
 
   local v=""
   if command -v jq >/dev/null 2>&1; then
-    v=$(jq -r '.guest.active // false' "$path" 2>/dev/null || true)
+    v=$(jq -r '.guest.active // false' "${cfg_path}" 2>/dev/null || true)
   else
     # Naive fallback: look for "active": true within a "guest" block.
     v=$(awk '
       /"guest"[[:space:]]*:/ { in_g = 1 }
       in_g && /"active"[[:space:]]*:[[:space:]]*true/ { print "true"; exit }
       in_g && /}/ { in_g = 0 }
-    ' "$path")
+    ' "${cfg_path}")
   fi
   [ "$v" = "true" ]
 }
@@ -59,12 +59,12 @@ workflow_config_guest_active() {
 # Field is one of: active, bd_mode, repo_key.
 workflow_config_guest_get() {
   local field="$1"
-  local path
-  path=$(workflow_config_path "${2:-$PWD}")
-  [ -f "$path" ] || return 0
+  local cfg_path
+  cfg_path=$(workflow_config_path "${2:-$PWD}")
+  [ -f "${cfg_path}" ] || return 0
 
   if command -v jq >/dev/null 2>&1; then
-    jq -r --arg f "$field" '.guest[$f] // "" | tostring' "$path" 2>/dev/null \
+    jq -r --arg f "$field" '.guest[$f] // "" | tostring' "${cfg_path}" 2>/dev/null \
       | sed 's/^null$//'
   else
     # Naive fallback: scan the guest block.
@@ -79,7 +79,7 @@ workflow_config_guest_get() {
         exit
       }
       in_g && /}/ { in_g = 0 }
-    ' "$path"
+    ' "${cfg_path}"
   fi
 }
 
@@ -107,27 +107,27 @@ workflow_config_guest_on() {
     return 2
   fi
 
-  local path
-  path=$(workflow_config_path "$start")
+  local cfg_path
+  cfg_path=$(workflow_config_path "$start")
   local dir
-  dir=$(dirname "$path")
+  dir=$(dirname "${cfg_path}")
   mkdir -p "$dir"
 
-  if [ ! -f "$path" ]; then
-    printf '{"v": 1, "mode": "full"}\n' > "$path"
+  if [ ! -f "${cfg_path}" ]; then
+    printf '{"v": 1, "mode": "full"}\n' > "${cfg_path}"
   fi
 
   if command -v jq >/dev/null 2>&1; then
     jq --arg bd "$bd_mode" --arg rk "$repo_key" \
       '.guest = {active: true, bd_mode: $bd, repo_key: $rk}' \
-      "$path" > "$path.tmp.$$" && mv "$path.tmp.$$" "$path"
+      "${cfg_path}" > "${cfg_path}.tmp.$$" && mv "${cfg_path}.tmp.$$" "${cfg_path}"
   else
     # Without jq, hand-merge: read mode, write a fresh object.
     local mode
     mode=$(workflow_resolve_mode "$start")
     printf '{"v": 1, "mode": "%s", "guest": {"active": true, "bd_mode": "%s", "repo_key": "%s"}}\n' \
-      "$mode" "$bd_mode" "$repo_key" > "$path.tmp.$$"
-    mv "$path.tmp.$$" "$path"
+      "$mode" "$bd_mode" "$repo_key" > "${cfg_path}.tmp.$$"
+    mv "${cfg_path}.tmp.$$" "${cfg_path}"
   fi
 }
 
@@ -136,18 +136,18 @@ workflow_config_guest_on() {
 # shape. Other fields preserved. Idempotent.
 workflow_config_guest_off() {
   local start="${1:-$PWD}"
-  local path
-  path=$(workflow_config_path "$start")
-  [ -f "$path" ] || return 0
+  local cfg_path
+  cfg_path=$(workflow_config_path "$start")
+  [ -f "${cfg_path}" ] || return 0
 
   if command -v jq >/dev/null 2>&1; then
-    jq 'del(.guest)' "$path" > "$path.tmp.$$" && mv "$path.tmp.$$" "$path"
+    jq 'del(.guest)' "${cfg_path}" > "${cfg_path}.tmp.$$" && mv "${cfg_path}.tmp.$$" "${cfg_path}"
   else
     # Without jq: read mode, rewrite without guest block.
     local mode
     mode=$(workflow_resolve_mode "$start")
-    printf '{"v": 1, "mode": "%s"}\n' "$mode" > "$path.tmp.$$"
-    mv "$path.tmp.$$" "$path"
+    printf '{"v": 1, "mode": "%s"}\n' "$mode" > "${cfg_path}.tmp.$$"
+    mv "${cfg_path}.tmp.$$" "${cfg_path}"
   fi
 }
 
@@ -157,17 +157,17 @@ workflow_config_guest_off() {
 # config; an empty string just means "skip section 6 silently."
 workflow_resolve_deploy() {
   local start="${1:-$PWD}"
-  local path
-  path=$(workflow_config_path "$start")
-  [ -f "$path" ] || return 0
+  local cfg_path
+  cfg_path=$(workflow_config_path "$start")
+  [ -f "${cfg_path}" ] || return 0
   local val=""
   if command -v jq >/dev/null 2>&1; then
-    val=$(jq -r '.deploy // ""' "$path" 2>/dev/null || true)
+    val=$(jq -r '.deploy // ""' "${cfg_path}" 2>/dev/null || true)
   else
     # No-jq fallback: extract the .deploy string with grep/sed. Supports
     # plain quoted-string values; nested objects / arrays unsupported (the
     # whole schema is flat in practice).
-    val=$(grep -oE '"deploy"[[:space:]]*:[[:space:]]*"[^"]*"' "$path" 2>/dev/null \
+    val=$(grep -oE '"deploy"[[:space:]]*:[[:space:]]*"[^"]*"' "${cfg_path}" 2>/dev/null \
       | sed -E 's/^"deploy"[[:space:]]*:[[:space:]]*"(.*)"$/\1/' | head -1)
   fi
   # jq returns the literal string "null" for a JSON null when -r is used
@@ -189,19 +189,19 @@ workflow_resolve_deploy() {
 # decided one level up, by checking the file's existence). Always exit 0.
 workflow_config_deploy_state() {
   local start="${1:-$PWD}"
-  local path
-  path=$(workflow_config_path "$start")
-  [ -f "$path" ] || { printf 'absent'; return 0; }
+  local cfg_path
+  cfg_path=$(workflow_config_path "$start")
+  [ -f "${cfg_path}" ] || { printf 'absent'; return 0; }
 
   if command -v jq >/dev/null 2>&1; then
     # has("deploy") separates "key present" from "key absent". A present-but-
     # null key collapses to "empty" (treat JSON null like the empty string).
     local present val
-    present=$(jq -r 'has("deploy")' "$path" 2>/dev/null || echo false)
+    present=$(jq -r 'has("deploy")' "${cfg_path}" 2>/dev/null || echo false)
     if [ "$present" != "true" ]; then
       printf 'absent'; return 0
     fi
-    val=$(jq -r '.deploy // ""' "$path" 2>/dev/null || true)
+    val=$(jq -r '.deploy // ""' "${cfg_path}" 2>/dev/null || true)
     [ "$val" = "null" ] && val=""
     if [ -n "$val" ]; then printf 'set'; else printf 'empty'; fi
     return 0
@@ -211,11 +211,11 @@ workflow_config_deploy_state() {
   #   present + non-empty quoted string → set
   #   present + empty quoted string OR null → empty
   #   no "deploy" key at all → absent
-  if grep -qE '"deploy"[[:space:]]*:[[:space:]]*"[^"]+"' "$path" 2>/dev/null; then
+  if grep -qE '"deploy"[[:space:]]*:[[:space:]]*"[^"]+"' "${cfg_path}" 2>/dev/null; then
     printf 'set'
-  elif grep -qE '"deploy"[[:space:]]*:[[:space:]]*("")|"deploy"[[:space:]]*:[[:space:]]*null' "$path" 2>/dev/null; then
+  elif grep -qE '"deploy"[[:space:]]*:[[:space:]]*("")|"deploy"[[:space:]]*:[[:space:]]*null' "${cfg_path}" 2>/dev/null; then
     printf 'empty'
-  elif grep -qE '"deploy"[[:space:]]*:' "$path" 2>/dev/null; then
+  elif grep -qE '"deploy"[[:space:]]*:' "${cfg_path}" 2>/dev/null; then
     # Key present in some shape we couldn't classify as non-empty → empty.
     printf 'empty'
   else
@@ -250,19 +250,19 @@ workflow_config_deploy_set() {
   local cmd="$1"
   local start="${2:-$PWD}"
 
-  local path
-  path=$(workflow_config_path "$start")
+  local cfg_path
+  cfg_path=$(workflow_config_path "$start")
   local dir
-  dir=$(dirname "$path")
+  dir=$(dirname "${cfg_path}")
   mkdir -p "$dir"
 
-  if [ ! -f "$path" ]; then
-    printf '{"v": 1, "mode": "full"}\n' > "$path"
+  if [ ! -f "${cfg_path}" ]; then
+    printf '{"v": 1, "mode": "full"}\n' > "${cfg_path}"
   fi
 
   if command -v jq >/dev/null 2>&1; then
     jq --arg d "$cmd" '.deploy = $d' \
-      "$path" > "$path.tmp.$$" && mv "$path.tmp.$$" "$path"
+      "${cfg_path}" > "${cfg_path}.tmp.$$" && mv "${cfg_path}.tmp.$$" "${cfg_path}"
   else
     # Without jq, hand-merge: preserve mode + guest block, re-emit with .deploy.
     # Escape backslashes and double-quotes in the command for JSON embedding.
@@ -274,11 +274,11 @@ workflow_config_deploy_set() {
       bd=$(workflow_config_guest_get bd_mode "$start")
       rk=$(workflow_config_guest_get repo_key "$start")
       printf '{"v": 1, "mode": "%s", "guest": {"active": true, "bd_mode": "%s", "repo_key": "%s"}, "deploy": "%s"}\n' \
-        "$mode" "$bd" "$rk" "$esc" > "$path.tmp.$$"
+        "$mode" "$bd" "$rk" "$esc" > "${cfg_path}.tmp.$$"
     else
       printf '{"v": 1, "mode": "%s", "deploy": "%s"}\n' \
-        "$mode" "$esc" > "$path.tmp.$$"
+        "$mode" "$esc" > "${cfg_path}.tmp.$$"
     fi
-    mv "$path.tmp.$$" "$path"
+    mv "${cfg_path}.tmp.$$" "${cfg_path}"
   fi
 }

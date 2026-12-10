@@ -125,6 +125,45 @@ else
 fi
 rm -rf "$proj"
 
+# Tests 10-12: zsh sourcing (loom-gyz3). BASH_SOURCE is unset under zsh,
+# so the lib used to miss workflow-config.sh and fail open.
+if command -v zsh >/dev/null 2>&1; then
+  proj=$(mk_project)
+  activate_guest "$proj"
+  out=$(cd "$proj" && zsh -c ". '$LIB' && refuse_if_guest zsh-test" 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && echo "$out" | grep -q "Guest mode active"; then
+    pass "zsh: active guest refuses (exit 1)"
+  else
+    fail "zsh: active guest refuses (exit 1)" "rc=$rc out=$out"
+  fi
+  rm -rf "$proj"
+
+  proj=$(mk_project)
+  out=$(cd "$proj" && zsh -c ". '$LIB' && refuse_if_guest zsh-test" 2>&1)
+  rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "zsh: inactive guest proceeds (exit 0, no output)"
+  else
+    fail "zsh: inactive guest proceeds" "rc=$rc out=$out"
+  fi
+  rm -rf "$proj"
+else
+  echo "  SKIP: zsh not installed"
+fi
+
+# Test 12: fails closed when workflow_config_guest_active is undefined.
+proj=$(mk_project)
+out=$(cd "$proj" && bash -c \
+  ". '$LIB' && unset -f workflow_config_guest_active && refuse_if_guest gate-test" 2>&1)
+rc=$?
+if [ "$rc" -eq 1 ] && echo "$out" | grep -q "workflow_config_guest_active"; then
+  pass "missing guest check: fails closed (exit 1, stderr names the function)"
+else
+  fail "missing guest check: fails closed" "rc=$rc out=$out"
+fi
+rm -rf "$proj"
+
 # ---------------------------------------------------------------------------
 # Wire-in text-presence checks
 # ---------------------------------------------------------------------------
