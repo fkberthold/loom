@@ -434,6 +434,15 @@ assert_flat "onboarder stays read-only (reports fingerprint, skill writes)" \
   "$AGENT_FILE" 'Read-only .{1,4} you report the detected fingerprint'
 
 # =====================================================================
+# language.runtime probes script/ then scripts/ (loom-tw0a)
+# =====================================================================
+echo "language.runtime bash detection (loom-tw0a)"
+assert_flat "onboarder language.runtime checks script/ then scripts/" \
+  "$AGENT_FILE" 'a `script/` or `scripts/` dir with `\*\.sh` and no other marker'
+assert_flat "SKILL language.runtime checks script/ then scripts/" \
+  "$SKILL_FILE" 'a `<root>/script/` or `<root>/scripts/` directory containing `\*\.sh` and no other language marker'
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo ""

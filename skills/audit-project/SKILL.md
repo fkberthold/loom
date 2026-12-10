@@ -2205,8 +2205,8 @@ The detection heuristics (all filesystem-marker based, relative to
 - **`language.runtime`** — `<root>/Cargo.toml` → `rust`;
   `<root>/go.mod` → `go`; any of `pyproject.toml` / `setup.py` /
   `setup.cfg` / `requirements*.txt` → `python`; `<root>/package.json`
-  (with a non-`none` package_manager) → `node`; a `<root>/scripts/`
-  directory containing `*.sh` and no other language marker → `bash`;
+  (with a non-`none` package_manager) → `node`; a `<root>/script/` or
+  `<root>/scripts/` directory containing `*.sh` and no other language marker → `bash`;
   otherwise `unknown` (polyglot or undetected — never guess).
   `language.version` is left EMPTY (version pins are a human choice,
   not a filesystem signal).
