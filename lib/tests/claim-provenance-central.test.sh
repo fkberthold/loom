@@ -115,6 +115,21 @@ check "check works without scripts/ beside it" "printf '%s' \"\$o_out\" | grep -
 check "check imports nothing outside plugin" \
   "! grep -nE 'import subprocess|\"(scripts|hooks|lib)\"' $LOOM_ROOT/plugin/checks/35-claim-provenance.py $LOOM_ROOT/plugin/guards/provenance.py"
 
+echo "== bounds"
+BIG="$TMP/big.jsonl"
+{
+  rec_text "Old claim [go test -run Ancient -> ok]."
+  for n in 1 2 3 4 5 6 7 8 9 10; do rec_text "Plain reply $n."; done
+} > "$BIG"
+out="$(run_check "$BIG")"
+check "only the last 10 final replies are read" "[ -z \"\$out\" ]"
+awk 'BEGIN{for(i=0;i<20000;i++) printf "[x%d -> y] ", i}' > "$TMP/reply.txt"
+jq -nc --rawfile t "$TMP/reply.txt" '{type:"assistant",message:{content:[{type:"text",text:$t}]}}' > "$TMP/slots.jsonl"
+start=$SECONDS
+out="$(run_check "$TMP/slots.jsonl")"; rc=$?
+check "a reply with 20000 slots finishes fast and exits 0" \
+  "[ $rc -eq 0 ] && [ $((SECONDS - start)) -le 5 ] && [ \$(printf '%s\n' \"\$out\" | grep -c '^Provenance:') -eq 6 ]"
+
 echo
 echo "RESULTS: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

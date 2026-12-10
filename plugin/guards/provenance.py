@@ -14,6 +14,7 @@ Rules, matching the script:
   a substring of the session's tool-call commands passes.
 - INFERRED markers and file citations are never reported.
 """
+import collections
 import json
 import re
 
@@ -28,21 +29,9 @@ RE_TRIPLE_FIELD = re.compile(r"^\s*(valid_from|source_closet|evidence)\s*:")
 RE_WHY = re.compile(r"^\s*\*Why\*")
 RE_PUNCT_ONLY = re.compile(r"^[\s!-/:-@\[-`{-~]*$")
 
-
-def read_records(path):
-    out = []
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                try:
-                    obj = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(obj, dict):
-                    out.append(obj)
-    except OSError:
-        pass
-    return out
+# Bounds, so one huge transcript or one pathological reply stays cheap.
+MAX_REPLY_CHARS = 100 * 1024
+MAX_SLOTS = 200
 
 
 def _blocks(rec):
@@ -51,33 +40,40 @@ def _blocks(rec):
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
-def command_blob(records):
+def read_transcript(path):
+    """(tool-call commands, last 10 final replies), streamed line by line.
+
+    Memory stays at the commands plus 10 capped replies, whatever the file size.
+    """
     cmds = []
-    for r in records:
-        if r.get("type") != "assistant":
-            continue
-        for b in _blocks(r):
-            if b.get("type") == "tool_use":
+    replies = collections.deque(maxlen=LAST_REPLIES)
+    try:
+        f = open(path, encoding="utf-8", errors="replace")
+    except OSError:
+        return cmds, []
+    with f:
+        for line in f:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or rec.get("type") != "assistant":
+                continue
+            blocks = _blocks(rec)
+            tool_uses = [b for b in blocks if b.get("type") == "tool_use"]
+            for b in tool_uses:
                 inp = b.get("input")
                 c = inp.get("command") if isinstance(inp, dict) else None
                 if isinstance(c, str):
                     cmds.append(c)
-    return "\n".join(cmds)
+            if tool_uses:
+                continue
+            texts = [b.get("text") if isinstance(b.get("text"), str) else ""
+                     for b in blocks if b.get("type") == "text"]
+            if texts:
+                replies.append("\n".join(texts)[:MAX_REPLY_CHARS])
+    return cmds, list(replies)
 
-
-def final_replies(records):
-    out = []
-    for r in records:
-        if r.get("type") != "assistant":
-            continue
-        blocks = _blocks(r)
-        if any(b.get("type") == "tool_use" for b in blocks):
-            continue
-        texts = [b.get("text") if isinstance(b.get("text"), str) else ""
-                 for b in blocks if b.get("type") == "text"]
-        if texts:
-            out.append("\n".join(texts))
-    return out[-LAST_REPLIES:]
 
 
 def _clean_slot(s):
@@ -109,7 +105,7 @@ def _strip_slots(s):
 def _scan_brackets(line):
     payloads, claims = [], []
     rest = line
-    while True:
+    while len(payloads) < MAX_SLOTS:
         m = RE_SLOT.search(rest)
         if not m:
             break
@@ -185,7 +181,10 @@ def unsourced(reply, blob):
     lines = reply.rstrip("\n").split("\n")
     misses = []
     in_fence = False
+    slots = 0
     for i, line in enumerate(lines):
+        if slots >= MAX_SLOTS:
+            break
         if RE_FENCE.match(line):
             in_fence = not in_fence
             continue
@@ -201,6 +200,7 @@ def unsourced(reply, blob):
             payload = _clean_slot(payload)
             if not payload:
                 continue
+            slots += 1
             if not claim and bracket:
                 claim = _prose_header(lines, i)
             if RE_INFERRED.match(payload):
@@ -212,10 +212,10 @@ def unsourced(reply, blob):
 
 
 def nudge_lines(transcript_path):
-    records = read_records(transcript_path)
-    blob = command_blob(records)
+    cmds, replies = read_transcript(transcript_path)
+    blob = "\n".join(cmds)
     lines = []
-    for reply in final_replies(records):
+    for reply in replies:
         for claim, cmd in unsourced(reply, blob):
             lines.append(
                 "Provenance: a reply cited a command with no matching tool call: "
