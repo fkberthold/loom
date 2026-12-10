@@ -303,6 +303,105 @@ else
   fail "positive case (echo redirect): echo \"x\" > docs/y SHOULD count as a build target" "exit $?; reason: $out"
 fi
 
+# --- loom-d061: the .gitignore scan is anchored, not recursive ---------
+# A stale agent worktree under .claude/worktrees/ carries its own
+# .gitignore with /docs/. The project root's docs/ is hand-written, so
+# that file must not turn the verdict into GENERATED.
+echo "==> loom-d061: nested worktree .gitignore must not count"
+TMP_WT="$(mktemp -d)"
+mkdir -p "$TMP_WT/docs" "$TMP_WT/.claude/worktrees/agent-abc"
+echo "# hand-written" >"$TMP_WT/docs/index.md"
+printf '*.pyc\n' >"$TMP_WT/.gitignore"
+printf '/docs/\n' >"$TMP_WT/.claude/worktrees/agent-abc/.gitignore"
+
+out=$(bash "$DETECTOR" "$TMP_WT" 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then
+  pass "d061: worktree .gitignore with /docs/ does not make root docs/ generated"
+else
+  fail "d061: nested worktree .gitignore leaked into the verdict" "rc=$rc reason: $out"
+fi
+
+# The root .gitignore still counts.
+printf '/docs/\n' >>"$TMP_WT/.gitignore"
+out=$(bash "$DETECTOR" "$TMP_WT" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q "$TMP_WT/.gitignore"; then
+  pass "d061: root .gitignore with /docs/ still detected, and named"
+else
+  fail "d061: root .gitignore should be detected" "rc=$rc reason: $out"
+fi
+
+# $GIT_DIR/info/exclude counts.
+TMP_EXC="$(mktemp -d)"
+mkdir -p "$TMP_EXC/docs"
+echo "# x" >"$TMP_EXC/docs/index.md"
+git -C "$TMP_EXC" init -q 2>/dev/null
+printf '/docs/\n' >>"$TMP_EXC/.git/info/exclude"
+out=$(bash "$DETECTOR" "$TMP_EXC" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "d061: info/exclude with /docs/ detected"
+else
+  fail "d061: info/exclude should be detected" "rc=$rc reason: $out"
+fi
+
+# core.excludesFile counts (isolated from the real global config).
+TMP_GLOB="$(mktemp -d)"
+mkdir -p "$TMP_GLOB/docs"
+echo "# x" >"$TMP_GLOB/docs/index.md"
+git -C "$TMP_GLOB" init -q 2>/dev/null
+printf '/docs/\n' >"$TMP_GLOB/global-ignore"
+printf '[core]\n\texcludesFile = %s/global-ignore\n' "$TMP_GLOB" >"$TMP_GLOB/gitconfig"
+out=$(GIT_CONFIG_GLOBAL="$TMP_GLOB/gitconfig" bash "$DETECTOR" "$TMP_GLOB" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "d061: core.excludesFile with /docs/ detected"
+else
+  fail "d061: core.excludesFile should be detected" "rc=$rc reason: $out"
+fi
+rm -rf "$TMP_WT" "$TMP_EXC" "$TMP_GLOB"
+
+# --- loom-zqss: optional second arg names the docs dir to check --------
+# tla-puzzles shape: docs/ is build output (gitignored), module-docs/ is
+# the authored source. The detector must judge module-docs/ on its own.
+echo "==> loom-zqss: <docs-dir> argument"
+TMP_TARGET="$(mktemp -d)"
+mkdir -p "$TMP_TARGET/docs" "$TMP_TARGET/module-docs"
+echo "# built" >"$TMP_TARGET/docs/index.md"
+echo "# authored" >"$TMP_TARGET/module-docs/index.md"
+printf '/docs/\n' >"$TMP_TARGET/.gitignore"
+
+if bash "$DETECTOR" "$TMP_TARGET" >/dev/null 2>&1; then
+  pass "zqss: default docs/ is still judged generated"
+else
+  fail "zqss: default docs/ should be judged generated (gitignored)"
+fi
+
+out=$(bash "$DETECTOR" "$TMP_TARGET" module-docs 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then
+  pass "zqss: authored module-docs/ is not generated even when docs/ is"
+else
+  fail "zqss: authored module-docs/ should exit 1" "rc=$rc reason: $out"
+fi
+
+printf '/module-docs/\n' >>"$TMP_TARGET/.gitignore"
+if out=$(bash "$DETECTOR" "$TMP_TARGET" module-docs 2>&1); then
+  pass "zqss: gitignored module-docs/ is judged generated"
+else
+  fail "zqss: gitignored module-docs/ should be generated" "reason: $out"
+fi
+
+bash "$DETECTOR" "$TMP_TARGET" nonexistent >/dev/null 2>&1; rc=$?
+if [ "$rc" -ne 1 ]; then
+  fail "zqss: missing target dir should exit 1" "rc=$rc"
+else
+  pass "zqss: missing target dir is not generated"
+fi
+
 echo
+if grep -q -- "--target <dir>" "$LOOM_ROOT/skills/docs-scaffold/SKILL.md" && grep -q -- "--target <dir>" "$LOOM_ROOT/commands/docs-scaffold.md"; then
+  pass "zqss: SKILL.md and the command both document --target <dir>"
+else
+  fail "zqss: --target <dir> missing from SKILL.md or commands/docs-scaffold.md"
+fi
+
+rm -rf "$TMP_TARGET"
 echo "Tests: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]
