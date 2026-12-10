@@ -1174,6 +1174,38 @@ class PathFormsTest(unittest.TestCase):
         for ok in ("X=.claude; rm $X/r.yaml", 'echo x > "$D/.claude/$F"'):
             self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
 
+    def test_special_parameters_and_heredoc_code_pass(self):
+        # loom-6518.10 live false denies. $? and the other special parameters
+        # are never a path, and a regex's bare `$` isn't a variable.
+        R = "/home/fkberthold/repos/loom"
+        W = "cd " + R + "/.worktrees/w4 && "
+        for ok in ("echo rc=$?", "ls; echo $?", "bash lib/tests/x.test.sh </dev/null; echo rc=$?",
+                   "cd /tmp/w && bash t.sh </dev/null; echo rc=$?", "echo $HOME",
+                   "bash x.sh </dev/null", 'echo "rc=$?"', "echo $# $$ $! $- $0 $1 $9 $* $@",
+                   "echo ${?} ${#} ${$} ${!} ${-} ${0} ${*} ${@}",
+                   W + "python3 - <<'EOF'\np='lib/tests/loom-mine-history.test.sh'\n"
+                   "s=open(p).read()\nold='''if printf '%s' \"$*\" | grep -qi 'narrative arc' "
+                   "\\\\\n   && [ -n \"$x\" ]; then'''\nnew=old.replace('a','b')\n"
+                   "open(p,'w').write(s.replace(old,new))\nEOF",
+                   W + "bash lib/tests/wing-rule-pointers.test.sh </dev/null; echo rc=$?; "
+                   "sed -n 1,8p templates/design-doc/DESIGN-DOC.md.template",
+                   W + "python3 - <<'EOF'\nimport re\nR=\"The project wing is the repo's base name "
+                   "in lowercase, with `-` turned to `_`, unless `mempalace.yaml` says.\"\n"
+                   "p='skills/x/SKILL.md'\ns=open(p).read()\n"
+                   "s=re.sub(r'^The project wing.*$', R, s, flags=re.M)\nopen(p,'w').write(s)\nEOF",
+                   W + "python3 - <<'EOF' 2>/dev/null || echo nopy\nEOF\n"
+                   "sed -i 's|^  for var in \\$vars; do|  for var in $(printf \"%s\\\\n\" $vars "
+                   "\\| sort -u); do|' lib/tests/x.test.sh",
+                   W + "for t in audit-a*-flags bead-x; do bash lib/tests/${t%.test.sh}.test.sh "
+                   "</dev/null >/dev/null 2>&1; echo \"$t $?\"; done",
+                   "echo \"LIVE FALSE DENY: '\\$?' and python heredocs.\" >> /tmp/claude/notes.txt"):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+        F = ".claude/requirements.yaml"
+        for bad in ("set -- " + F + "; rm \"$1\"", "set -- .claude/r*; rm $1",
+                    "rm .claude/r$?*", "echo x > .claude/$#requirements.yaml",
+                    "cat " + F + "; rm $_"):
+            self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
+
     def test_long_cd_chain_and_deep_braces_stay_fast(self):
         # loom-6518.10 review F2 and F3. Past 64 folders the cwd is unknown,
         # and brace nesting too deep to expand counts as naming the record.
