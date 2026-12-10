@@ -36,6 +36,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 
@@ -64,10 +65,14 @@ ACCEPTED = "Loom took .claude/requirements.yaml as it is now as the approved rec
 REJECTED = ("Loom put back the approved .claude/requirements.yaml. The changed text "
             "is in .claude/requirements.yaml.loom-displaced.")
 NO_SOURCE = ("Loom has no approved copy of .claude/requirements.yaml to put back, "
-             "since its baseline was deleted or edited. Restore the record with git "
-             "yourself, then type \"accept record change\".")
-BOTH = ("The prompt says both \"accept record change\" and \"reject record change\", "
-        "so Loom changed nothing. Type one of them.")
+             "since its baseline was deleted or edited. Owner: run "
+             "`! git checkout <ref> -- .claude/requirements.yaml` with the commit you "
+             "trust, then type \"accept record change\".")
+NONE_PENDING = "Loom has no pending record change, so there's nothing to settle."
+LATER = ("Loom saw your answer and will settle the record change at the agent's next "
+         "tool call.")
+# The owner's whole prompt is the phrase, with an optional trailing period.
+VERB = re.compile(r"(accept|reject) record change\.?", re.I)
 
 
 def _home():
@@ -250,8 +255,11 @@ def _flag(repo_key, path, kind, ref, data):
         _text(ref[1] if ref else None), _text(data),
         "approved/.claude/requirements.yaml", "now/.claude/requirements.yaml"))
     _write(diff, (head + (body or "# The record is now missing.\n")).encode())
-    _write(js, json.dumps({"kind": kind, "observed": _sha(data),
-                           "baseline": ref[0] if ref else None, "diff": diff}).encode())
+    old = pending(repo_key, path) or {}
+    t = old.get("t") if old.get("observed") == _sha(data) else None
+    _write(js, json.dumps({"kind": kind, "observed": _sha(data), "path": path,
+                           "baseline": ref[0] if ref else None, "diff": diff,
+                           "t": t or time.time()}).encode())
     return diff
 
 
@@ -265,7 +273,7 @@ def status(path, repo, repo_key, own=None, after_call=False):
     data = _read(path)
     cur = _sha(data)
     if st == "none":
-        if (after_call or _ever(repo_key, path)
+        if (after_call or _ever(repo_key, path) or pending(repo_key, path)
                 or data != snapshot.committed(path)):
             st = "tampered"
         else:
@@ -286,6 +294,13 @@ def status(path, repo, repo_key, own=None, after_call=False):
                 _remove(p)
                 _clear(repo_key, path)
                 return None
+        # A record some approved change already made, in this checkout or
+        # another worktree of the repo, as when central merges a worker's
+        # approved Edit.
+        if cur is not None and cur in _history(repo, repo_key):
+            save(path, repo, repo_key, data, hist + [cur])
+            _clear(repo_key, path)
+            return None
     return BLOCK % _flag(repo_key, path, st if st == "tampered" else "mismatch", w, data)
 
 
@@ -300,44 +315,71 @@ def pending(repo_key, path):
 
 # ------------------------------------------------------------------ events
 
-def pre(payload, repo_key):
-    """Every PreToolUse. Returns ("deny" | "context", line) or None."""
-    path, repo = locate(payload.get("cwd") or os.getcwd())
-    if path is None:
-        return None
-    line = status(path, repo, repo_key)
-    if line is None:
-        return None
-    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line
+def _paths(repo, repo_key):
+    """Every record Loom has a baseline or a pending state for in this repo,
+    worktrees included. The state folder is per repo, keyed by its main
+    checkout."""
+    out = []
+    for sub in ("baseline", "record-pending"):
+        d = os.path.join(_state(repo_key), sub)
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            if not n.endswith(".json"):
+                continue
+            try:
+                p = json.loads(_read(os.path.join(d, n)).decode("utf-8")).get("path")
+            except (OSError, ValueError, AttributeError):
+                continue
+            if isinstance(p, str) and p not in out and os.path.isdir(os.path.dirname(
+                    os.path.dirname(p))):
+                r = state.find_repo(os.path.dirname(os.path.dirname(p)))
+                if r is not None and r.common_dir == repo.common_dir:
+                    out.append(p)
+    return out
 
 
-def post(payload, repo_key):
-    """PostToolUse and PostToolUseFailure. Returns report lines."""
-    path, repo = locate(payload.get("cwd") or os.getcwd())
-    if path is None:
-        return []
-    line = status(path, repo, repo_key, own=payload, after_call=True)
-    return [line] if line else []
+def _history(repo, repo_key):
+    """Every sha an approved change made to a record in this repo."""
+    seen = set()
+    for p in _paths(repo, repo_key):
+        st, w = load(p, repo, repo_key)
+        if st == "ok":
+            seen.update(w[2])
+    return seen
 
 
-def owner_reply(payload, repo_key):
-    """UserPromptSubmit. The owner's typed words settle a pending change.
-    Returns a context line, or None."""
-    prompt = payload.get("prompt")
-    if not isinstance(prompt, str):
+def _verb(text):
+    m = VERB.fullmatch(" ".join(text.split())) if isinstance(text, str) else None
+    return m.group(1).lower() if m else None
+
+
+def _owner_said(transcript, since):
+    """The verb in the owner's latest typed prompt, when it came after since."""
+    if not transcript:
         return None
-    low = " ".join(prompt.lower().split())
-    has_a, has_r = ACCEPT in low, REJECT in low
-    if not (has_a or has_r):
+    try:
+        import owner
+        last = None
+        for row in owner.owner_entries(transcript):
+            last = row
+    except Exception:
         return None
-    path, repo = locate(payload.get("cwd") or os.getcwd())
-    if path is None or status(path, repo, repo_key) is None:
+    if last is None or last[0] is None or last[0].timestamp() <= since:
         return None
-    if has_a and has_r:
-        return BOTH
+    return _verb(last[1])
+
+
+def _transcript(payload):
+    return os.environ.get("LOOM_TRANSCRIPT") or payload.get("transcript_path") or ""
+
+
+def _settle_one(path, repo, repo_key, verb):
     st, w = load(path, repo, repo_key)
     data = _read(path)
-    if has_a:
+    if verb == "accept":
         hist = w[2] if st == "ok" else []
         save(path, repo, repo_key, data, hist + ([_sha(data)] if data is not None else []))
         _clear(repo_key, path)
@@ -357,6 +399,74 @@ def owner_reply(payload, repo_key):
     _clear(repo_key, path)
     _log(repo_key, {"note": "owner-reject", "record": _k(path)})
     return REJECTED
+
+
+def settle(repo, repo_key, transcript, verb=None):
+    """Settle each pending record in the repo the owner answered after it was
+    flagged. verb, when given, must match what the owner typed. Returns
+    (lines, how many were pending)."""
+    lines, waiting = [], 0
+    for path in _paths(repo, repo_key):
+        r = state.find_repo(os.path.dirname(os.path.dirname(path)))
+        if r is None or status(path, r, repo_key) is None:
+            continue
+        waiting += 1
+        said = _owner_said(transcript, (pending(repo_key, path) or {}).get("t", time.time()))
+        if said is None or (verb is not None and said != verb):
+            continue
+        line = _settle_one(path, r, repo_key, said)
+        if line not in lines:
+            lines.append(line)
+    return lines, waiting
+
+
+def pre(payload, repo_key):
+    """Every PreToolUse. Returns ("deny" | "context", line) or None."""
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None:
+        return None
+    line = status(path, repo, repo_key)
+    if line is None:
+        return None
+    # The owner may have answered in a prompt whose hook ran before the
+    # transcript held it.
+    settled, _ = settle(repo, repo_key, _transcript(payload))
+    if settled:
+        line = status(path, repo, repo_key)
+        if line is None:
+            return "context", " ".join(settled)
+    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line
+
+
+def post(payload, repo_key):
+    """PostToolUse and PostToolUseFailure. Returns report lines."""
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None:
+        return []
+    line = status(path, repo, repo_key, own=payload, after_call=True)
+    return [line] if line else []
+
+
+def owner_reply(payload, repo_key):
+    """UserPromptSubmit. The owner's typed words settle pending changes in
+    this repo, worktrees included. Returns a context line, or None.
+
+    Only a prompt that is exactly the phrase counts, from a payload with no
+    agent_id, when the transcript's latest typed owner row says it too. A turn
+    Claude Code starts on its own, like a task notification, writes no typed
+    row."""
+    if payload.get("agent_id"):
+        return None
+    verb = _verb(payload.get("prompt"))
+    if verb is None:
+        return None
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None:
+        return None
+    lines, waiting = settle(repo, repo_key, _transcript(payload), verb)
+    if lines:
+        return " ".join(lines)
+    return LATER if waiting else NONE_PENDING
 
 
 def _exclude(repo):

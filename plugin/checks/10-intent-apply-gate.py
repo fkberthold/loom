@@ -108,7 +108,8 @@ def committed(path):
         return {}
 
 
-def check_edit(tool, inp, cwd, transcript, payload=None):
+def check_edit(tool, inp, cwd, transcript):
+    """Raise Deny, or return (text, path) for an edit the gate allows."""
     path = inp.get("file_path")
     if not isinstance(path, str) or not path:
         raise Deny(REBUILD)
@@ -118,8 +119,6 @@ def check_edit(tool, inp, cwd, transcript, payload=None):
     text = gate.after_text(tool, inp, current)
     if text is None:
         raise Deny(REBUILD)
-    if payload is not None:
-        expect(payload, text, path)
     try:
         after = parse(text)
     except record.RecordError as e:
@@ -143,7 +142,7 @@ def check_edit(tool, inp, cwd, transcript, payload=None):
         raise Deny(e.line)
     keys = gate.anchor_changes(before, after)
     if not changes and not keys:
-        return
+        return text, path
     # Read the current transcript once for every check below.
     t = owner.Transcript(transcript)
     line = (gate.verify_all(changes, t)
@@ -151,11 +150,12 @@ def check_edit(tool, inp, cwd, transcript, payload=None):
             or gate.verify_anchor_order(after, changes, t))
     if line:
         raise Deny(line)
+    return text, path
 
 
 def expect(payload, text, path):
-    """Leave the baseline note for this call. A grant can carry a denied call
-    through, so the note goes down whether or not the gate allows."""
+    """Leave the baseline note for this call: the sha an allowed Edit will
+    leave, or "any" for a denied Bash call the owner may grant."""
     import hashlib
     from guards import record_guard
     sha = "any" if text is None else hashlib.sha256(
@@ -191,7 +191,10 @@ def inspect(payload):
     if worker:
         raise Deny(WORKER)
     load()
-    check_edit(tool, inp, cwd, os.environ.get("LOOM_TRANSCRIPT", ""), payload)
+    text, path = check_edit(tool, inp, cwd, os.environ.get("LOOM_TRANSCRIPT", ""))
+    # Only an allowed Edit leaves its note. A denied one's bytes, written by
+    # another route, then stay pending (third review, 1).
+    expect(payload, text, path)
 
 
 def main():

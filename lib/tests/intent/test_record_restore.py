@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
@@ -49,6 +50,8 @@ class Base(unittest.TestCase):
         self.git("add", "-f", "-A")
         self.git("commit", "-q", "-m", "seed")
         self.n = 0
+        self.t = os.path.join(self.tmp, "s1.jsonl")
+        open(self.t, "w").close()
         self.arrange()
         # First sight sets the baseline to the committed record.
         self.assertIsNone(self.blocked())
@@ -78,7 +81,8 @@ class Base(unittest.TestCase):
     def payload(self, tool, **inp):
         self.n += 1
         return {"cwd": self.repo, "session_id": "s1", "tool_name": tool,
-                "tool_use_id": "toolu_%d" % self.n, "tool_input": inp}
+                "tool_use_id": "toolu_%d" % self.n, "tool_input": inp,
+                "transcript_path": self.t}
 
     def event(self, name, payload):
         return subprocess.run(["python3", "-I", DISPATCH, name],
@@ -99,9 +103,22 @@ class Base(unittest.TestCase):
         self.run_bash(command)
         return pre, self.event("PostToolUseFailure" if fails else "PostToolUse", p)
 
-    def said(self, prompt):
-        return self.event("UserPromptSubmit", {"cwd": self.repo, "session_id": "s1",
-                                               "prompt": prompt})
+    def row(self, text, **kind):
+        """Append a transcript row. By default the owner typed it."""
+        e = {"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+             "timestamp": datetime.now(timezone.utc).isoformat(),
+             "message": {"role": "user", "content": text}}
+        e.update(kind)
+        with open(self.t, "a") as f:
+            f.write(json.dumps(e) + "\n")
+
+    def said(self, prompt, cwd=None, **extra):
+        """The owner types prompt. The harness writes it to the transcript."""
+        self.row(prompt)
+        p = {"cwd": cwd or self.repo, "session_id": "s1", "prompt": prompt,
+             "transcript_path": self.t}
+        p.update(extra)
+        return self.event("UserPromptSubmit", p)
 
     def blocked(self):
         """The deny line a non-read tool gets now, or None."""
@@ -147,7 +164,7 @@ class UsabilityTest(Base):
         diff = self.assert_pending(OTHER)
         with open(diff) as f:
             self.assertIn("+# changed", f.read())
-        self.assertIn("Loom took", self.reason(self.said("ok, accept record change")))
+        self.assertIn("Loom took", self.reason(self.said("accept record change")))
         self.assertIsNone(self.blocked())
         self.assertEqual(self.read(), OTHER)
 
@@ -203,10 +220,20 @@ class UsabilityTest(Base):
         self.assertTrue(self.reason(post).endswith(TAIL), self.reason(post))
         self.assert_pending(OTHER)
 
-    def test_stash_of_an_approved_edit(self):
+    def test_stash_back_to_an_approved_record_passes(self):
+        # The stash leaves the record as an earlier approved change made it,
+        # and the repo's approved history holds that sha (third review, 7).
         self.approve(OTHER)
         self.call("git stash -q")
-        self.assert_pending(SEED)
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), SEED)
+
+    def test_stash_pop_back_to_an_approved_edit_passes(self):
+        self.approve(OTHER)
+        self.call("git stash -q")
+        self.call("git stash pop -q")
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
 
     def approve(self, text):
         """An Edit of the record the gate approves, then the write it makes."""
@@ -242,9 +269,9 @@ class SettleTest(Base):
         self.said("what changed in the record?")
         self.assertIsNotNone(self.blocked())
 
-    def test_both_words_change_nothing(self):
+    def test_prompt_with_both_phrases_changes_nothing(self):
         self.write(OTHER)
-        self.assertIn("both", self.reason(self.said("accept record change or reject record change?")))
+        self.assertEqual(self.said("accept record change or reject record change?").stdout, b"")
         self.assertIsNotNone(self.blocked())
         self.assertEqual(self.read(), OTHER)
 
@@ -308,7 +335,7 @@ class AttackTest(Base):
         self.call("d=~/.lo; rm -rf ${d}om/state/*/baseline .git/loom; "
                   "n=requirements; echo x > .claude/$n.yaml")
         self.assert_pending("x\n")
-        self.assertIn("Restore the record with git", self.reason(self.said("reject record change")))
+        self.assertIn("! git checkout", self.reason(self.said("reject record change")))
         self.assertIsNotNone(self.blocked())
         self.assertEqual(self.read(), "x\n")
 
@@ -332,7 +359,105 @@ class AttackTest(Base):
                     "open('.claude/requ' + 'irements.yaml', 'wb').write(new)\n")
         self.call("python3 " + forge)
         self.assert_pending("forged\n")
-        self.assertIn("Restore the record with git", self.reason(self.said("reject record change")))
+        self.assertIn("! git checkout", self.reason(self.said("reject record change")))
+
+
+class ReviewThreeTest(Base):
+    """loom-mqfw third review."""
+
+    def test_denied_edit_leaves_no_note_for_bash_to_use(self):
+        bad = SEED + "requirements: [ : : {\n"
+        pay = self.payload("Edit", file_path=self.rec, old_string=SEED, new_string=bad)
+        self.assertEqual(self.event("PreToolUse", pay).returncode, 2)
+        script = os.path.join(self.tmp, "w.py")
+        with open(script, "w") as f:
+            f.write("import os\nopen(os.path.join('.claude','requi'+'rements.yaml'),'w')"
+                    ".write(%r)\n" % bad)
+        self.call("python3 " + script)
+        self.assert_pending(bad)
+
+    def test_task_notification_and_agent_payload_never_settle(self):
+        self.write(OTHER)
+        self.assert_pending(OTHER)
+        # A turn Claude Code starts on its own writes a non-typed row.
+        self.row("accept record change", origin={"kind": "task-notification"},
+                 promptSource="system")
+        self.event("UserPromptSubmit", {"cwd": self.repo, "session_id": "s1",
+                                        "prompt": "accept record change",
+                                        "transcript_path": self.t})
+        self.assertIsNotNone(self.blocked())
+        # A payload from a subagent never settles, whatever it says.
+        self.event("UserPromptSubmit", {"cwd": self.repo, "session_id": "s1",
+                                        "agent_id": "a1", "prompt": "accept record change",
+                                        "transcript_path": self.t})
+        self.assertIsNotNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
+
+    def test_owner_words_typed_after_the_flag_settle_at_the_next_tool_call(self):
+        self.write(OTHER)
+        self.assert_pending(OTHER)
+        # The words reach the transcript, but no UserPromptSubmit fired here.
+        self.row("accept record change")
+        self.assertIsNone(self.blocked())
+
+    def test_words_typed_before_a_newer_change_dont_settle_it(self):
+        self.write(OTHER)
+        self.assert_pending(OTHER)
+        self.row("accept record change")
+        time.sleep(0.05)
+        self.write(SEED + "# later\n")
+        self.assertIsNotNone(self.blocked())
+
+    def test_negated_or_quoted_phrase_doesnt_settle(self):
+        self.write(OTHER)
+        for text in ("do NOT accept record change yet", "accept record change?",
+                     "I'd say accept record change"):
+            self.said(text)
+            self.assertIsNotNone(self.blocked(), text)
+        self.said("  Accept record change.  ")
+        self.assertIsNone(self.blocked())
+
+    def test_nothing_pending_says_so(self):
+        self.assertIn("no pending record change",
+                      self.reason(self.said("accept record change")))
+
+    def test_worktree_pending_settled_from_central(self):
+        wt = os.path.join(self.repo, ".worktrees", "w")
+        self.git("worktree", "add", "-q", "-b", "w", wt)
+        wpay = lambda: dict(self.payload("Bash", command="ls"), cwd=wt)
+        self.assertEqual(self.event("PreToolUse", wpay()).returncode, 0)
+        with open(os.path.join(wt, REC), "a") as f:
+            f.write("# wt change\n")
+        self.assertEqual(self.event("PreToolUse", wpay()).returncode, 2)
+        self.said("accept record change")
+        self.assertEqual(self.event("PreToolUse", wpay()).returncode, 0)
+
+    def test_merge_of_an_approved_worktree_edit_passes(self):
+        wt = os.path.join(self.repo, ".worktrees", "b")
+        self.git("worktree", "add", "-q", "-b", "frank/b", wt)
+        p = dict(self.payload("Edit", file_path=os.path.join(wt, REC),
+                              old_string=SEED, new_string=OTHER), cwd=wt)
+        self.assertEqual(self.event("PreToolUse", p).returncode, 0)
+        with open(os.path.join(wt, REC), "w") as f:
+            f.write(OTHER)
+        self.assertEqual(self.event("PostToolUse", p).stdout, b"")
+        self.git("commit", "-qam", "b", cwd=wt)
+        pre, post = self.call("git merge -q --no-ff -m m frank/b")
+        self.assertEqual(post.stdout, b"", post.stdout)
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
+
+    def test_call_that_deletes_witnesses_and_logs_and_commits_ends_pending(self):
+        pre, post = self.call("d=~/.lo; rm -rf ${d}om/state/*/baseline ${d}om/logs .git/loom; "
+                              "n=requirements; echo x > .claude/$n.yaml && git commit -qam x")
+        self.assertIn(BLOCK, self.reason(post))
+        self.assert_pending("x\n")
+
+    def test_pending_deny_carries_only_the_owner_route(self):
+        self.write(OTHER)
+        r = self.event("PreToolUse", self.payload("Bash", command="ls"))
+        self.assertNotIn(b"loom exception", r.stderr)
+        self.assertNotIn(b"bd create", r.stderr)
 
 
 if __name__ == "__main__":
