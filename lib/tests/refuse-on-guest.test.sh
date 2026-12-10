@@ -19,6 +19,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 LIB="$LOOM_ROOT/lib/refuse-on-guest.sh"
 
 passed=0
@@ -127,7 +128,7 @@ rm -rf "$proj"
 
 # Tests 10-12: zsh sourcing (loom-gyz3). BASH_SOURCE is unset under zsh,
 # so the lib used to miss workflow-config.sh and fail open.
-if command -v zsh >/dev/null 2>&1; then
+if loom_test_require zsh; then
   proj=$(mk_project)
   activate_guest "$proj"
   out=$(cd "$proj" && zsh -c ". '$LIB' && refuse_if_guest zsh-test" 2>&1)
@@ -148,8 +149,6 @@ if command -v zsh >/dev/null 2>&1; then
     fail "zsh: inactive guest proceeds" "rc=$rc out=$out"
   fi
   rm -rf "$proj"
-else
-  echo "  SKIP: zsh not installed"
 fi
 
 # Test 12: fails closed when workflow_config_guest_active is undefined.

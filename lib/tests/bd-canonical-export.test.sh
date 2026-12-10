@@ -26,6 +26,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 CANON="$LOOM_ROOT/lib/bd-canonical-export.sh"
 
 passed=0
@@ -211,7 +212,7 @@ rm -f "$STUB"
 #    exercises the actual v1.0.2 binary that exhibits the flap.
 # ---------------------------------------------------------------------------
 echo "==> 6. INVARIANT against real bd (end-to-end, if available)"
-if command -v bd >/dev/null 2>&1; then
+if loom_test_require bd; then
   e1=$(bash "$CANON" 2>/dev/null)
   rc=$?
   if [ "$rc" -ne 0 ] || [ -z "$e1" ]; then
@@ -229,8 +230,6 @@ if command -v bd >/dev/null 2>&1; then
            "a live canonical export diverged from the first"
     fi
   fi
-else
-  echo "  SKIP: bd binary unavailable (end-to-end test)"
 fi
 
 # ---------------------------------------------------------------------------

@@ -24,6 +24,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 WRAP_UP_MD="$LOOM_ROOT/commands/wrap-up.md"
 
 passed=0
@@ -387,7 +388,7 @@ fi
 
 echo "==> 10. zsh portability: snippet runs cleanly under zsh"
 
-if command -v zsh >/dev/null 2>&1; then
+if loom_test_require zsh; then
   zout=$(cd "$LOOM_ROOT" && zsh -c "$(extract_snippet)" 2>&1); zrc=$?
   if [ "$zrc" -eq 0 ]; then
     pass "zsh: snippet exits 0"
@@ -399,8 +400,6 @@ if command -v zsh >/dev/null 2>&1; then
   else
     pass "zsh: no read-only-variable collision"
   fi
-else
-  echo "  SKIP: zsh not installed; cannot verify zsh portability"
 fi
 
 # ---------------------------------------------------------------------------

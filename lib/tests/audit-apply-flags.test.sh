@@ -168,7 +168,8 @@ printf '{"v":1,"mode":"full"}' >"$TMP_WF/.claude/workflow.json"
 
 # Round-trip: parse the file with python (only test dep available
 # everywhere) and verify the two fields.
-if command -v python3 >/dev/null 2>&1; then
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
+if loom_test_require python3; then
   if python3 -c "
 import json,sys
 d = json.load(open('$TMP_WF/.claude/workflow.json'))
@@ -178,8 +179,6 @@ sys.exit(0 if d.get('v') == 1 and d.get('mode') == 'full' else 1)
   else
     fail "workflow.json fixture round-trip"
   fi
-else
-  pass "workflow.json fixture written (python3 unavailable — skipping JSON parse)"
 fi
 
 # Spec compliance: the SKILL must say 'full' is the documented default.

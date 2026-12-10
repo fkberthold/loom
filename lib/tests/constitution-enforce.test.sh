@@ -52,6 +52,8 @@ export XDG_RUNTIME_DIR
 STUB_BIN=$(mktemp -d)
 cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
 chmod +x "$STUB_BIN/yq"
+# The yq stub fallback is intentional (loom-fu1p): the check under test
+# must work without yq, so a missing yq is not a test failure here.
 yq_path() {
   if [ -z "${LOOM_TEST_FORCE_YQ_STUB:-}" ] && command -v yq >/dev/null 2>&1; then
     echo "$PATH"

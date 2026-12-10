@@ -19,6 +19,21 @@
 
 set -u
 
+# --- tool preflight (loom-fu1p, loom-REQ-61) ---------------------------
+# A missing tool refuses the run. It never skips green. Opt out per tool
+# with LOOM_TEST_ALLOW_MISSING=<tool,...>. The list and install hints
+# live in lib/tests/tool-preflight.sh, shared with the test files so a
+# single file run directly refuses the same way.
+_preflight_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/tests/tool-preflight.sh"
+# shellcheck source=../lib/tests/tool-preflight.sh
+. "$_preflight_lib"
+if ! loom_tools_preflight mkdocs mkdocs-material mkdocs-include-markdown-plugin \
+    yq jq shellcheck bd git python3 zsh jsonschema pyyaml; then
+  echo "script/test: refusing to run, tools above are missing (or set LOOM_TEST_ALLOW_MISSING=<tool,...> for one run)" >&2
+  exit 1
+fi
+# --- end tool preflight ------------------------------------------------
+
 dir="${LOOM_TEST_DIR:-lib/tests}"
 
 # Resolve the default relative to the repo root so the script works from

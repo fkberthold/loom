@@ -31,6 +31,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 LIB="$LOOM_ROOT/lib/loom-script-resolve.sh"
 
 passed=0
@@ -115,7 +116,7 @@ rm -rf "$ROOT"
 #    Skipped (not failed) if shellcheck is not installed on this host.
 # ---------------------------------------------------------------------
 echo "==> shellcheck present + clean target → gated lint returns 0 (control)"
-if command -v shellcheck >/dev/null 2>&1; then
+if loom_test_require shellcheck; then
   SC_DIR="$(dirname "$(command -v shellcheck)")"
   ROOT2="$(mk_lint_project)"
   # Constrain the glob to the one clean file so the control is
@@ -131,8 +132,6 @@ if command -v shellcheck >/dev/null 2>&1; then
       "(rc=$RUN_RC; stderr='${RUN_ERR}')"
   fi
   rm -rf "$ROOT2"
-else
-  echo "  SKIP: shellcheck not installed on this host — positive control skipped"
 fi
 
 # ---------------------------------------------------------------------

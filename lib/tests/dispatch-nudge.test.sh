@@ -33,10 +33,8 @@ failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "SKIP: jq not available"
-  exit 0
-fi
+. "$(dirname "${BASH_SOURCE[0]}")/tool-preflight.sh"
+loom_test_require jq || exit 0
 
 # The hook resolves the state lib via $HOME/.claude/lib/ first, then
 # LOOM_TEST_LIB_DIR — point the latter at the repo copy.
@@ -350,7 +348,7 @@ rm -rf "$nocon"
 # 10b. Constitution with language.runtime: python → *.py source,
 #      test_*.py test. This is the exact liza_base shape the hook went
 #      100% dark on.
-if command -v yq >/dev/null 2>&1; then
+if loom_test_require yq; then
   pycon=$(mktemp -d); add_constitution "$pycon" "python"
   for p in \
     "palace/episodic_store.py:source" \
@@ -373,8 +371,6 @@ if command -v yq >/dev/null 2>&1; then
   [ "$got" = "other" ] && pass "python-constitution: pkg/thing.go → other (runtime consulted)" \
     || fail "python-constitution: pkg/thing.go → got '$got', want 'other'"
   rm -rf "$pycon"
-else
-  echo "  (skip: yq unavailable — constitution-driven cases)"
 fi
 
 # 10c. Constitution present but UNPARSEABLE → widened fallback still

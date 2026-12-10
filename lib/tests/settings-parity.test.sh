@@ -68,10 +68,8 @@ failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "SKIP: python3 not available (needed to build fixtures + parse JSON)"
-  exit 0
-fi
+. "$(dirname "${BASH_SOURCE[0]}")/tool-preflight.sh"
+loom_test_require python3 || exit 0
 
 # ----------------------------------------------------------------------
 # Helper: run install.sh --check-registration against explicit paths.
