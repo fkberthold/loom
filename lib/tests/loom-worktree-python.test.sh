@@ -28,10 +28,8 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 
 # Skip the whole suite if python3 isn't available — the wrapper
 # requires it and the failure-mode itself is python-specific.
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "SKIP: python3 not available"
-  exit 0
-fi
+. "$(dirname "${BASH_SOURCE[0]}")/tool-preflight.sh"
+loom_test_require python3 || exit 0
 
 # Build a fixture: a "main" repo with the project source AND a
 # simulated editable-install pointer (PYTHONPATH=$main) — plus a

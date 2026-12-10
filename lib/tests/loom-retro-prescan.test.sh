@@ -33,10 +33,8 @@ failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-if ! command -v jq >/dev/null 2>&1; then
-  echo "SKIP: jq not available"
-  exit 0
-fi
+. "$(dirname "${BASH_SOURCE[0]}")/tool-preflight.sh"
+loom_test_require jq || exit 0
 
 # ----------------------------------------------------------------------
 # Fixture builder — synthesizes a transcript dir with 10 sessions.

@@ -24,10 +24,11 @@ LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 passed=0
 failed=0
 
-if ! command -v mkdocs >/dev/null 2>&1; then
-  echo "SKIP: mkdocs not installed (install via 'pip install -r requirements.txt')"
-  exit 0
-fi
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
+# A missing mkdocs fails the run. It no longer skips green (loom-fu1p).
+loom_test_require mkdocs || exit 0
+loom_test_require mkdocs-material || exit 0
+loom_test_require mkdocs-include-markdown-plugin || exit 0
 
 cd "$LOOM_ROOT"
 

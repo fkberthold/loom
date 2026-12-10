@@ -17,6 +17,7 @@
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
 LIB="$LOOM_ROOT/lib/loom-bd-env.sh"
 # shellcheck source=/dev/null
 . "$LOOM_ROOT/lib/workflow-config.sh"
@@ -135,7 +136,7 @@ rm -rf "$repo"
 # Test 7: end-to-end — after a personal-beads guest setup, sourcing the env lib and
 # running `bd where` reports the external workspace, NOT the cwd's host
 # tracker (if any). This is the load-bearing assertion of the whole bead.
-if command -v bd >/dev/null 2>&1; then
+if loom_test_require bd; then
   repo=$(mk_repo_with_host_bd)
   HOME_BACKUP="$HOME"
   export HOME="$(mktemp -d)"
@@ -161,8 +162,6 @@ if command -v bd >/dev/null 2>&1; then
   rm -rf "$HOME"
   export HOME="$HOME_BACKUP"
   rm -rf "$repo"
-else
-  echo "  SKIP: bd binary unavailable (end-to-end test)"
 fi
 
 # Test 8: `loom_bd_env_apply` does not clobber an externally-set BEADS_DIR

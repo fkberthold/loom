@@ -75,6 +75,15 @@ install -m755 "shellcheck-${ver}/shellcheck" ~/.local/bin/shellcheck
 shellcheck --version   # confirm ~/.local/bin is on PATH
 ```
 
+`script/test` checks its tools before it runs any test file. It needs
+`mkdocs` (with `mkdocs-material` and `mkdocs-include-markdown-plugin`),
+mikefarah `yq` v4, `jq`, `shellcheck`, `bd`, `git`, `zsh`, `python3`
+and the python modules `jsonschema` and `pyyaml`. A missing tool fails
+the run with one `MISSING:` line per tool and its install command.
+A single test file run directly refuses the same way. To opt out for
+one run, name the tool, as in `LOOM_TEST_ALLOW_MISSING=zsh,yq`. The
+file `lib/tests/tool-preflight.sh` holds the list and the hints.
+
 The repo-root `.shellcheckrc` disables only `SC1091` (loom's dynamic
 helper sourcing, which shellcheck can't follow statically). Run the
 gate with `shellcheck --severity=warning hooks/*.sh lib/*.sh scripts/*`.

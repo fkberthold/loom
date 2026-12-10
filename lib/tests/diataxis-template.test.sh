@@ -27,11 +27,11 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # --- prereqs -----------------------------------------------------------
 echo "==> Prereqs"
 HAVE_MKDOCS=1
-if ! command -v mkdocs >/dev/null 2>&1; then
-  HAVE_MKDOCS=0
-  echo "SKIP: mkdocs not installed, skipping the build cases (uv tool install mkdocs --with mkdocs-material --with mkdocs-include-markdown-plugin)"
-else
+. "$LOOM_ROOT/lib/tests/tool-preflight.sh"
+if loom_test_require mkdocs; then
   pass "mkdocs available"
+else
+  HAVE_MKDOCS=0   # only reached when LOOM_TEST_ALLOW_MISSING names mkdocs
 fi
 
 if [ ! -d "$TEMPLATE_DIR" ]; then
