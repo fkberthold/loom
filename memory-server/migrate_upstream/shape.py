@@ -2,6 +2,46 @@
 from datetime import datetime, timezone
 
 CHUNK_SIZE = 800
+# A chunk shorter than this is a split tail. On its own it embeds as noise
+# and can outrank real content (loom-dbva), so it never stands alone.
+MIN_TAIL = 100
+# How far from the middle to look for a space when re-splitting.
+SPLIT_WINDOW = 60
+
+
+def rebalance_tail(prev, tail, min_tail=MIN_TAIL):
+    """Fold a short ``tail`` into ``prev`` and split the join into two halves.
+
+    Returns ``(first, second)`` with ``first + second == prev + tail``, or
+    None when ``tail`` is long enough to stand. Two halves keep every chunk
+    at or under the size ``prev`` had, and keep both chunk ids in use. The
+    cut goes just after the space nearest the middle, within SPLIT_WINDOW,
+    else at the middle.
+    """
+    if len(tail) >= min_tail:
+        return None
+    text = prev + tail
+    mid = len(text) // 2
+    cut = mid
+    for d in range(SPLIT_WINDOW + 1):
+        for i in (mid - d, mid + d):
+            if 0 < i < len(text) and text[i - 1].isspace() and not text[i].isspace():
+                cut = i
+                break
+        else:
+            continue
+        break
+    return text[:cut], text[cut:]
+
+
+def split_spans(text, chunk_size=CHUNK_SIZE, min_tail=MIN_TAIL):
+    """Split ``text`` at ``chunk_size`` with no tail shorter than ``min_tail``."""
+    spans = [text[i:i + chunk_size] for i in range(0, len(text), chunk_size)] or [""]
+    if len(spans) > 1:
+        pair = rebalance_tail(spans[-2], spans[-1], min_tail)
+        if pair:
+            spans[-2:] = list(pair)
+    return spans
 
 
 def norm_filed_at(v):
@@ -120,15 +160,14 @@ def native_rows(rows, stats, chunk_size=CHUNK_SIZE):
             continue
         if len(text) > chunk_size:
             stats["long_rows_split"] += 1
-            for i in range(0, len(text), chunk_size):
-                idx = i // chunk_size
+            for idx, span in enumerate(split_spans(text, chunk_size)):
                 meta = to_meta(row)
                 meta["chunk_index"] = idx
                 meta["parent_drawer_id"] = rid
                 if diary:
                     meta["parent_entry_id"] = rid
                 stats["split_chunks"] += 1
-                yield "drawers", f"{rid}_chunk_{idx:06d}", text[i:i + chunk_size], meta
+                yield "drawers", f"{rid}_chunk_{idx:06d}", span, meta
             continue
         stats["single_rows"] += 1
         yield "drawers", rid, text, to_meta(row)

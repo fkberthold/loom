@@ -1,0 +1,30 @@
+{"id": "q01", "kind": "dated", "query": "handoff 2026-12-10", "wing": "loom", "expected": "drawer_loom_decisions_876fb06f9b71717b2044c744"}
+{"id": "q02", "kind": "dated", "query": "handoff 2026-10-12 evening", "wing": "tla_puzzles", "expected": "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161"}
+{"id": "q03", "kind": "dated", "query": "handoff 2026-10-13 night", "wing": "tla_puzzles", "expected": "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e"}
+{"id": "q04", "kind": "dated", "query": "e2e api tests handoff at the end of the 2026-08-13 session", "wing": "e2e_api_tests", "expected": "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f"}
+{"id": "q05", "kind": "dated", "query": "handoff 2026-10-17 evening", "wing": "tla_puzzles", "expected": "drawer_tla_puzzles_decisions_015efde669d469d483a8586a"}
+{"id": "q06", "kind": "dated", "query": "Orbis handoff 2026-10-30", "wing": "orbis", "expected": "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"}
+{"id": "q07", "kind": "dated", "query": "dreamer engine session handoff 2026-07-04 cert corpus", "wing": "dreamer_engine", "expected": "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38"}
+{"id": "q08", "kind": "dated", "query": "handoff 2026-10-14 evening", "wing": "tla_puzzles", "expected": "drawer_tla_puzzles_decisions_78b194d4dfdc7df1bb668460"}
+{"id": "q09", "kind": "dated", "query": "apply gate hardening 2026-12-09", "wing": "loom", "expected": "drawer_loom_decisions_280fb4a0a9106ea20d777286"}
+{"id": "q10", "kind": "topic", "query": "where does loom's memory code live", "wing": "loom", "expected": "drawer_loom_places_90d935b6d05078ebb87e70a5"}
+{"id": "q11", "kind": "topic", "query": "wave 4 lessons and the gate false deny fix", "wing": "loom", "expected": "drawer_loom_lessons_48ab02e56c9fa431fbcce72e"}
+{"id": "q12", "kind": "topic", "query": "has loom gotten dumber since switching from MemPalace to Dolt", "wing": "loom", "expected": "drawer_loom_decisions_8b4b93af0af59319be1407ed"}
+{"id": "q13", "kind": "topic", "query": "Dolt memory server epic progress and two incidents", "wing": "loom", "expected": "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22"}
+{"id": "q14", "kind": "topic", "query": "close-time mkdocs strict gate hook for docs", "wing": "loom", "expected": "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc"}
+{"id": "q15", "kind": "topic", "query": "how to inject a SessionStart prefix into subagents", "wing": "loom", "expected": "drawer_loom_decisions_97575168914bc64b58007112"}
+{"id": "q16", "kind": "topic", "query": "detect convention drift in downstream projects", "wing": "loom", "expected": "drawer_loom_decisions_4d18dabfa547295f9df656c6"}
+{"id": "q17", "kind": "topic", "query": "guest mode design brainstorm", "wing": "loom", "expected": "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1"}
+{"id": "q18", "kind": "topic", "query": "should loom replace MemPalace and with what substrate", "wing": "loom", "expected": "drawer_loom_decisions_479c330ce7da70f55d4b0a2b"}
+{"id": "q19", "kind": "topic", "query": "upgrading bd from 1.0.2 to 1.3.0 and lifting the version pin", "wing": "loom", "expected": "drawer_loom_decisions_6b20855f288668ea1487b712"}
+{"id": "q20", "kind": "topic", "query": "the harness system prompt tells the model not to dispatch agents", "wing": "loom", "expected": "drawer_loom_decisions_f0d793a9a2ba11924bdaad75"}
+{"id": "q21", "kind": "topic", "query": "context residency causes model degradation", "wing": "loom", "expected": "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c"}
+{"id": "q22", "kind": "topic", "query": "running install.sh from a worktree left dangling symlinks", "wing": "loom", "expected": "drawer_loom_decisions_0f170796fa6964d3a17bd810"}
+{"id": "q23", "kind": "topic", "query": "update_drawer rewrites the whole drawer, capture tax", "wing": "loom", "expected": "drawer_loom_decisions_4704312837fd694253f7ef86"}
+{"id": "q24", "kind": "topic", "query": "worktree preseed hook that stops bd state being wiped", "wing": "loom", "expected": "drawer_loom_decisions_d09f9f243008f5a6731542e3"}
+{"id": "q25", "kind": "topic", "query": "should loom adopt EARS requirements syntax", "wing": "loom", "expected": "drawer_loom_decisions_416406a0556d0f6546e26448"}
+{"id": "q26", "kind": "topic", "query": "broken slash command links blocking the deploy docs CI", "wing": "loom", "expected": "drawer_loom_decisions_aa302066c883110b01c885a7"}
+{"id": "q27", "kind": "other-wing", "query": "Jen can't pull down older posts, collection lockout", "wing": "reddit_archiver", "expected": "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20"}
+{"id": "q28", "kind": "other-wing", "query": "player entry framed in medias res, read character from play", "wing": "dreamer_engine", "expected": "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325"}
+{"id": "q29", "kind": "other-wing", "query": "freezing three of four Observe fields is invisible", "wing": "tla_puzzles", "expected": "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3"}
+{"id": "q30", "kind": "other-wing", "query": "workflow.json holds the per-developer workflow mode", "wing": "e2e_api_tests", "expected": "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a"}

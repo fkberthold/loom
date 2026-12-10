@@ -198,6 +198,69 @@ class RecallTest(unittest.TestCase):
         self.assertEqual(calls, [1.0])
         self.assertEqual(len(out.split("\n")) - 1, 5)
 
+    # loom-buqk: a second pass scoped to the session's own wing, merged in
+    # after the global pass, found a loom handoff that the global pass
+    # ranked out of its top 10 (memory-server/eval/results-after.json).
+
+    def test_wing_name_follows_the_wing_rule(self):
+        self.assertEqual(recall.wing_name("/home/u/repos/Reddit-Archiver"), "reddit_archiver")
+        self.assertEqual(recall.wing_name("/home/u/repos/loom"), "loom")
+        self.assertIsNone(recall.wing_name(""))
+
+    def test_home_wing_uses_the_main_checkout_not_the_worktree(self):
+        # git's common dir is <main>/.git even inside a linked worktree.
+        self.assertEqual(recall.home_wing(cwd=os.path.dirname(HERE)), "loom")
+
+    def test_merge_puts_global_first_and_drops_repeats(self):
+        g = [{"drawer_id": "a"}, {"drawer_id": "b_chunk_000001"}, {"drawer_id": "c"}]
+        w = [{"drawer_id": "b"}, {"drawer_id": "w1"}, {"drawer_id": "w2"}]
+        out = [r["drawer_id"] for r in recall.merge(g, w)]
+        self.assertEqual(out, ["a", "b", "w1", "c", "w2"])
+
+    def test_recall_adds_a_wing_pass(self):
+        seen = []
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0):
+            seen.append(wing)
+            if wing == "loom":
+                return [entry("home", "from the wing")]
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            out = recall.recall(Status("ok", ""), "q", "x", wing="loom")
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(seen, [None, "loom"])
+        self.assertEqual(out.split("\n")[2].split(" ")[1], "drawer_home")
+
+    def test_a_failed_wing_pass_keeps_the_global_results(self):
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0):
+            if wing:
+                raise HubError("slow")
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            out = recall.recall(Status("ok", ""), "q", "x", wing="loom")
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(len(out.split("\n")) - 1, 5)
+
+    def test_empty_wing_skips_the_wing_pass(self):
+        seen = []
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0):
+            seen.append(wing)
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            recall.recall(Status("ok", ""), "q", "x", wing="")
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(seen, [None])
+
 
 if __name__ == "__main__":
     unittest.main()
