@@ -8,6 +8,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 RULE="base name in lowercase, with \`-\` turned to \`_\`"
+OVERRIDE="unless \`mempalace.yaml\`"
 SITES=(
   skills/explore/SKILL.md
   skills/design-a-cycle/SKILL.md
@@ -27,18 +28,26 @@ for f in "${SITES[@]}"; do
     echo "FAIL: $f lacks the wing rule text"
     fail=$((fail + 1))
   fi
+  if grep -qF -- "$OVERRIDE" "$f"; then
+    pass=$((pass + 1))
+  else
+    echo "FAIL: $f lacks the mempalace.yaml override clause"
+    fail=$((fail + 1))
+  fi
   if grep -qF -- "loom-wing-resolve" "$f"; then
     echo "FAIL: $f names the resolver script path"
     fail=$((fail + 1))
   fi
 done
 
-if grep -qF -- "$RULE" .claude/rules/loom-process.md; then
-  pass=$((pass + 1))
-else
-  echo "FAIL: loom-process.md no longer states the rule"
-  fail=$((fail + 1))
-fi
+for f in plugin/rules/sections/16-memory.md .claude/rules/loom-process.md; do
+  if grep -qF -- "$RULE" "$f" && grep -qF -- "$OVERRIDE" "$f"; then
+    pass=$((pass + 1))
+  else
+    echo "FAIL: $f lacks the rule or its override clause"
+    fail=$((fail + 1))
+  fi
+done
 
 echo "wing-rule-pointers: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

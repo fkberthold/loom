@@ -55,7 +55,7 @@ At the end of a task, save what it taught and tell the owner in one line what yo
 - where things live, in room `places`
 - the owner's standing preferences, in wing `owner`, room `preferences`
 
-Never save raw conversation. The project's wing is the repo's base name in lowercase, with `-` turned to `_`. When nothing is worth keeping, close the bead with `--reason "Memory: nothing to save, <why>"`. For a brainstorm, which has no close, say one line starting `Memory: nothing to save`, with the reason.
+Never save raw conversation. The project's wing is the repo's base name in lowercase, with `-` turned to `_`, unless `mempalace.yaml` or the project constitution names one. When nothing is worth keeping, close the bead with `--reason "Memory: nothing to save, <why>"`. For a brainstorm, which has no close, say one line starting `Memory: nothing to save`, with the reason.
 
 ### When a memory is out of date
 
