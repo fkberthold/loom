@@ -88,6 +88,12 @@ assert_eq() {
 # Empty / undetected fields are emitted as field= (empty value stays
 # empty — never invented).
 # =====================================================================
+is_wired_script() {
+  local f="$1" verb="$2" tpl="$LOOM_ROOT/templates/scripts/$2"
+  [ -x "$f" ] || return 1
+  [ -f "$tpl" ] && cmp -s "$f" "$tpl" && return 1
+  return 0
+}
 detect_constitution_fingerprint() {
   local root="$1"
   local shell_enter="" shell_prefix="" pkg="none" runtime="unknown"
@@ -129,13 +135,15 @@ detect_constitution_fingerprint() {
     grep -qE '^lint:'  "$root/Makefile" && lint="make lint"
   fi
   # --- canonical commands: script/ then scripts/ presence (does not override Makefile) ---
+  # A script whose bytes match templates/scripts/<verb> is the unedited
+  # scaffold stub (exit 2), so it fills nothing (loom-w3uy).
   local d
   for d in script scripts; do
-    [ -z "$build" ] && [ -x "$root/$d/build" ]  && build="./$d/build"
-    [ -z "$test" ]  && [ -x "$root/$d/test" ]   && test="./$d/test"
-    [ -z "$lint" ]  && [ -x "$root/$d/lint" ]   && lint="./$d/lint"
-    [ -z "$gen" ]   && [ -x "$root/$d/gen" ]    && gen="./$d/gen"
-    [ -z "$dev" ]   && [ -x "$root/$d/server" ] && dev="./$d/server"
+    [ -z "$build" ] && is_wired_script "$root/$d/build"  build  && build="./$d/build"
+    [ -z "$test" ]  && is_wired_script "$root/$d/test"   test   && test="./$d/test"
+    [ -z "$lint" ]  && is_wired_script "$root/$d/lint"   lint   && lint="./$d/lint"
+    [ -z "$gen" ]   && is_wired_script "$root/$d/gen"    gen    && gen="./$d/gen"
+    [ -z "$dev" ]   && is_wired_script "$root/$d/server" server && dev="./$d/server"
   done
 
   # Emit sorted, stable fingerprint. Empty fields stay empty.
@@ -227,6 +235,20 @@ fpF="$(detect_constitution_fingerprint "$F")"
 assert_eq "F canonical_commands.test=./script/test" "./script/test" "$(fp_field "$fpF" canonical_commands.test)"
 assert_eq "F script/ wins over scripts/ for lint" "./script/lint" "$(fp_field "$fpF" canonical_commands.lint)"
 assert_eq "F scripts/ still fills gen" "./scripts/gen" "$(fp_field "$fpF" canonical_commands.gen)"
+
+# ---- Fixture G: all-stub scaffold (loom-w3uy) ----
+echo "==> Fixture G: unedited scaffold stubs fill nothing"
+G="$TMP/stubs"; mkdir -p "$G/script"
+for v in test lint server; do cp "$LOOM_ROOT/templates/scripts/$v" "$G/script/$v"; chmod +x "$G/script/$v"; done
+fpG="$(detect_constitution_fingerprint "$G")"
+for v in build dev gen lint test; do
+  assert_eq "G stub-only canonical_commands.$v empty" "" "$(fp_field "$fpG" canonical_commands.$v)"
+done
+# One wired script among stubs still fills its own verb only.
+printf '#!/usr/bin/env bash\nbash lib/tests/all.sh\n' >"$G/script/test"
+fpG2="$(detect_constitution_fingerprint "$G")"
+assert_eq "G wired test fills" "./script/test" "$(fp_field "$fpG2" canonical_commands.test)"
+assert_eq "G stub lint stays empty" "" "$(fp_field "$fpG2" canonical_commands.lint)"
 
 # =====================================================================
 # 2. Re-run drift — mutating devbox.json -> nix surfaces per-field
@@ -321,6 +343,11 @@ assert_contains "SKILL: canonical_commands probes singular script/ first" \
   "$SKILL_FILE" 'script/<verb>.*then.*scripts/<verb>|`<root>/script/<verb>`'
 assert_contains "onboarder: canonical_commands probes singular script/ first" \
   "$AGENT_FILE" 'script/<verb>.*then.*scripts/<verb>'
+
+assert_contains "SKILL: canonical_commands skips unedited scaffold stubs" \
+  "$SKILL_FILE" 'byte-match.*templates/scripts/<verb>|templates/scripts/<verb>.*unedited stub'
+assert_contains "onboarder: canonical_commands skips unedited scaffold stubs" \
+  "$AGENT_FILE" 'templates/scripts/<verb>'
 
 echo "==> SKILL.md documents the capture-flow invariants"
 # loom-42cw.1 (D8/D9) SPLIT this gate. Detected fields (shell,

@@ -2221,8 +2221,11 @@ The detection heuristics (all filesystem-marker based, relative to
   item 23 directory recognizer: `script/build` → build,
   `script/test` → test, `script/lint` → lint, `script/gen` → gen,
   `script/server` → dev (or the same names under `scripts/`). The
-  Makefile target wins over the script for the same verb. Verbs with
-  neither signal stay EMPTY.
+  Makefile target wins over the script for the same verb. Skip a
+  script whose body byte-matches `templates/scripts/<verb>`, since
+  that is the unedited stub and it exits 2 by design (loom-w3uy).
+  The probe then tries the other spelling. Verbs with no wired
+  script and no Makefile target stay EMPTY.
 - **`forbidden`** / **`bypass_patterns`** — NOT auto-detected. These
   encode a project-specific lock-in posture (e.g. forbid `pip install`
   on a uv project) that is a human judgment, not a filesystem signal.
