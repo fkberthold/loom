@@ -1337,6 +1337,46 @@ else
 fi
 
 # =====================================================================
+# --apply-drift blurb matches Step 3 (loom-u9am)
+# =====================================================================
+echo "--apply-drift wording (loom-u9am)"
+flat_skill="$(tr '\n' ' ' < "$SKILL_FILE" | tr -s ' ')"
+if printf '%s' "$flat_skill" | grep -qE 'queue it for \*\*per-item human review\*\*|Never batch-applies'; then
+  fail "SKILL --apply-drift blurb no longer promises per-item review"
+else
+  pass "SKILL --apply-drift blurb no longer promises per-item review"
+fi
+HOWTO_FILE="$LOOM_ROOT/docs/how-to/resync-managed-project.md"
+if grep -q 'Queue the drifted files for review' "$HOWTO_FILE"; then
+  fail "resync how-to step 3 heading says sync, not queue for review"
+else
+  pass "resync how-to step 3 heading says sync, not queue for review"
+fi
+assert_flat_has() {
+  if tr '\n' ' ' <"$2" | tr -s ' ' | grep -qF -- "$3"; then pass "$1"; else fail "$1" "(missing: $3)"; fi
+}
+assert_flat_has "SKILL blurb says the skill writes the approve decisions" \
+  "$SKILL_FILE" 'the skill writes the `approve` decisions itself'
+assert_flat_has "SKILL blurb says the engine refuses a write without one" \
+  "$SKILL_FILE" 'refuses any write without one'
+for f in templates/rules/loom-conventions.md .claude/rules/loom-conventions.md; do
+  assert_flat_has "$f header says --apply-drift syncs each drifted file" \
+    "$LOOM_ROOT/$f" 'which syncs each drifted'
+done
+for f in templates/rules/loom-conventions.md .claude/rules/loom-conventions.md; do
+  if grep -q 'per-item review' "$LOOM_ROOT/$f"; then
+    fail "$f header no longer says per-item review"
+  else
+    pass "$f header no longer says per-item review"
+  fi
+done
+if cmp -s "$LOOM_ROOT/templates/rules/loom-conventions.md" "$LOOM_ROOT/.claude/rules/loom-conventions.md"; then
+  pass "owned template and live copy are identical"
+else
+  fail "owned template and live copy are identical"
+fi
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo
