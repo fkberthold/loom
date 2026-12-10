@@ -251,7 +251,10 @@ cmd_adopt() {
   if [ -d "$root/.beads" ]; then
     echo "ok: beads (.beads exists)"
   elif command -v bd > /dev/null 2>&1; then
-    if _in "$root" "bd init failed" bd init --non-interactive; then
+    # bd init's own commit fires the hooks it just wrote and blocks 5 minutes on
+    # its own Dolt lock (loom-eftt). Skip them, then install after init exits.
+    if _in "$root" "bd init failed" bd init --non-interactive --skip-hooks &&
+      _in "$root" "bd hooks install failed" bd hooks install --beads; then
       echo "changed: beads initialised"
     else
       hard=1
@@ -374,7 +377,7 @@ print(json.dumps({"active": True, "bd_mode": mode, "repo_key": key,
       echo "failed: bd not found, so the personal beads workspace wasn't created"
       hard=1
     elif mkdir -p "$bdir" &&
-      _in "$bdir" "bd init failed" env BD_NON_INTERACTIVE=1 bd init --init-if-missing --prefix "$prefix"; then
+      _in "$bdir" "bd init failed" env BD_NON_INTERACTIVE=1 bd init --init-if-missing --skip-hooks --prefix "$prefix"; then
       echo "ok: personal beads at $bdir/.beads"
     else
       hard=1
