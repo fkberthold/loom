@@ -37,12 +37,18 @@
 #   DYNAMICALLY, so hooks added later are covered without editing the
 #   test.
 #
+# The plugin era (loom-ltnw). Loom's hooks moved into the plugin, whose
+# plugin/hooks/hooks.json registers only plugin/spine/dispatch.py. The
+# snippet no longer registers any hook, so live settings.json has nothing
+# to be in parity with. loom-kwkc's invariant now reads "every event a
+# spine check listens on reaches the dispatcher". Sections 8 and 9 gate
+# that, on by default. The fixture sections still pin
+# --check-registration, which stays for any future snippet hook.
+#
 # Env-var overrides (used by the fixtures below):
 #   LOOM_SETTINGS_PARITY_SNIPPET  -- snippet path (default: repo snippet)
 #   LOOM_SETTINGS_PARITY_LIVE     -- live settings path
 #                                    (default: $CLAUDE_HOME/settings.json)
-#   LOOM_SETTINGS_PARITY_LIVE_MACHINE=1 -- also check the real
-#                                    $CLAUDE_HOME/settings.json (opt-in)
 #
 # Missing-vs-unreadable policy (asserted below):
 #   * live settings file ABSENT  -> SKIP, exit 0. loom is simply not
@@ -325,30 +331,106 @@ fi
 rm -rf "$fix"
 
 # ----------------------------------------------------------------------
-# 8. Repo snippet itself is well-formed and non-empty (guards the input)
+# 8. Repo snippet: parses, keeps its permissions, registers no hooks
+#    (loom-ltnw). A hook entry here would point at a file nothing runs.
 # ----------------------------------------------------------------------
-echo "==> Repo settings.snippet.json is parseable and registers hooks"
-if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get("hooks") else 1)' "$SNIPPET" 2>/dev/null; then
-  pass "settings.snippet.json parses and has a hooks block"
+echo "==> Repo settings.snippet.json keeps permissions and has no hooks block"
+if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if (d.get("permissions") or {}).get("allow") else 1)' "$SNIPPET" 2>/dev/null; then
+  pass "settings.snippet.json parses and keeps permissions.allow"
 else
-  fail "settings.snippet.json parses and has a hooks block"
+  fail "settings.snippet.json parses and keeps permissions.allow"
+fi
+if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(1 if "hooks" in d else 0)' "$SNIPPET" 2>/dev/null; then
+  pass "settings.snippet.json has no hooks block"
+else
+  fail "settings.snippet.json still has a hooks block (Loom's hooks live in the plugin)"
 fi
 
 # ----------------------------------------------------------------------
-# 9. Live-machine check, opt-in. It is opt-in because Loom's hooks moved
-#    into the plugin, so live settings.json no longer registers the
-#    snippet's hooks.
+# 9. The plugin's hooks.json reaches the dispatcher (loom-ltnw, replacing
+#    the opt-in LOOM_SETTINGS_PARITY_LIVE_MACHINE gate). On by default.
+#    plugin/hooks/hooks.json must register plugin/spine/dispatch.py for
+#    PreToolUse, PostToolUse and SessionStart, passing the event name,
+#    with a catch-all matcher on the tool events. And every event a
+#    plugin/checks/* header names must be among those registered, so a
+#    check on a new event can't ship dark.
 # ----------------------------------------------------------------------
-if [ "${LOOM_SETTINGS_PARITY_LIVE_MACHINE:-0}" = "1" ]; then
-  echo "==> LIVE MACHINE (opt-in): snippet hooks are in \$HOME/.claude/settings.json"
-  live="${CLAUDE_HOME:-$HOME/.claude}/settings.json"
-  run_check "$SNIPPET" "$live"
-  if [ "$RC" = "0" ]; then
-    pass "all snippet-registered hooks present in live settings.json"
-  else
-    fail "all snippet-registered hooks present in live settings.json" "$OUT"
-  fi
+PLUGIN_HOOKS="$LOOM_ROOT/plugin/hooks/hooks.json"
+PLUGIN_CHECKS="$LOOM_ROOT/plugin/checks"
+
+# check_plugin_hooks <hooks.json> <checks dir> — sets OUT and RC.
+check_plugin_hooks() {
+  OUT=$(python3 -I -c '
+import json, os, re, sys
+hooks_path, checks_dir = sys.argv[1], sys.argv[2]
+REQUIRED = ("PreToolUse", "PostToolUse", "SessionStart")
+TOOL_EVENTS = ("PreToolUse", "PostToolUse")
+try:
+    hooks = json.load(open(hooks_path)).get("hooks") or {}
+except (OSError, ValueError) as e:
+    print("cannot read %s: %s" % (hooks_path, e)); sys.exit(1)
+registered, problems = set(), []
+for event, groups in hooks.items():
+    for g in groups or []:
+        for h in g.get("hooks") or []:
+            cmd = h.get("command") or ""
+            if "spine/dispatch.py" not in cmd:
+                continue
+            if cmd.split()[-1] != event:
+                problems.append("%s: dispatch.py gets %r, not the event name" % (event, cmd.split()[-1]))
+                continue
+            if event in TOOL_EVENTS and g.get("matcher") != "*":
+                problems.append("%s: matcher is %r, not \"*\"" % (event, g.get("matcher")))
+                continue
+            registered.add(event)
+for event in REQUIRED:
+    if event not in registered:
+        problems.append("MISSING: %s does not reach plugin/spine/dispatch.py" % event)
+for name in sorted(os.listdir(checks_dir)):
+    try:
+        head = open(os.path.join(checks_dir, name), errors="replace").read(4000)
+    except OSError:
+        continue
+    m = re.search(r"^# event: *(\S+)", head, re.M)
+    if m and m.group(1) not in registered:
+        problems.append("DARK: %s listens on %s, which hooks.json does not register" % (name, m.group(1)))
+print("\n".join(problems) or "ok")
+sys.exit(1 if problems else 0)
+' "$1" "$2" 2>&1)
+  RC=$?
+}
+
+echo "==> plugin/hooks/hooks.json registers dispatch.py for every check event"
+check_plugin_hooks "$PLUGIN_HOOKS" "$PLUGIN_CHECKS"
+if [ "$RC" = "0" ]; then
+  pass "hooks.json reaches dispatch.py for PreToolUse, PostToolUse and SessionStart"
+else
+  fail "hooks.json reaches dispatch.py for PreToolUse, PostToolUse and SessionStart" "$OUT"
 fi
+
+echo "==> The plugin-hooks gate has teeth"
+fix=$(mktemp -d)
+mkdir -p "$fix/checks"
+python3 -I -c '
+import json, sys
+d = json.load(open(sys.argv[1]))
+del d["hooks"]["PostToolUse"]
+json.dump(d, open(sys.argv[2], "w"))
+' "$PLUGIN_HOOKS" "$fix/no-post.json"
+check_plugin_hooks "$fix/no-post.json" "$fix/checks"
+if [ "$RC" != "0" ] && echo "$OUT" | grep -q "MISSING: PostToolUse"; then
+  pass "a hooks.json without PostToolUse fails, naming the event"
+else
+  fail "a hooks.json without PostToolUse fails, naming the event" "(rc=$RC out=$OUT)"
+fi
+printf '#!/usr/bin/env python3\n# check: zz\n# event: Stop\n' >"$fix/checks/99-zz.py"
+check_plugin_hooks "$PLUGIN_HOOKS" "$fix/checks"
+if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on Stop"; then
+  pass "a check on an unregistered event fails, naming the check"
+else
+  fail "a check on an unregistered event fails, naming the check" "(rc=$RC out=$OUT)"
+fi
+rm -rf "$fix"
 
 # ----------------------------------------------------------------------
 # Summary

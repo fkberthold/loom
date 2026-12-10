@@ -114,6 +114,8 @@ hook offers one.
 | `LOOM_BD_POST_REWRITE_SKIP` | `post-rewrite.sh` — re-export jsonl from dolt after rebase/amend (full no-op) | [bd-state integrity](bd-state-integrity.md) |
 | `LOOM_BD_POST_REWRITE_NO_COMMIT` | `post-rewrite.sh` — re-export the working tree but skip the auto-commit | [bd-state integrity](bd-state-integrity.md) |
 | `LOOM_PRE_PUSH_MKDOCS_SKIP` | `pre-push-mkdocs-strict.sh` — `mkdocs build --strict` at `git push` (WARN-only anyway) | [Hooks](hooks/index.md) |
+| `LOOM_DRIFT_NUDGE_SKIP` | the conventions note in the `constitution-health` spine check (non-blocking) | [Drift detector](convention-drift-detector.md#sessionstart-nudge) |
+| `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP` | the `pytest-tempdir-prune` spine check (non-blocking) | [pytest-tempdir-prune](pytest-tempdir-prune.md) |
 
 ## How `install.sh` wires it
 

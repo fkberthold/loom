@@ -1,5 +1,5 @@
 {
-  "_comment": "loom adds the following stanzas to ~/.claude/settings.json. install.sh merges them in (idempotent, additive). The full settings.json file is NOT owned by loom — only these stanzas. Permissions are read-only / safe operations needed by loom's hooks + scripts; the bd:* permission lets bd subcommands run without prompts.",
+  "_comment": "loom adds the following stanzas to ~/.claude/settings.json. install.sh merges them in (idempotent, additive). The full settings.json file is NOT owned by loom — only these stanzas. Permissions are read-only / safe operations needed by loom's hooks + scripts; the bd:* permission lets bd subcommands run without prompts. There's no hooks stanza: Loom's hooks live in the plugin (plugin/hooks/hooks.json) since loom-ltnw.",
 
   "permissions": {
     "allow": [
@@ -30,11 +30,6 @@
       "mcp__mempalace__mempalace_memories_filed_away",
       "mcp__mempalace__mempalace_get_aaak_spec"
     ]
-  },
-
-  "hooks": {
-    "PreToolUse": [],
-    "SessionStart": []
   },
 
   "statusLine": {

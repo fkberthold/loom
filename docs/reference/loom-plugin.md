@@ -238,7 +238,7 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 
 ### memory-claim
 
-`plugin/checks/30-memory-claim.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. Its header:
+`plugin/checks/30-memory-claim.py` is one of the four memory checks. See [Memory](memory.md) for what it does, its time budget and its output lines. For a bug bead it also prints one line reminding central to dispatch the bug-family-researcher agent, which the retired `bd-claim-research` hook used to do (loom-ltnw). Its header:
 
 ```
 # check: memory-claim
@@ -359,20 +359,46 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 
 ### constitution-health
 
-`plugin/checks/60-constitution-health.py` prints plain-text context at session start when a constitution exists and `yq` is missing or can't read its front matter, or the constitution trails the newest tooling manifest by more than 7 days. It prints nothing otherwise and never blocks. See [constitution-enforce](constitution-enforce-hook.md#constitution-health-session-start-check). Its header:
+`plugin/checks/60-constitution-health.py` prints plain-text context at session start when a constitution exists and `yq` is missing or can't read its front matter, or the constitution trails the newest tooling manifest by more than 7 days. It also prints a conventions note when a Loom-managed project never synced Loom's conventions, its sync stamp trails them, or a Loom-owned file differs from Loom's copy. That note replaced the `loom-drift-nudge` hook (loom-ltnw). It prints nothing otherwise and never blocks. See [constitution-enforce](constitution-enforce-hook.md#constitution-health-session-start-check) and [the drift detector](convention-drift-detector.md#sessionstart-nudge). Its header:
 
 ```
 # check: constitution-health
 # event: SessionStart
 # fail: open
-# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, or has drifted from the project's tooling.
+# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, has drifted from the project's tooling, or when the project trails Loom's conventions.
 # added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
 # priority: 60
 ```
 
+### context-budget
+
+`plugin/checks/50-context-budget.py` adds a plain-text nudge when the transcript's context passes 400K tokens and again at 700K, once per tier per session. It never denies. It replaced the `context-budget-sensor` hook (loom-ltnw). See [context-budget](context-budget-check.md). Its header:
+
+```
+# check: context-budget
+# event: PreToolUse
+# tools: Bash
+# fail: open
+# reason: Quality drops as context grows, so the session hears when it passes 400K and 700K tokens.
+# added: 2026-12-09, ported from hooks/context-budget-sensor.sh (loom-ltnw)
+```
+
+### pytest-tempdir-prune
+
+`plugin/checks/70-pytest-tempdir-prune.py` deletes `<repo>/tmp/pytest-of-*` folders older than 24 hours at session start. It prints nothing and never blocks. It replaced the `pytest-tempdir-prune` hook (loom-ltnw). See [pytest-tempdir-prune](pytest-tempdir-prune.md). Its header:
+
+```
+# check: pytest-tempdir-prune
+# event: SessionStart
+# fail: open
+# reason: Pytest leaves a tmp/pytest-of-* folder per run, and they pile up in the repo.
+# added: 2026-12-09, replaces hooks/pytest-tempdir-prune.sh (loom-ltnw)
+# priority: 70
+```
+
 ## Exceptions
 
-An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
+An owner can allow one denied call without disabling the check. No environment variable bypasses a deny, and the old `LOOM_*_SKIP` variables are ignored. Two checks that never deny keep their hooks' opt-outs: `LOOM_DRIFT_NUDGE_SKIP=1` silences the conventions note in `constitution-health`, and `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1` turns off `pytest-tempdir-prune`.
 
 1. A deny tells the agent to ask the owner, naming the check and why it may be wrong here.
 2. If the owner agrees, they type `loom allow <check>` in the session.
