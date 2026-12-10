@@ -1,5 +1,11 @@
 # memory-server — production deployment
 
+> **Retired 2026-12-09 (loom-4ol8.11).** Loom's memory runs on the
+> upstream MemPalace hub now. See [upstream-hub.md](upstream-hub.md).
+> The Dolt service is stopped and disabled, and its data is archived at
+> `~/memory-archive/2026-11-26/loom-memory-server.tar.xz`. The rest of
+> this page is kept as history.
+
 This document describes the PRODUCTION, persistent Dolt sql-server
 instance for loom's memory server (epic `loom-40ec`, this bead
 `loom-40ec.6.1`). It is distinct from the ephemeral instances the test
