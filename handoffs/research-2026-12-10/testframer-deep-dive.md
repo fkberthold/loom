@@ -307,3 +307,10 @@ Cautions from the same runs:
 - MemPalace holds no testFramer wing. Two searches returned only an owner-preferences drawer saying you want to return to "the test design problem" later [drawer_owner_preferences_74800b339bf7850b7bf3b8a6]. testFramer keeps its memories in bd (`bd remember`), 36 as of 2026-12-09 [git 0a17ab4 message].
 - Whether the README's quick start works from a fresh clone. The README says it hasn't been tried [README.md:222].
 - Why each pinned rig tool (jq, yq, parallel) was chosen. The repo doesn't say.
+
+## Frank's notes on the findings, 2026-12-10
+
+- **Finding 1 (starting suite decides the gain).** The runs aren't a clean comparison. Between the two repos there were substantive rig changes, including faster rounds to get more beads in and branching checks for deeper investigation. So the gap between the two repos may mean less than it looks.
+- **Finding 3 (measures broke more than tests).** Confirmed as real.
+- **Finding 4 (Frank never sat in the human seat).** True, with a reason. The demo repo was finance, outside Frank's expertise. On his own project, or at a company, he would ask the PM or the devs what the code was meant to do. The human seat belongs to whoever holds the intent, and that isn't always the operator.
+- **Finding 5 (docs from data).** Emphatic: when all is done, the UX has to be programmatically generated. Captured as loom-REQ-63 (proposed).

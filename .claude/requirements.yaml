@@ -886,3 +886,14 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-sd0d"}
+
+  - id: loom-REQ-63
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "The LOOM WORKFLOW shall generate its web interface programmatically from Loom's data."
+    anchor: {quote: "Emphatically, when all is done, then the ux has to be programatically generated.", date: 2026-12-10, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, answering the testFramer deep dive findings"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-10, change: propose, reason: "captured on the spot from Frank's note on the testFramer UX finding"}
