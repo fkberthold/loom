@@ -26,12 +26,10 @@ follow these steps.
      Other shapes are reachable only through the router or by
      description-match auto-discovery.
 
-3. **Let the claim hook fire.** The recipe's phase A2 runs
-   `bd update <bead-id> --claim`. The PreToolUse hook
-   `bd-claim-research.sh` (in `full` mode) writes
-   `bead`/`activity`/`stage=claim` to the per-project state file and
-   reminds the agent to dispatch the bug-family-researcher subagent
-   (or the shape-appropriate equivalent).
+3. **Let the claim check fire.** The recipe's phase A2 runs
+   `bd update <bead-id> --claim`. The `memory-claim` spine check pulls
+   the bead's memory in. For a bug bead it also reminds the agent to
+   dispatch the bug-family-researcher subagent.
 
 4. **Isolate the work for non-trivial changes.** The recipe creates a
    worktree at `.worktrees/<bead>` on branch `frank/<bead>`. Skip

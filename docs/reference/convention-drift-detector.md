@@ -30,7 +30,7 @@ epic loom-ig3p).
 |---|---|---|
 | `scripts/loom-convention-manifest` | Enumerates loom's convention file-set and hashes it deterministically | loom-ig3p.1 |
 | `scripts/loom-sync-stamp` | Writes a project's `.claude/.loom-sync` — `last_checked` on any audit, `last_synced` only when remediation applied | loom-ig3p.2, loom-uh4i |
-| `hooks/loom-drift-nudge.sh` | SessionStart hook — non-blocking, once-per-session drift nudge | loom-ig3p.3 |
+| `plugin/checks/60-constitution-health.py` | SessionStart spine check. Its conventions note is the non-blocking drift nudge | loom-ig3p.3, loom-ltnw |
 | `/audit-project --check=drift` / `--apply-drift` | On-demand deep diff + per-item human-reviewed apply | loom-ig3p.4 |
 | `lib/tests/convention-drift-gates.test.sh` | Correctness-class gates wired into `script/test` | loom-ig3p.5 |
 | `scripts/loom-owned-templates` | Registry of templates loom owns outright + byte-wise drift check over their live copies | loom-f59h |
@@ -126,7 +126,7 @@ with a specific date to record.
 
 The stamp originally carried a single `hash=`, rewritten
 unconditionally on every `/audit-project` invocation. Because the
-[SessionStart nudge](#sessionstart-nudge--hooksloom-drift-nudgesh)
+[SessionStart nudge](#sessionstart-nudge)
 compares that field against loom's current hash, a **read-only**
 `--check=` run that applied nothing still marked the project synced
 and silenced the nudge: **the detector could be quieted by looking at
@@ -178,131 +178,104 @@ In every case the caller computes the hash (always against the loom
 checkout, never against the target) and passes it in; this unit only
 writes.
 
-## SessionStart nudge — `hooks/loom-drift-nudge.sh`
+## SessionStart nudge
 
-Fires on every `SessionStart` (fresh start, resume, and `/clear`). For
-each managed project it opens in:
+The nudge is a note in the `constitution-health` SessionStart spine
+check, `plugin/checks/60-constitution-health.py`. It replaced
+`hooks/loom-drift-nudge.sh` in loom-ltnw, which no settings layer
+registered once Loom's hooks moved into the plugin. The note needs no
+constitution. For the project at `LOOM_REPO_ROOT` (or the payload's cwd):
 
-1. **Opt-in guard.** The signal is *loom-managedness*, and either of two
+1. **Opt-out.** `LOOM_DRIFT_NUDGE_SKIP=1` (the literal `1`, per the
+   loom-b1l convention) prints nothing.
+2. **Opt-in guard.** The signal is *loom-managedness*, and either of two
    things proves it: a `<project>/.claude/workflow.json`, or an existing
    `<project>/.claude/.loom-sync` stamp (only `/audit-project` ever
-   writes one, so its presence is itself proof the project opted in).
-   With **neither** → silent no-op. A project that isn't loom-managed at
-   all is never nudged.
-2. **Never-synced branch.** Loom-managed (`workflow.json` present) but
-   carrying **no stamp** → emit the *never-synced* nudge and stop. There
-   is no hash to compare, and skipping the manifest computation keeps
-   this path robust where the manifest script can't be resolved. This is
-   the case an earlier revision silently swallowed: it read "no stamp" as
-   "nothing to compare" and exited quietly, so a project that was
-   **current** and one that had **never received loom's conventions at
-   all** were indistinguishable — and never-synced is the state that most
-   needs the nudge. Fixed in `loom-oktm`.
-3. Otherwise the stamp exists (with or without `workflow.json`) — reads
-   its **`last_synced` / `last_synced_date`** record, falling back to a
-   legacy `hash=` / `date=` pair (see
+   writes one). With **neither**, nothing prints.
+3. **Never-synced branch.** `workflow.json` present but **no stamp**
+   prints the *never-synced* note. There's no hash to compare. An
+   earlier revision read "no stamp" as "nothing to compare" and stayed
+   quiet, so a current project and one that never got Loom's conventions
+   looked the same. Fixed in `loom-oktm`.
+4. Otherwise it reads the stamp's **`last_synced` / `last_synced_date`**,
+   falling back to a legacy `hash=` / `date=` pair (see
    [Legacy migration](#legacy-migration)). `last_checked` is **never**
-   compared; a read-only audit writes only that field, so it cannot
-   silence the nudge (loom-uh4i).
-3b. **Checked-but-never-synced branch.** The stamp exists but carries
-   no `last_synced` record, only a `last_checked` one → emit the
-   *never-synced* nudge, naming the last-checked date, and stop. The
-   loom-oktm never-synced branch keys on the **absence of
-   `last_synced`**, not on the absence of the stamp file. A stamp with
-   neither record is malformed or hand-edited → fail open, silent.
-4. Recomputes loom's **current** manifest hash — resolving its own
-   real path via `readlink -f` first, since `BASH_SOURCE` reflects the
-   `~/.claude/hooks/` symlink install.sh creates, not the real loom
-   checkout, and the manifest script's own root-resolution needs the
-   real one.
-5. Mismatched hash → emits the **stale-stamp** nudge (below) and stops.
-6. Matching hash → the *stamp* says in sync. Before believing it, runs
-   the **stamp-independent owned-file check** (loom-5od2, see
-   [Two signals](#two-signals-hash-and-bytes)) — one
-   `scripts/loom-owned-templates --check` subprocess against the
-   project. Any `[DRIFT]` entry → the **owned-file** nudge. Otherwise
-   silent no-op.
+   compared, so a read-only audit can't silence the note (loom-uh4i).
+5. **Checked-but-never-synced branch.** A stamp with only a
+   `last_checked` record prints the never-synced note with the
+   last-checked date. A stamp with neither record prints nothing.
+6. It computes Loom's **current** manifest hash in Python, the same way
+   `scripts/loom-convention-manifest` does. It sorts the file list with
+   the locale's collation, as `sort -u` does, so the two hashes agree.
+   `lib/tests/spine/test_check_convention_drift.py` checks the Python
+   hash against the script. The Loom root is the folder that holds
+   `plugin/`. A plugin installed without `templates/` skips this step
+   and the next.
+7. A mismatched hash prints the **stale-stamp** note.
+8. A matching hash means the *stamp* says in sync. Before believing it,
+   the check runs the **stamp-independent owned-file compare**
+   (loom-5od2, see [Two signals](#two-signals-hash-and-bytes)). It reads
+   the `OWNED_TEMPLATES` array from `scripts/loom-owned-templates` and
+   compares each template's bytes with the project's live copy. An
+   absent or different file prints the **owned-file** note.
 
-Every nudge is **one** stderr line, gated by a once-per-session
-sentinel under `$XDG_RUNTIME_DIR` (falling back to `$TMPDIR`), keyed on
-the payload's `session_id` plus the stamp path. Both halves of that key
-matter: the stamp path gives each managed project its own slot, and the
-`session_id` is what makes "once per session" true — the directory
-itself is per-LOGIN, so a path-only key let one nudge cover every
-session until the next reboot (loom-5sfb). A payload with no readable
-`session_id` falls back to the path-only key. Same fix command
-throughout, different emphasis — and a reader can tell which condition
-tripped from the line alone, because only the stale one prints hashes
-and only the owned-file one prints a path:
+SessionStart fires once per start, so there's no sentinel file. Each
+note is one plain-text line in the session context. Only the stale note
+prints hashes and only the owned-file note prints a path, so a reader
+can tell which one tripped:
 
 ```text
-[loom-drift-nudge] INFO: this project's loom-convention stamp
-(hash=abc123456789..., synced 2026-06-01) is behind loom's current
-conventions (hash=def987654321...) — run `/audit-project
---apply-drift` to resync.
+Conventions: this project's sync stamp (hash abc123456789..., synced
+2026-06-01) is behind Loom's current conventions (hash def987654321...).
+Run `/audit-project --apply-drift` to sync it.
 ```
 
 ```text
-[loom-drift-nudge] INFO: this project's loom-OWNED convention file(s)
-do not match loom's current copies — .claude/rules/loom-conventions.md
-(absent — never seeded from templates/rules/loom-conventions.md). The
-sync stamp says current, but this is a byte comparison of the files
-themselves, so the stamp cannot vouch for them — run `/audit-project
---apply-drift` to apply loom's copy.
+Conventions: .claude/rules/loom-conventions.md is absent. The sync stamp
+can't vouch for Loom-owned files, since this compares the bytes. Run
+`/audit-project --apply-drift` to sync it.
 ```
 
 ### Two signals: hash and bytes
 
-The hook nudges if **either** signal fires.
+The check notes drift if **either** signal fires.
 
 | | Manifest hash | Owned-file bytes |
 |---|---|---|
 | Compares | the stamped `last_synced` vs loom's current manifest hash | loom's owned templates vs the project's live copies |
-| Reads the stamp? | yes — it *is* the stamp | **no** |
+| Reads the stamp? | yes, it *is* the stamp | **no** |
 | Answers | "was this project ever told about loom's current conventions?" | "does this project actually *have* them?" |
-| Nudge names | both hashes | the drifted path(s) + reason |
+| Note names | both hashes | the drifted path(s) and reason |
 
-The stamp is a **claim about the past**; the bytes are a **fact about
+The stamp is a **claim about the past**. The bytes are a **fact about
 the present**, and the fact wins. That is loom-f59h's framing, and
-before loom-5od2 it only held inside `/audit-project` step 3.3a — on
+before loom-5od2 it only held inside `/audit-project` step 3.3a, on
 manual invocation. The hole: per [the checked/synced
-split](#legacy-migration), an `--apply-drift` run with ≥1 item applied
-re-stamps `last_synced` at loom's **full** current hash. A user who
-applies some items and **skips** the `loom-conventions.md` one ends up
-stamped-current with the owned file absent, and the SessionStart nudge
-stayed silent until the next convention change happened to move the
-hash — a smaller version of exactly the false-green loom-uh4i fixed,
-one layer along.
+split](#legacy-migration), an `--apply-drift` run with at least one item
+applied re-stamps `last_synced` at loom's **full** current hash. A user
+who applies some items and **skips** the `loom-conventions.md` one ends
+up stamped-current with the owned file absent. The nudge stayed quiet
+until the next convention change moved the hash.
 
-Three properties of the check, all pinned by
-`lib/tests/loom-drift-nudge.test.sh` (cases V–AC):
+Properties of the compare, pinned by
+`lib/tests/spine/test_check_convention_drift.py`:
 
-- **Cheap.** Exactly ONE subprocess regardless of the owned set's size
-  — the registry loops internally. At today's owned count of one it is
-  a single `cmp` on top of the manifest hash the hook already computes.
-- **Degrades to hash-only, silently.** A missing or non-executable
-  `scripts/loom-owned-templates` (an older checkout, a partial install)
-  → the hook behaves exactly as it did before, and says nothing about
-  the degradation. There is nothing the user could act on.
-- **`[FAIL]` is not `[DRIFT]`.** The registry reports `[FAIL]` — and
-  exits non-zero — when **loom's own** copy of an owned template is
-  missing. That is loom's problem, not the project's, so the hook keys
-  on `[DRIFT]` lines specifically and never on the exit code. Nudging a
-  project to apply a file loom cannot supply would be a false positive.
+- **Cheap.** It's a byte compare per owned file, with no subprocess.
+- **Degrades to hash-only.** A missing `scripts/loom-owned-templates`
+  or `templates/` tree just skips the compare.
+- **A missing Loom copy isn't drift.** When Loom's own copy of an owned
+  template is missing, that's Loom's problem, so the check says nothing
+  about it.
 
-A hash mismatch takes precedence when both fire: the two carry the same
-fix command, and one nudge per session is the loudness budget.
+A hash mismatch takes precedence when both fire. The two carry the same
+fix command, and one note per session is the loudness budget.
 
-**Never blocks.** The hook always exits 0 — see
-[Gate, don't advise](../explanation/gate-dont-advise.md) for why this
-is the *correct* posture here: whether to resync now is an ATTENDED
-decision for the human, not a correctness invariant that must always
-hold. Session-startup surfaces the nudge at
-[step 1g](skills/session-startup.md) if it fired; it does not
-re-derive or re-check the drift itself.
-
-Bypass: `LOOM_DRIFT_NUDGE_SKIP=1` (literal `"1"` only, per the
-loom-b1l env-gate convention).
+**Never blocks.** The check always exits 0. See
+[Gate, don't advise](../explanation/gate-dont-advise.md) for why that's
+the right posture here: whether to resync now is an ATTENDED decision
+for the human, not a correctness invariant. Session-startup surfaces the
+note at [step 1g](skills/session-startup.md) if it fired. It doesn't
+re-derive or re-check the drift.
 
 ## Deep diff + remediation — `/audit-project --check=drift` / `--apply-drift`
 
@@ -436,7 +409,7 @@ Same fail-toward-nudging polarity loom-uh4i chose: the stamp is a
 claim about the past, the byte comparison is a fact about the present,
 and where they disagree the fact wins.
 
-Since loom-5od2 the [SessionStart nudge](#sessionstart-nudge--hooksloom-drift-nudgesh)
+Since loom-5od2 the [SessionStart nudge](#sessionstart-nudge)
 runs this check too, so the property holds unattended and not only when
 someone remembers to invoke `/audit-project` — see
 [Two signals](#two-signals-hash-and-bytes).
@@ -581,14 +554,14 @@ section for what this means in practice for a downstream user.
 
 - `scripts/loom-convention-manifest` — manifest hash + `--list`
 - `scripts/loom-sync-stamp` — `loom_write_sync_stamp` unit, CLI + sourced
-- `hooks/loom-drift-nudge.sh` — SessionStart nudge
+- `plugin/checks/60-constitution-health.py` — SessionStart nudge (its conventions note)
 - `loom/scripts/loom-drift-resolve` — per-item apply engine
 - `skills/audit-project/SKILL.md` — Step 1c-pre, Step 1c, Step 3.3
   (`--check=drift`), Step 3.5 (`--apply-drift`)
 - `lib/tests/convention-drift-gates.test.sh` — Gate 1 + Gate 2 + Gate 3
 - Tests: `lib/tests/loom-convention-manifest.test.sh`,
   `lib/tests/loom-sync-stamp.test.sh`,
-  `lib/tests/loom-drift-nudge.test.sh`,
+  `lib/tests/spine/test_check_convention_drift.py`,
   `lib/tests/loom-drift-resolve.test.sh`
 
 ## Lineage

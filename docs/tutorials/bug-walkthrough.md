@@ -104,7 +104,7 @@ trigger phrase)*
 > **Pick:** `80v` (remove diagnostic fingerprint logging), worked
 > through `bugfix-a-bead`. It's the first real test of the new
 > workflow infrastructure: code-shaped, clear scope, and it exercises
-> the bug-family-researcher subagent plus the bd-claim-research hook.
+> the bug-family-researcher subagent plus the memory-claim check.
 > Rotate the credentials yourself first (`ypa` + `ui1`), since those
 > are dashboard work rather than Claude work.
 >
@@ -194,28 +194,27 @@ recommended approach matches your mental model.*
 proceed
 ```
 
-**Claude:** *(runs the claim — and the bd-claim-research hook fires)*
+**Claude:** *(runs the claim, and the memory-claim check fires)*
 
 ```bash
 bd update hundred-acre-woods-80v --claim
 ```
 
-[bd-claim-research hook fires with additionalContext:
-"About to claim hundred-acre-woods-80v. Per the workflow-infrastructure
-plan: BEFORE designing the fix, dispatch the bug-family-researcher
-subagent... Skip this only if the bug is truly novel territory."]
+[memory-claim check adds context: the bead's recalled memory and, since
+80v is a bug, "Bead hundred-acre-woods-80v is a bug. Before you design
+the fix, dispatch the bug-family-researcher agent to find prior art for
+its family."]
 
-*You already ran the researcher in step 1. The hook reminder is
-redundant in this case — Claude notes that and proceeds.*
+*You already ran the researcher in step 1. The reminder is redundant in
+this case, so Claude notes that and proceeds.*
 
 **Claude:**
 
 > Claim succeeded. Creating worktree per recipe step 2.
 
-**[v1.5]** *The bd-claim-research hook side-effect updated the state
-file: `activity=task` (or `bug` if the bead Type were `bug`),
-`bead=hundred-acre-woods-80v`, `stage=claim`. Status line:*
-`WORKFLOW: full | task:claim | bead:80v | 1s`.
+**[v1.5]** *In v1.5 the bd-claim-research hook also wrote
+`activity`, `bead` and `stage=claim` to the state file. loom-ltnw
+retired it, and the memory-claim check writes no state.*
 
 ```bash
 git worktree add .worktrees/80v -b frank/80v
@@ -806,8 +805,7 @@ saves a final checkpoint.*
 
 The recipe still runs, but Claude opens with a one-line warning:
 *"workflow mode is light; recipe ceremony reduced — TDD/review
-optional, drawer-capture still recommended."* The bd-claim-research
-hook stays silent (no reminder injection). The memory-close
+optional, drawer-capture still recommended."* The memory-close
 check ignores the mode. It refuses `bd close` in `light` just as it
 does in `full`, until you save to MemPalace or decline with a
 `Memory: nothing to save` reason. The `git push`
@@ -902,10 +900,10 @@ changes its mode).
 
 Three failure modes worth watching for:
 
-1. **Hook didn't fire.** Try `/clear` to force settings.json
-   reload. Smoke-test the hook script directly:
+1. **Check didn't fire.** Run `loom status` to confirm the plugin is
+   loaded. Smoke-test the check directly from the loom checkout:
    ```bash
-   echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' | bash ~/.claude/hooks/bd-claim-research.sh; echo $?
+   echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' | plugin/checks/30-memory-claim.py; echo $?
    ```
 2. **Subagent took too long.** Latency 5-15s is expected; >30s
    suggests the MemPalace MCP server may need `mempalace_reconnect`.

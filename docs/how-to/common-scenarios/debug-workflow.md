@@ -16,14 +16,14 @@ like the workflow is not behaving as expected, follow these steps.
    whether Claude Code reloads settings mid-session. Run `/clear`
    and re-test the failing path.
 
-2. **Smoke-test the hook script.** Pipe a synthetic event into the
-   hook and check the exit code:
+2. **Smoke-test the check.** Pipe a synthetic event into the spine
+   check from the loom checkout and read the exit code:
    ```bash
    echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' \
-     | bash ~/.claude/hooks/bd-claim-research.sh
+     | plugin/checks/30-memory-claim.py
    echo "EXIT: $?"
    ```
-   Exit 2 = hook blocked. Exit 0 = hook passed through.
+   Exit 2 = check blocked. Exit 0 = check passed through.
 
 3. **Verify the resolved mode.** Run
    `~/.claude/scripts/workflow-state mode`. Mismatch between

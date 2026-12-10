@@ -56,8 +56,7 @@ forces `off`). Check the resolved mode at the START of phase A via
   edit <project>/.claude/workflow.json. To work the bead anyway, drive
   it manually.` Stop.
 
-The `bd-claim-research` hook auto-skips in light/off. The status line
-suppresses output entirely in off.
+The status line suppresses output entirely in off.
 
 ## Stage updates (MANDATORY)
 
@@ -179,7 +178,10 @@ overlap — fine, not blocking.
 bd update <id> --claim
 ```
 
-This fires the `bd-claim-research` hook and writes `stage=claim`.
+This fires the `memory-claim` spine check, which pulls the bead's memory
+in and, for a bug bead, reminds you to dispatch the bug-family-researcher
+agent. Nothing writes `stage=claim` since loom-ltnw retired the
+bd-claim-research hook.
 
 For project-side code changes, invoke
 `superpowers:using-git-worktrees` to create `.worktrees/<bead>` on

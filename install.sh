@@ -251,7 +251,7 @@ if [ "${LOOM_INSTALL_FROM_WORKTREE:-0}" != "1" ]; then
 fi
 
 # Sanity check: are we in the loom repo?
-for required in skills/bugfix-a-bead/SKILL.md hooks/bd-claim-research.sh settings.snippet.json; do
+for required in skills/bugfix-a-bead/SKILL.md settings.snippet.json; do
   if [ ! -f "$LOOM_ROOT/$required" ]; then
     echo "[loom-install] ERROR: not in loom repo root (missing $required)" >&2
     exit 1

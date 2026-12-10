@@ -84,9 +84,9 @@ Most loom changes affect Claude Code's behavior live (hooks +
 settings.json hot-reload). To smoke-test:
 
 ```bash
-# Hook output JSON validation
+# Spine check output (plain text on stdout, exit 0 allows)
 echo '{"tool_name":"Bash","tool_input":{"command":"bd update foo --claim"}}' | \
-  bash hooks/bd-claim-research.sh; echo "EXIT: $?"
+  plugin/checks/30-memory-claim.py; echo "EXIT: $?"
 
 # State + statusline round-trip
 ~/.claude/scripts/workflow-state set stage=verify

@@ -11,7 +11,7 @@ recipe family. For the full bd reference, run `bd --help`, `bd <cmd>
 bd ready                    # unblocked work, ranked
 bd ready -n 20              # show more
 bd show <id>                # full issue details + dependencies
-bd update <id> --claim      # take ownership (fires bd-claim-research hook)
+bd update <id> --claim      # take ownership (fires the memory-claim check)
 bd close <id> --reason="x"  # close (the memory-close spine check asks for a save)
 bd close <id1> <id2> ...    # batch close
 bd dolt push                # push beads state to Dolt remote
@@ -133,7 +133,7 @@ bd init --force                # reinitialize if needed
 
 | bd surface | Loom integration |
 |---|---|
-| `bd update <id> --claim` | Triggers `bd-claim-research.sh` PreToolUse hook |
+| `bd update <id> --claim` | Triggers the `memory-claim` PreToolUse spine check |
 | `bd close <id>` | Runs the memory-close spine check (`plugin/checks/32-memory-close.py`) |
 | `bd prime` | Loaded at session start; `session-startup` skill consumes its output |
 | `bd remember` / `bd memories` | Cited from `bug-family-researcher` subagent recipe and decision tables |

@@ -153,12 +153,9 @@ nav:
           - All subagents (verbatim): reference/subagents/all-subagents.md
       - Hooks:
           - reference/hooks/index.md
-          - bd-claim-research: reference/hooks/bd-claim-research.md
           - bd-remember-guest-guard: reference/bd-remember-guest-guard.md
-          - loom-drift-nudge: reference/hooks/loom-drift-nudge.md
           - post-rewrite: reference/hooks/post-rewrite.md
           - pre-push-mkdocs-strict: reference/hooks/pre-push-mkdocs-strict.md
-          - pytest-tempdir-prune: reference/pytest-tempdir-prune.md
           - All hooks (verbatim): reference/hooks/all-hooks.md
       # LOOM-DOCS-GEN:END
       - Spine guard checks:
@@ -169,6 +166,7 @@ nav:
           - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
           - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
           - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
+          - pytest-tempdir-prune: reference/pytest-tempdir-prune.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md

@@ -121,8 +121,8 @@ loom/
 │   ├── wrap-up.md
 │   └── audit-project.md
 ├── hooks/                     # PreToolUse + SessionStart hooks
-│   ├── bd-claim-research.sh
-│   └── post-rewrite.sh
+│   ├── post-rewrite.sh
+│   └── pre-push-mkdocs-strict.sh
 ├── lib/                       # Sourceable bash helpers
 │   ├── workflow-mode.sh
 │   ├── workflow-state.sh
