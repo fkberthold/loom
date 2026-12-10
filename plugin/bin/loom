@@ -605,6 +605,8 @@ cmd_status() {
   if errs="$(python3 -I "$SPINE/status.py" errors "$PWD" 2>&1 < /dev/null)" && [ -n "$errs" ] && [ "$errs" -ge 0 ] 2> /dev/null; then
     if [ "$errs" -eq 0 ]; then
       _line ok "no hook errors since the last session"
+    elif [ "$errs" -eq 1 ]; then
+      _line MISSING "1 hook error since the last session. Run loom-hook-report."
     else
       _line MISSING "$errs hook errors since the last session. Run loom-hook-report."
     fi

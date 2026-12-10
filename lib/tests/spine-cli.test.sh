@@ -233,6 +233,15 @@ printf '{"session_id":"s1","cwd":"%s","hook_event_name":"SessionStart"}' "$R" \
   | python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" SessionStart > /dev/null 2>&1
 OUT="$("$LOOM_BIN" status 2>&1)"
 check "session start shows a timestamp" 'printf "%s\n" "$OUT" | grep -q "last session seen.*20[0-9][0-9]-" && ! printf "%s\n" "$OUT" | grep -q "last session seen.*never"'
+KEY="$(python3 -I "$LOOM_ROOT/plugin/spine/state.py" . | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["repo_key"])')"
+sleep 1.1
+python3 -I -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import log
+log.append(sys.argv[2], {"kind": "error", "check": "x", "error": "boom"})' "$LOOM_ROOT/plugin/spine" "$KEY"
+OUT="$("$LOOM_BIN" status 2>&1)"
+check "one error reads singular" 'printf "%s\n" "$OUT" | grep -q "^MISSING.*1 hook error since the last session"'
 
 echo "==> stable_cli_path"
 newrepo stable
