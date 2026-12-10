@@ -120,7 +120,8 @@ def _restore(sold, rec, key, names):
 def adopt_project(settings_path, wf_path):
     """Step 4 and 5 of adopt. Records in workflow.json which keys Loom added,
     and in loom_replaced the old value of any key it overwrote, so off can put
-    it back. Off rewrites files as 2-space JSON with a trailing newline, so
+    it back. The earliest recorded value wins on a re-adopt, so a value you
+    change by hand between two adopts is lost on off. Off rewrites files as 2-space JSON with a trailing newline, so
     byte identity after adopt then off holds only for files already in that
     shape."""
     sold, wold = _load(settings_path), _load(wf_path)
