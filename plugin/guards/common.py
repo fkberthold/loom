@@ -53,8 +53,10 @@ def linked_worktree_root(cwd):
     """Real path of the linked git worktree holding cwd, else None.
 
     A linked worktree has a .git file that names a gitdir under
-    <main>/.git/worktrees/. A main checkout has a .git folder, and a
-    submodule's .git file names a gitdir under modules/, so neither counts.
+    <main>/.git/worktrees/. A main checkout has a .git folder. A submodule
+    of a main checkout has a .git file naming a gitdir under modules/, so
+    neither counts. A submodule inside a linked worktree has /worktrees/ in
+    its gitdir, so it counts and becomes the root.
     """
     cur = os.path.realpath(cwd)
     while True:

@@ -18,9 +18,13 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
-
-from guards import common  # noqa: E402
+# Every check fails open. A missing or broken plugin/guards exits 0 here,
+# before any code that could raise.
+try:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+    from guards import common
+except BaseException:
+    sys.exit(0)
 
 PUSH = re.compile(r"(?m)(^|[;&|])\s*git\s+push(\s|$)")
 COMMIT_THEN_PUSH = re.compile(r"(^|[;&|])\s*git\s+commit\b.*(&&|;)\s*.*git\s+push\b")

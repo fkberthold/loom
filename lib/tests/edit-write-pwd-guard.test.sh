@@ -304,17 +304,95 @@ cp "$LOOM_ROOT/plugin/checks/07-edit-write-pwd-guard.py" "$T/plugin/checks/"
 cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
 # The worktree is its own repo root, so adopt it there.
 echo '{"state":"adopted"}' > "$WT/.claude/workflow.json"
+# A worker payload (agent_id set), as in the RED contract.
 payload=$(python3 -c '
 import json, sys
-print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "tool_name": "Write", "tool_input": {"file_path": sys.argv[2]}}))
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "agent_id": "worker-1", "tool_name": "Write", "tool_input": {"file_path": sys.argv[2]}}))
 ' "$WT" "$MAIN/leak.txt")
 out=$(printf '%s' "$payload" | HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" PreToolUse 2>&1 >/dev/null); rc=$?
-if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Loom check edit-write-pwd-guard blocked this"; then
-  pass "dispatch.py denies a Write that leaves the worktree"
+WT_REAL=$(realpath "$WT")
+first=$(echo "$out" | sed -n 1p)
+if [ "$rc" -eq 2 ] && echo "$first" | grep -q "Loom check edit-write-pwd-guard blocked this" && echo "$first" | grep -qF "$WT_REAL"; then
+  pass "dispatch.py denies a worker's Write that leaves the worktree, first line names $WT_REAL"
 else
-  fail "dispatch.py did not deny. rc=$rc" "$out"
+  fail "dispatch.py did not deny with the root named. rc=$rc" "$out"
 fi
+echo "$out" | grep -q "You're a worker" && pass "worker deny path taken" || fail "worker deny path not taken" "$out"
 rm -rf "$T" "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 11. A .. escape through a folder that doesn't exist yet. realpath folds
+# the .. after the missing folder, so the target lands outside the root.
+# The old hook allowed this path. The check denies it on purpose.
+# -------------------------------------------------------------------
+
+echo "==> 11. newdir/../../../x escape through a missing folder"
+
+FX=$(mk_main_plus_worktree)
+MAIN=$(echo "$FX" | cut -f1)
+WT=$(echo "$FX" | cut -f2)
+
+out=$(run_hook "$WT" Write "newdir/../../../x"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "newdir/../../../x from the worktree root: denied"
+else
+  fail "missing-folder .. escape allowed. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT" Write "newdir/../ok.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "newdir/../ok.txt stays inside: allowed"
+else
+  fail "in-root path through a missing folder denied. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 12. This repo's own layout: a worktree at <repo>/.worktrees/<slug>.
+# -------------------------------------------------------------------
+
+echo "==> 12. Nested layout <repo>/.worktrees/<slug>"
+
+ROOT=$(mktemp -d)
+MAIN="$ROOT/repo"
+WT="$MAIN/.worktrees/slug"
+mkdir -p "$MAIN"
+(cd "$MAIN" && git init -q && git config user.email t@t && git config user.name t)
+echo seed > "$MAIN/seed.txt"
+(cd "$MAIN" && git add seed.txt && git commit -q -m seed)
+(cd "$MAIN" && git worktree add -q "$WT" -b slug 2>&1 >/dev/null)
+mkdir -p "$WT/sub/deeper"
+
+out=$(run_hook "$WT" Write "$WT/inside.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "nested worktree: Write inside it allowed"
+else
+  fail "nested worktree in-root Write denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT" Write "$MAIN/x"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$WT")"; then
+  pass "nested worktree: Write to <repo>/x denied, names the worktree root"
+else
+  fail "nested worktree leak to <repo>/x not denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "$WT/sub/ok.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "subdirectory cwd in the worktree: in-root Write allowed"
+else
+  fail "subdirectory cwd in-root Write denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "$MAIN/x"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$WT")"; then
+  pass "subdirectory cwd: Write to <repo>/x denied, names the worktree root"
+else
+  fail "subdirectory cwd leak not denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "../../../seed.txt"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "subdirectory cwd: relative escape out of the worktree denied"
+else
+  fail "subdirectory cwd relative escape allowed. rc=$rc" "$out"
+fi
+rm -rf "$ROOT"
 
 # -------------------------------------------------------------------
 echo ""

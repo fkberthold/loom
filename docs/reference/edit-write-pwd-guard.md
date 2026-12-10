@@ -5,6 +5,8 @@
 
 `plugin/checks/07-edit-write-pwd-guard.py` replaced `hooks/edit-write-pwd-guard.sh` in loom-27ft.2. It runs on the spine dispatcher. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
 
+It runs only in a repo where Loom is adopted or a guest. The spine dispatcher returns at once in an Off repo (`plugin/spine/dispatch.py`), so the old hook's fire-everywhere behavior is gone.
+
 ## Why this exists
 
 Closes loom-ymc. An agent dispatched with `Agent({isolation: "worktree"})` writes to a path that resolves to the parent repo (MAIN) instead of the worktree. Its commits then land in MAIN's working tree, or on a worktree branch with none of the changes. Recovery means a stash, a patch, an apply in the worktree and a check that MAIN is clean. The leak hit 5 times in the 2026-05-13 PM session. Relative paths and a `pwd` check aren't enough, because the tool layer's path resolution can surprise a careful worker.
@@ -32,14 +34,14 @@ For each Edit, Write or MultiEdit call:
 
 1. An empty or missing `file_path` passes. The tool rejects it.
 2. The check takes the cwd from the payload and falls back to `os.getcwd()`.
-3. It walks up from the cwd to the first `.git`. A `.git` folder means a main checkout and the call passes. A `.git` file naming a gitdir under `worktrees/` means a linked worktree. A submodule's `.git` file doesn't count.
-4. It resolves the target with `realpath`. An absolute path stays as is, and a relative path joins the cwd. `realpath` handles a file that doesn't exist yet.
+3. It walks up from the cwd to the first `.git`. A `.git` folder means a main checkout and the call passes. A `.git` file naming a gitdir under `worktrees/` means a linked worktree. A submodule of a main checkout doesn't count. A submodule inside a linked worktree names `worktrees/` in its gitdir, so it counts and becomes the root.
+4. It resolves the target with `realpath`. An absolute path stays as is, and a relative path joins the cwd. `realpath` handles a file that doesn't exist yet, and it folds `..` after it, so `newdir/../../../x` through a folder that doesn't exist resolves outside the root and denies. The old hook allowed that path.
 5. A target equal to the worktree root or under it passes.
 6. Otherwise it exits 2 with one stderr line naming the tool, the resolved target and the worktree root, and telling the agent to use a path under the root.
 
 Every failure path exits 0. An unreadable payload or any exception allows the call.
 
-Not matched on purpose: `Read` (it only informs), `NotebookEdit` (a different input shape), and Bash, Glob and Grep (a different layer). A worker leaking in the other direction, from main into a worktree, isn't this check's job. See [main-checkout-edit-guard](main-checkout-edit-guard.md).
+Not matched on purpose: `Read` (it only informs), `NotebookEdit` (a different input shape) and Bash, Glob and Grep (a different layer). A worker leaking in the other direction, from main into a worktree, isn't this check's job. See [main-checkout-edit-guard](main-checkout-edit-guard.md).
 
 ## No bypass variable
 

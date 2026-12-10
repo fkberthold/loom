@@ -217,7 +217,7 @@ existing guard covers it, because every existing guard reasons about
 Python profile, and the bd-state step returned `loom-*` ids. The worker
 recognized the mismatch and recovered without bypassing anything — it
 registered a real liza_base worktree at a path *inside* the granted
-worktree root so `hooks/edit-write-pwd-guard.sh` still governed its
+worktree root so `plugin/checks/07-edit-write-pwd-guard.py` still governed its
 writes, and probed that guard first to confirm it was live.
 
 **Pre-flight smoke test** (battery step 1):
@@ -645,13 +645,13 @@ mechanisms, easy to conflate, and conflating them is harmful:
 - The `git -C` refusal above is the **isolation harness**, at the
   **Bash** level. It is a limitation to route around — hence the
   ref-based checks in this section.
-- `hooks/edit-write-pwd-guard.sh` (loom-ymc) is **loom's own hook**, on
-  the **Edit/Write/MultiEdit** tools, refusing writes that resolve
-  outside the worktree. When it blocks a write — including an
+- `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) is **loom's own
+  check**, on the **Edit/Write/MultiEdit** tools, refusing writes that
+  resolve outside the worktree. When it blocks a write — including an
   out-of-worktree scratchpad `Write`, as it correctly did for two
-  workers this session — **it is working exactly as designed**. Do not
-  treat that block as the same problem, and do not look for a bypass
-  to "fix" it; write inside the worktree instead.
+  workers this session — **it is working exactly as designed**. Don't
+  treat that block as the same problem, and don't look for a bypass.
+  Write inside the worktree instead.
 
 **Central's leak check is unchanged.** Central runs from the main
 checkout, where a plain `git diff --stat` works and is still the right

@@ -6,6 +6,8 @@
 
 `plugin/checks/16-askuserquestion-option-cap.py` replaced `hooks/askuserquestion-option-cap.sh` in loom-27ft.2. It runs on the spine dispatcher. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
 
+It runs only in a repo where Loom is adopted or a guest. The spine dispatcher returns at once in an Off repo (`plugin/spine/dispatch.py`), so the old hook's fire-everywhere behavior is gone.
+
 ## Why this exists
 
 Closes loom-42cw.9, the gate half of D7 in the decision-routing design cycle (`drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d`).

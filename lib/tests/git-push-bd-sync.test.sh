@@ -127,10 +127,28 @@ out=$(run_hook "$DIRTY" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"c
 assert_silent "chained cd's pick last (push target = no-beads)" "$out"
 
 # 9. Relative cd path resolved against cwd
-SUBDIR="$NOBEADS/sub"
-mkdir -p "$SUBDIR"
-out=$(run_hook "$NOBEADS" '{"tool_name":"Bash","tool_input":{"command":"cd ./sub && git push"}}')
-assert_silent "relative cd ./sub resolves against cwd" "$out"
+# The process cwd is a clean repo. The payload cwd is a parent that holds a
+# repo with a dirty .beads/. Only a `cd ./dirty` resolved against the payload
+# cwd reaches that repo, so the warning proves the resolution.
+PARENT=$(mktemp -d)
+mkdir "$PARENT/dirty"
+(cd "$PARENT/dirty" \
+  && git init -q \
+  && git config user.email t@e.x \
+  && git config user.name t \
+  && git config core.excludesFile /dev/null \
+  && mkdir .beads \
+  && printf '{"id":"a"}\n' > .beads/issues.jsonl \
+  && git add . \
+  && git commit -qm init) >/dev/null
+printf '{"id":"b"}\n' > "$PARENT/dirty/.beads/issues.jsonl"
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Bash", "tool_input": {"command": "cd ./dirty && git push"}}))
+' "$PARENT")
+out=$(cd "$NOBEADS" && printf '%s' "$payload" | python3 -I "$CHECK" 2>&1)
+assert_warns "relative cd ./dirty resolves against the payload cwd" "$out"
+rm -rf "$PARENT"
 
 # 10. Force-push variants stay covered (no --dry-run)
 out=$(run_hook "$DIRTY" '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}')

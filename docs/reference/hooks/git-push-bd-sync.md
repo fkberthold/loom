@@ -4,6 +4,8 @@
 
 `plugin/checks/45-git-push-bd-sync.py` replaced `hooks/git-push-bd-sync.sh` in loom-27ft.2. It runs on the spine dispatcher. See [The Loom plugin](../loom-plugin.md) for the header format and the exit protocol.
 
+It runs only in a repo where Loom is adopted or a guest (and the check itself then needs `LOOM_STATE=adopted`). The spine dispatcher returns at once in an Off repo (`plugin/spine/dispatch.py`), so the old hook's fire-everywhere behavior is gone.
+
 ## Header
 
 ```

@@ -9,18 +9,22 @@
 """Refuse central-context git and bd writes from inside a worker worktree.
 
 The dispatcher already filtered on the header's match regex. The same regex
-runs again here so a direct call behaves the same. Calls that carry an
-agent_id or agent_type come from a subagent, and a worker is meant to run
-from its own worktree, so those pass. The cwd comes from the payload, which
+runs again here so a direct call behaves the same. Calls that carry a
+non-empty, non-null agent_id or agent_type come from a subagent. A worker
+is meant to run from its own worktree, so those pass. The cwd comes from the payload, which
 is the directory before the command runs. A `cd <main> && git merge` still
 reports the old cwd, so the fix has to be its own Bash call."""
 import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
-
-from guards import common  # noqa: E402
+# Every check fails open. A missing or broken plugin/guards exits 0 here,
+# before any code that could raise.
+try:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+    from guards import common
+except BaseException:
+    sys.exit(0)
 
 CENTRAL_OP = re.compile(
     r"(^|[;&|\s])(git\s+(--?\S+\s+)*(merge|push)"
@@ -35,7 +39,7 @@ def body():
     if not isinstance(cmd, str) or not CENTRAL_OP.search(cmd):
         return
     for key in ("agent_id", "agent_type"):
-        if isinstance(payload.get(key), str) and payload[key]:
+        if payload.get(key) not in (None, ""):
             return
     found = common.agent_worktree(common.effective_cwd(payload))
     if not found:

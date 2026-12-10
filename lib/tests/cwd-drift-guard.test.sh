@@ -400,6 +400,21 @@ if [ "$rc" -eq 2 ]; then
 else
   fail "central-drift case incorrectly allowed. rc=$rc" "$out"
 fi
+
+# 15h. Any non-null, non-empty marker counts, not only strings. A numeric
+# agent_id from an agent worktree must pass, as it did with the old hook.
+out=$(run_hook_with_extra_payload "$WT" Bash "git push" '"agent_id":5'); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "numeric agent_id + git push from worktree: allowed (worker context)"
+else
+  fail "numeric agent_id treated as absent. rc=$rc" "$out"
+fi
+out=$(run_hook_with_extra_payload "$WT" Bash "git push" '"agent_id":null'); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "null agent_id treated as absent: central-drift still blocks"
+else
+  fail "null agent_id incorrectly bypassed. rc=$rc" "$out"
+fi
 rm -rf "$(dirname "$MAIN")"
 
 # -------------------------------------------------------------------
@@ -561,6 +576,26 @@ else
   fail "dispatch.py did not deny. rc=$rc" "$out"
 fi
 rm -rf "$T"
+
+# -------------------------------------------------------------------
+# 20. Every guard check fails open when plugin/guards is missing, with no
+# traceback and exit 0 (the import sits outside common.run()).
+# -------------------------------------------------------------------
+
+echo "==> 20. Missing plugin/guards fails open"
+
+NG=$(mktemp -d)
+mkdir -p "$NG/checks"
+for c in 06-cwd-drift-guard 07-edit-write-pwd-guard 16-askuserquestion-option-cap 45-git-push-bd-sync; do
+  cp "$LOOM_ROOT/plugin/checks/$c.py" "$NG/checks/"
+  out=$(cd "$NG" && echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | python3 -I "$NG/checks/$c.py" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "$c: no plugin/guards, exit 0 and silent"
+  else
+    fail "$c: did not fail open without plugin/guards. rc=$rc" "$out"
+  fi
+done
+rm -rf "$NG"
 
 # -------------------------------------------------------------------
 echo ""

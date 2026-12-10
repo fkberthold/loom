@@ -129,7 +129,7 @@ blast radius for that one call.
   `run_prefix`) plus any Bash-scoped `invariants:` entry.
 - `Edit` / `Write` / `MultiEdit` — `invariants:` entries whose
   `applies_to` includes the write-class tool (loom-z3m.14). Composes
-  with `edit-write-pwd-guard`.
+  with the `edit-write-pwd-guard` spine check.
 
 Not matched: `Read`, `Glob`, `Grep`, `Skill`, etc.
 

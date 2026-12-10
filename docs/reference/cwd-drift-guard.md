@@ -6,6 +6,8 @@
 
 `plugin/checks/06-cwd-drift-guard.py` replaced `hooks/cwd-drift-guard.sh` in loom-27ft.2. It runs on the spine dispatcher like every other check. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
 
+It runs only in a repo where Loom is adopted or a guest. The spine dispatcher returns at once in an Off repo (`plugin/spine/dispatch.py`), so the old hook's fire-everywhere behavior is gone.
+
 ## Why this exists
 
 Closes loom-d2o. During the loom-7p6 and loom-cuk parallel dispatch on 2026-05-27, central's persistent-bash cwd resolved into a returned worker's `.claude/worktrees/agent-a36b96c117ccefeda/` with no explicit `cd`. Two operations then went to the wrong tree:
@@ -31,14 +33,14 @@ The dispatcher applies the `match` regex before it starts the check. The check a
 
 For each Bash call that matched:
 
-1. A payload with a non-empty `agent_id` or `agent_type` passes. That marks a subagent, and a worker is meant to run from its own worktree (loom-ehv).
+1. A payload with an `agent_id` or `agent_type` of any value but null or an empty string passes. That marks a subagent, and a worker is meant to run from its own worktree (loom-ehv).
 2. The check takes the cwd from the payload and falls back to `os.getcwd()`. It resolves the path with `realpath`.
 3. A cwd outside `.claude/worktrees/agent-<id>` passes.
 4. Otherwise it exits 2 with one stderr line. The line names the worktree and the main root, and says to run `cd <main-root>` as its own Bash call.
 
 Read-only operations (`git status`, `git log`, `git diff`, `git merge-base`, `bd list`, `bd show`) don't match and pass from any cwd. A `-` suffix doesn't match either, so `git merge-base`, `git push-cache`, `bd update-config` and `bd close-all` pass.
 
-Every failure path exits 0. An unreadable payload, a missing cwd or any exception allows the call.
+Every failure path exits 0. An unreadable payload or any exception allows the call. A payload with no cwd falls back to `os.getcwd()` and can still deny.
 
 ## Why the fix is a separate Bash call
 
