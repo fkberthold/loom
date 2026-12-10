@@ -229,6 +229,12 @@ check "remove restores original" 'cmp -s "$R/.git/info/exclude" "$TMP/exclude-or
 printf '# BEGIN LOOM old style\nold/\n# END LOOM\n' >> "$R/.git/info/exclude"
 exclude_add 'new/' > /dev/null
 check "old block merged not duplicated" '[ "$(grep -c "^# BEGIN LOOM" "$R/.git/info/exclude")" -eq 1 ] && exclude_patterns | grep -qx "old/" && exclude_patterns | grep -qx "new/"'
+printf '# mine\n# BEGIN LOOM stray\nkeep-me\n' > "$R/.git/info/exclude"
+check "unterminated BEGIN gives no patterns" '[ -z "$(exclude_patterns)" ]'
+exclude_remove
+check "remove keeps lines after an unterminated BEGIN" 'grep -qx "keep-me" "$R/.git/info/exclude" && grep -q "^# BEGIN LOOM stray" "$R/.git/info/exclude"'
+exclude_add 'new/' > /dev/null
+check "add keeps lines after an unterminated BEGIN" 'grep -qx "keep-me" "$R/.git/info/exclude" && exclude_patterns | grep -qx "new/" && ! exclude_patterns | grep -qx "keep-me"'
 cd "$R" || exit 1
 
 echo "==> loom CLI"
