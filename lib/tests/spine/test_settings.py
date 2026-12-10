@@ -130,6 +130,32 @@ class SafetyTest(unittest.TestCase):
                          {"enabledPlugins": {"superpowers@claude-plugins-official": True}})
         self.assertFalse(os.path.exists(wf))
 
+    def test_off_restores_replaced_values(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        fork = {"source": {"source": "github", "repo": "someone/fork"}}
+        start = {"enabledPlugins": {"superpowers@claude-plugins-official": False},
+                 "extraKnownMarketplaces": {"beadpowers-dev": fork}}
+        _write(self.path, start)
+        settings.adopt_project(self.path, wf)
+        rec = _read(wf)["loom_replaced"]
+        self.assertEqual(rec["enabledPlugins"], {"superpowers@claude-plugins-official": False})
+        self.assertEqual(rec["extraKnownMarketplaces"], {"beadpowers-dev": fork})
+        settings.adopt_project(self.path, wf)
+        self.assertEqual(_read(wf)["loom_replaced"], rec)
+        settings.unadopt_project(self.path, wf)
+        self.assertEqual(_read(self.path), start)
+        self.assertFalse(os.path.exists(wf))
+
+    def test_guest_off_restores_replaced_values(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        start = {"enabledPlugins": {"loom@loom": False}}
+        _write(self.path, start)
+        settings.guest_project(self.path, wf, {"active": True})
+        self.assertEqual(_read(wf)["loom_replaced"], {"enabledPlugins": {"loom@loom": False}})
+        settings.unguest_project(self.path, wf)
+        self.assertEqual(_read(self.path), start)
+        self.assertFalse(os.path.exists(wf))
+
 
 if __name__ == "__main__":
     unittest.main()

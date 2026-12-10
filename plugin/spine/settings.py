@@ -100,23 +100,54 @@ def _sub(data, key):
     return v if isinstance(v, dict) else {}
 
 
+def _replaced(cur, keys):
+    """Old values of the KEYS in map CUR that exist with a different value."""
+    return {k: cur[k] for k in keys if k in cur}
+
+
+def _rec_map(rec, key):
+    v = rec.get(key)
+    return v if isinstance(v, dict) else {}
+
+
+def _restore(sold, rec, key, names):
+    """Removes NAMES from the KEY map, putting back any value loom_replaced holds."""
+    old = _rec_map(_rec_map(rec, "loom_replaced"), key)
+    changes = {k: old.get(k) for k in names}
+    return _with_map(sold, key, changes)
+
+
 def adopt_project(settings_path, wf_path):
-    """Step 4 and 5 of adopt. Records in workflow.json which keys Loom added."""
+    """Step 4 and 5 of adopt. Records in workflow.json which keys Loom added,
+    and in loom_replaced the old value of any key it overwrote, so off can put
+    it back. Off rewrites files as 2-space JSON with a trailing newline, so
+    byte identity after adopt then off holds only for files already in that
+    shape."""
     sold, wold = _load(settings_path), _load(wf_path)
     plug, mk = _sub(sold, "enabledPlugins"), _sub(sold, "extraKnownMarketplaces")
     added_p = [i for i in PLUGIN_IDS if plug.get(i) is not True]
     added_m = [k for k, v in MARKETS.items() if mk.get(k) != v]
     rec = wold.get("loom_added") if isinstance(wold.get("loom_added"), dict) else {}
-    merged = {}
-    for key, added in (("enabledPlugins", added_p), ("extraKnownMarketplaces", added_m)):
+    rrec = wold.get("loom_replaced") if isinstance(wold.get("loom_replaced"), dict) else {}
+    merged, replaced = {}, {}
+    for key, added, cur in (("enabledPlugins", added_p, plug),
+                            ("extraKnownMarketplaces", added_m, mk)):
         prior = rec.get(key) if isinstance(rec.get(key), list) else []
         merged[key] = prior + [a for a in added if a not in prior]
+        # An earlier record wins. The value now on disk may be Loom's own.
+        rep = dict(_rec_map(rrec, key))
+        for k, v in _replaced(cur, added).items():
+            rep.setdefault(k, v)
+        if rep:
+            replaced[key] = rep
     # The record goes to disk before the keys it describes, so a failure
     # between the two writes leaves a record that over-lists, never one that
     # misses a key Loom added.
     new = json.loads(json.dumps(wold))
     new["state"] = "adopted"
     new["loom_added"] = merged
+    if replaced:
+        new["loom_replaced"] = replaced
     _save(wf_path, wold, new)
     snew = _with_map(sold, "enabledPlugins", {i: True for i in PLUGIN_IDS})
     snew = _with_map(snew, "extraKnownMarketplaces", MARKETS)
@@ -133,12 +164,13 @@ def unadopt_project(settings_path, wf_path):
         marks = [k for k in rec.get("extraKnownMarketplaces", []) if isinstance(k, str)]
     else:
         plugs, marks = list(PLUGIN_IDS), list(MARKETS)
-    snew = _with_map(sold, "enabledPlugins", {k: None for k in plugs})
-    snew = _with_map(snew, "extraKnownMarketplaces", {k: None for k in marks})
+    snew = _restore(sold, wold, "enabledPlugins", plugs)
+    snew = _restore(snew, wold, "extraKnownMarketplaces", marks)
     _save(settings_path, sold, snew)
     new = json.loads(json.dumps(wold))
     new.pop("state", None)
     new.pop("loom_added", None)
+    new.pop("loom_replaced", None)
     _save(wf_path, wold, new)
 
 
@@ -149,9 +181,14 @@ def guest_project(settings_path, wf_path, guest):
     added = [i for i in PLUGIN_IDS if plug.get(i) is not True]
     rec = wold.get("loom_added") if isinstance(wold.get("loom_added"), dict) else {}
     prior = rec.get("enabledPlugins") if isinstance(rec.get("enabledPlugins"), list) else []
+    rep = dict(_rec_map(_rec_map(wold, "loom_replaced"), "enabledPlugins"))
+    for k, v in _replaced(plug, added).items():
+        rep.setdefault(k, v)
     new = json.loads(json.dumps(wold))
     new["guest"] = guest
     new["loom_added"] = {"enabledPlugins": prior + [a for a in added if a not in prior]}
+    if rep:
+        new["loom_replaced"] = {"enabledPlugins": rep}
     _save(wf_path, wold, new)
     _save(settings_path, sold, _with_map(sold, "enabledPlugins", {i: True for i in PLUGIN_IDS}))
 
@@ -164,10 +201,11 @@ def unguest_project(settings_path, wf_path):
         plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
     else:
         plugs = list(PLUGIN_IDS)
-    _save(settings_path, sold, _with_map(sold, "enabledPlugins", {k: None for k in plugs}))
+    _save(settings_path, sold, _restore(sold, wold, "enabledPlugins", plugs))
     new = json.loads(json.dumps(wold))
     new.pop("guest", None)
     new.pop("loom_added", None)
+    new.pop("loom_replaced", None)
     _save(wf_path, wold, new)
 
 
