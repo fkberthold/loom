@@ -16,14 +16,25 @@ which only needs the exit code and one stderr line.
 
 Bash is read with shell quoting rules (plugin/spine/shellwords.py), so quoted
 prose and heredoc bodies aren't commands. A command it can't read that way,
-like one with an unbalanced quote, gets the older quote-blind scan."""
+like one with an unbalanced quote, gets the older quote-blind scan.
+
+A Bash call this check lets through also gets a copy of the repo's
+.claude/workflow.json saved first, and the PostToolUse check
+loom-state-restore puts it back if the call changed it anyway (loom-mqfw).
+The logs, the state folder and session transcripts get no copy. Loom and
+Claude Code append to them while a call runs, so a before and after hash
+can't tell those writes from the agent's, and a transcript runs to tens of
+megabytes. The command scan above stays their guard."""
 import json
 import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)),
-                                "..", "spine"))
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "spine"))
+sys.path.insert(0, os.path.join(HERE, ".."))
+
+SNAPSHOT = "loom-state"
 
 WRITERS = ("tee", "truncate")
 SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
@@ -564,6 +575,35 @@ def names(guard, tok):
     return arg_path(guard, tok) or _after_eq(guard, guard.root, REDIRECT.sub("", tok, count=1))
 
 
+def workflow_paths(cwd):
+    """The workflow.json of the call's checkout and of its main checkout."""
+    import state
+    repo = state.find_repo(cwd)
+    if repo is None:
+        return []
+    out = []
+    for root in (repo.toplevel, repo.main_root):
+        p = os.path.join(root, ".claude", "workflow.json")
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def save_workflow(payload, cwd):
+    """Save workflow.json before a Bash call, for loom-state-restore.
+
+    A failure saves nothing, so the call goes on with the scan as its guard.
+    This check allows on its own errors."""
+    try:
+        from guards import snapshot
+        paths = workflow_paths(cwd)
+        if paths:
+            where = snapshot.folder(os.environ.get("LOOM_REPO_KEY"), SNAPSHOT, payload)
+            snapshot.take(where, paths)
+    except Exception:
+        pass
+
+
 def inspect(payload):
     if not isinstance(payload, dict):
         return
@@ -590,6 +630,7 @@ def inspect(payload):
     line = bash_deny(guard, command)
     if line:
         deny(line)
+    save_workflow(payload, cwd)
     # The note pass stays quote-blind, so prose that names a file counts too.
     for seg in SPLIT.split(command.replace(">|", ">")):
         if any(names(guard, t) for t in tokens(seg)):

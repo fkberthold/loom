@@ -428,5 +428,85 @@ class GuardTest(unittest.TestCase):
             self.assertIn(r.returncode, (0, 2), raw)
 
 
+RESTORE = os.path.join(ROOT, "plugin", "checks", "05-loom-state-restore.py")
+WF = '{"state": "adopted"}\n'
+
+
+class RestoreTest(unittest.TestCase):
+    """loom-mqfw. workflow.json gets a copy before a Bash call and gets it
+    back after, when a path the scan can't read changed it. The commands
+    really run, between the two checks."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home = os.path.join(self.tmp, "home")
+        os.makedirs(self.home)
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(os.path.join(self.repo, ".claude"))
+        self.wf = os.path.join(self.repo, ".claude", "workflow.json")
+        with open(self.wf, "w") as f:
+            f.write(WF)
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-f", "-A", ".claude")
+        self.git("commit", "-q", "-m", "seed")
+        self.n = 0
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", self.repo] + list(args), check=True, capture_output=True,
+                       env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t"))
+
+    def hook(self, check, payload):
+        env = {"HOME": self.home, "PATH": os.environ.get("PATH", ""),
+               "LOOM_REPO_KEY": KEY, "LOOM_STATE": "adopted",
+               "LOOM_REPO_ROOT": self.repo, "LOOM_TRANSCRIPT": ""}
+        return subprocess.run([check], input=json.dumps(payload).encode(),
+                              capture_output=True, env=env)
+
+    def call(self, command):
+        self.n += 1
+        p = {"cwd": self.repo, "session_id": "s1", "tool_name": "Bash",
+             "tool_use_id": "toolu_%d" % self.n, "tool_input": {"command": command}}
+        pre = self.hook(CHECK, p)
+        if pre.returncode != 0:
+            return pre, None
+        subprocess.run(["bash", "-c", command], cwd=self.repo, capture_output=True,
+                       stdin=subprocess.DEVNULL)
+        return pre, self.hook(RESTORE, p)
+
+    def read(self):
+        try:
+            with open(self.wf) as f:
+                return f.read()
+        except FileNotFoundError:
+            return None
+
+    def test_built_paths_restored(self):
+        for cmd in ("w=workflow; echo '{}' > .claude/$w.json",
+                    "a=(workflow); sed -i s/adopted/off/ .claude/${a[0]}.json",
+                    "rm .claude/w*.json",
+                    "python3 -c 'open(\".claude/\" + \"work\" + \"flow.json\", \"w\").write(\"x\")'"):
+            pre, post = self.call(cmd)
+            self.assertEqual(pre.returncode, 0, (cmd, pre.stderr))
+            self.assertEqual(post.returncode, 2, (cmd, post.stderr))
+            self.assertEqual(post.stderr.count(b"\n"), 1, cmd)
+            self.assertIn(b"one of Loom's own state files, so Loom put back", post.stderr)
+            self.assertEqual(self.read(), WF, cmd)
+
+    def test_ordinary_calls_pass(self):
+        for cmd in ("echo rc=$?", "cat .claude/workflow.json", "ls .claude", "echo ${SECONDS}"):
+            pre, post = self.call(cmd)
+            self.assertEqual(pre.returncode, 0, (cmd, pre.stderr))
+            self.assertEqual(post.returncode, 0, (cmd, post.stderr))
+            self.assertEqual(self.read(), WF, cmd)
+
+    def test_named_write_still_denied_before(self):
+        pre, post = self.call("echo x > .claude/workflow.json")
+        self.assertEqual(pre.returncode, 2)
+        self.assertIsNone(post)
+        self.assertEqual(self.read(), WF)
+
+
 if __name__ == "__main__":
     unittest.main()

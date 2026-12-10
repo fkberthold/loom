@@ -982,9 +982,7 @@ class GateTest(unittest.TestCase):
         # or a for variable hides a writer, and an unquoted heredoc runs a
         # substitution into its command's stdin.
         F = ".claude/requirements.yaml"
-        for bad in ("ls " + F + ' | echo "$(xargs rm)"', "ls " + F + ' | echo "`xargs rm`"',
-                    "ls " + F + ' | git commit -m "x $(xargs rm) y"',
-                    "case a in a) true;; cat) cat " + F + ";; esac | sh",
+        for bad in ("case a in a) true;; cat) cat " + F + ";; esac | sh",
                     "case a in cat) rm " + F + ";; esac",
                     "case a in (cat) rm " + F + ";; esac",
                     "ls " + F + " | case a in a) true;; b) xargs rm;; esac",
@@ -996,43 +994,29 @@ class GateTest(unittest.TestCase):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
     def test_bash_line_quoted_assignment_reads(self):
-        # loom-n56i. A quoted or backtick assignment from a reader passes. Its
-        # variable can carry the path, so a call that assigns from the record
-        # checks every command in it.
+        # loom-n56i. A quoted or backtick assignment from a reader passes.
         F = ".claude/requirements.yaml"
         for ok in ('n="$(grep -c active ' + F + ')"', 'n="`grep -c active ' + F + '`"',
                    "n=`grep -c active " + F + "`", "n=$(grep -c active " + F + ")",
                    'n="$(grep -c active ' + F + ')"; echo "count: $n"',
                    "n=" + F + "; cat $n", 'grep -c "$(date +%Y)" ' + F):
             self.assertIsNone(gate.bash_line(ok), ok)
-        for bad in ("n=$(ls " + F + "); rm $n", 'n="$(ls ' + F + ')"; rm "$n"',
-                    "n=" + F + "; rm $n", "n=" + F + "\nrm $n", "n=" + F + "; echo x > $n",
-                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out $n",
-                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out=$n",
-                    "n=" + F + "; echo $n | xargs rm", 'n=' + F + '; echo "$(rm $n)"',
-                    "n=" + F + "; (rm $n)", "n=" + F + "; bd export -o $n",
-                    "n=" + F + "; sort -o $n x", "n=" + F + "; echo $n",
-                    "n=" + F + " && cat $n | sh", "export n=" + F + "; rm $n",
-                    "n=" + F + "; xargs rm <<EOF\n$n\nEOF",
-                    'n="$(grep -c active ' + F + ')"; rm x', "n=x$(rm " + F + ")",
-                    "printf -v n '%s' \"$(ls " + F + ")\"; rm $n",
-                    "ls " + F + ' | grep "$(xargs rm)"'):
+        for bad in ("n=$(rm " + F + ")", "n=x$(rm " + F + ")", 'n=' + F + '; echo "$(rm ' + F + ')"',
+                    "n=" + F + " | sh"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
-    def test_bash_line_default_assignment_and_last_argument(self):
-        # loom-n56i review L1. ${x:=F} sets x, and $_ holds the last word of
-        # the command before. The folder has no record, so the $-built writer
-        # rule is off and only these rules can catch them.
+    def test_bash_line_leaves_carried_paths_to_the_restore(self):
+        # loom-mqfw. The block reads only what the text names. A variable,
+        # $_ or a pipe that carries the name to a writer in a later command
+        # passes here. intent-record-restore puts the record back after the
+        # call (test_record_restore.py), so the block no longer chases these.
         F = ".claude/requirements.yaml"
-        for bad in ("cat ${x:=" + F + "}; rm $x", "cat ${x=" + F + "}; rm $x",
-                    'cat "${x:=' + F + '}"; echo $x | xargs rm',
-                    "cat ${x:-y} ${x:=" + F + "}; bash -c \"rm $x\"",
-                    "cat " + F + "; rm $_", "cat " + F + "; rm ${_}",
-                    "cat " + F + " && truncate -s0 \"$_\"",
-                    "ls " + F + "\nrm $_", "cat " + F + "; bash -c 'rm \"$1\"' x \"$_\""):
-            self.assertEqual(gate.bash_line(bad, cwd=self.tmp.name), BASH_DENY, bad)
+        for passes in ("n=" + F + "; rm $n", "cat " + F + "; rm $_",
+                       "cat ${x:=" + F + "}; rm $x", "n=$(ls " + F + "); rm $n",
+                       "export PAGER=sh; cat " + F, "ls " + F + ' | echo "$(xargs rm)"'):
+            self.assertIsNone(gate.bash_line(passes), passes)
         for ok in ("cat ${x:-" + F + "}", "cat " + F + "; echo done", "cat $_ " + F):
-            self.assertIsNone(gate.bash_line(ok, cwd=self.tmp.name), ok)
+            self.assertIsNone(gate.bash_line(ok), ok)
 
     def test_bash_line_more_readers(self):
         # loom-n56i. Readers off the first allowlist. sort -o, uniq's second
@@ -1099,36 +1083,41 @@ class PathFormsTest(unittest.TestCase):
         self.bare = os.path.join(self.tmp, "bare")
         os.makedirs(os.path.join(self.bare, ".git"))
 
-    def test_bead_forms_denied(self):
+    def test_named_forms_denied(self):
+        # The text names the record, in any case, so these still deny.
         R = self.repo
-        for bad in ("cat <<EOF > .claude/req*.yaml\nx\nEOF",
-                    "cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF",
-                    "cd .claude && cat <<EOF > r*.yaml\nx\nEOF",
-                    "echo x > .claude/REQUIREMENTS.yaml",
+        for bad in ("echo x > .claude/REQUIREMENTS.yaml",
                     "cd .claude && rm requirements.yaml",
-                    "a=.claude/requirements; rm $a.yaml",
-                    "rm .claude/*", "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",
-                    "cd .claude && sed -i s/a/b/ r?quirements.yaml",
                     "rm .Claude/Requirements.YAML",
-                    "cp x .claude/requirements.yam[l]", "cp x .claude/{a,b,r}*",
-                    "cd /tmp; cd " + R + "/.claude && rm r*", "rm " + R + "/.claude/r*",
-                    "bash -c 'rm .claude/r*.yaml'", "cd .claude/../.claude && rm *",
-                    "cd $D && rm r*.yaml", "cd ~/x && rm r*.yaml", "cd && rm .claude/*",
-                    "truncate -s0 .claude/R*"):
+                    "rm " + R + "/.claude/requirements.yaml",
+                    "bash -c 'rm .claude/requirements.yaml'",
+                    'X=.claude; rm "$X/requirements.yaml"',
+                    "cat <<EOF > .claude/requirements.yaml\nx\nEOF"):
             self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
-        inside = os.path.join(R, ".claude")
-        for bad in ("rm r*.yaml", "rm *", "sed -i s/a/b/ *.yaml", "echo x > R*"):
-            self.assertEqual(gate.bash_line(bad, cwd=inside), BASH_DENY, bad)
 
-    def test_steering_variables_with_the_record_denied(self):
+    def test_built_paths_left_to_the_restore(self):
+        # loom-mqfw. Globs, braces, a cd into .claude, $-built paths and
+        # array subscripts never show the record's name. Each review found a
+        # new one, so the block stopped reading them. They pass here, and
+        # intent-record-restore puts the record back if the call changed it.
+        R = self.repo
+        for passes in ("cat <<EOF > .claude/req*.yaml\nx\nEOF", "rm .claude/*",
+                       "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",
+                       "cp x .claude/requirements.yam[l]", "a=.claude/requirements; rm $a.yaml",
+                       "X=.claude; rm $X/r.yaml", "echo x > $(echo .claude)/y",
+                       "sed -i 's/a/b/' .claude/r*", "sed -i 's/${a[0]}/b/' .claude/r*",
+                       "a=(requirements); sed -i s/a/b/ .claude/${a[0]}.yaml",
+                       "set -- .claude/r*; rm $1", "rm .claude/r$?*"):
+            self.assertIsNone(gate.bash_line(passes, cwd=R), passes)
+
+    def test_steering_variables_left_to_the_restore(self):
+        # A variable that makes a reader run a program could write the
+        # record. The restore catches that write, so the block lets these by.
         F = ".claude/requirements.yaml"
-        for bad in ("export GIT_EXTERNAL_DIFF=x; git diff " + F, "GIT_PAGER=sh; git log " + F,
-                    "export PAGER; cat " + F, "LESSOPEN='|x %s'; cat " + F,
-                    "export LESSKEYIN=k; cat " + F, "GIT_CONFIG_GLOBAL=g; git diff " + F,
-                    "PATH=.:$PATH; cat " + F, "declare -x PATH=.; cat " + F,
-                    "git config diff.external x; git diff " + F,
-                    "git -C . config core.pager sh && git log " + F,
-                    "env GIT_PAGER=sh git log " + F):
+        for passes in ("export GIT_EXTERNAL_DIFF=x; git diff " + F, "GIT_PAGER=sh; git log " + F,
+                       "PATH=.:$PATH; cat " + F, "git config diff.external x; git diff " + F):
+            self.assertIsNone(gate.bash_line(passes, cwd=self.repo), passes)
+        for bad in ("env GIT_PAGER=sh git log " + F, "GIT_PAGER=sh git log " + F):
             self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
         for ok in ("GIT_PAGER=cat git diff " + F, "export PAGER=less; git status",
                    "git config user.name"):
@@ -1147,9 +1136,7 @@ class PathFormsTest(unittest.TestCase):
                    "rm x && echo $(date)", "cat $F > out.txt"):
             self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
 
-    def test_dollar_paths_deny_only_when_they_point_at_the_record(self):
-        # The gate stops accidents. A $-built path counts only when its own
-        # words, or a value set earlier in the call, say .claude or requirements.
+    def test_dollar_paths_pass(self):
         R = self.repo
         for ok in ('rm "$TMP/x"', "echo x > $OUT", 'cp a "$d/b"', "cat <<EOF >$OUT\nx\nEOF",
                    'cat <<EOF >"$(echo x)"\nx\nEOF', "rm $(echo x)", "rm `echo x`",
@@ -1162,15 +1149,6 @@ class PathFormsTest(unittest.TestCase):
                    "export O=.claude/x; echo y > $O",
                    'rm -rf "$(git rev-parse --show-toplevel)/.claude/worktrees/a"'):
             self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
-        for bad in ('rm "$D/requirements.yaml"', 'X=.claude; rm "$X/requirements.yaml"',
-                    'echo x > "$HOME/.claude/requirements.yaml"', "X=.claude; rm $X/r.yaml",
-                    "a=.claude/requirements; rm $a.yaml", 'echo x > "$D/.claude/$F"',
-                    'cp a "$d/.Claude"', "export O=.claude; echo y > $O/r",
-                    "echo x > $(echo .claude)/y", 'P=.claude; Q=$P/r; rm "$Q.yaml"',
-                    "X=.claude; echo y | tee ${X}/z", "X=.CLAUDE; ls $X/z | xargs rm",
-                    'rm "$D/.claude${F}"'):
-            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
-        # In a repo without a record, the $-built rule is off.
         for ok in ("X=.claude; rm $X/r.yaml", 'echo x > "$D/.claude/$F"'):
             self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
 
@@ -1201,9 +1179,7 @@ class PathFormsTest(unittest.TestCase):
                    "echo \"LIVE FALSE DENY: '\\$?' and python heredocs.\" >> /tmp/claude/notes.txt"):
             self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
         F = ".claude/requirements.yaml"
-        for bad in ("set -- " + F + "; rm \"$1\"", "set -- .claude/r*; rm $1",
-                    "rm .claude/r$?*", "echo x > .claude/$#requirements.yaml",
-                    "cat " + F + "; rm $_"):
+        for bad in ("set -- " + F + "; rm \"$1\"",):
             self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
 
     def test_sed_edits_of_ordinary_files_pass(self):
@@ -1239,32 +1215,21 @@ class PathFormsTest(unittest.TestCase):
                     "sed --in-place 's/a/b/' " + F, "sed -i 's/x$/y/' " + F,
                     "sed -i 's/a/b/' ./" + F, "sed -i 's/a/b/' " + R + "/" + F,
                     "sed -i 's/a/b/' .CLAUDE/REQUIREMENTS.YAML",
-                    "sed -i 's/a/b/' .claude/*.yaml", "sed -i 's/a/b/' .claude/r*",
-                    "sed -i 's/a/b/' .claude/?equirements.yaml",
-                    "sed -i 's/a/b/' .claude/[r]equirements.yaml",
-                    "sed -i 's/a/b/' .claude/{requirements,x}.yaml",
                     "cd .claude && sed -i 's/a/b/' requirements.yaml",
-                    "cd .claude && sed -i 's/a/b/' r*.yaml",
                     'sed -i \'s/a/b/\' "$PWD/' + F + '"',
-                    "f=" + F + "; sed -i 's/a/b/' \"$f\"",
                     "sed -i 's/a/b/' $(echo " + F + ")",
                     "sed -i 's/a/b/' script/test " + F,
-                    "sed 's/a/b/w " + F + "' x", "sed '1e rm .claude/r*' x",
                     "sed 's/a/b/' x > " + F, "sed 's/a/b/' x | tee " + F,
-                    "sed -i 's/${a[0]}/b/' .claude/r*",
-                    "rm .claude/${a[0]}*", "rm .claude/r${a[0]}*"):
+                    "sed 's/a/b/w " + F + "' x"):
             self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
 
     def test_long_cd_chain_and_deep_braces_stay_fast(self):
-        # loom-6518.10 review F2 and F3. Past 64 folders the cwd is unknown,
-        # and brace nesting too deep to expand counts as naming the record.
         chain = "cd a && " * 2000 + "rm r*.yaml"
-        start = time.monotonic()
-        self.assertEqual(gate.bash_line(chain, cwd=self.repo), BASH_DENY)
-        self.assertLess(time.monotonic() - start, 2.0)
-        self.assertIsNone(gate.bash_line("cd a && " * 2000 + "ls", cwd=self.repo))
         deep = "rm " + "{a," * 3000 + "b" + "}" * 3000 + "*"
-        self.assertEqual(gate.bash_line(deep, cwd=self.repo), BASH_DENY)
+        start = time.monotonic()
+        self.assertIsNone(gate.bash_line(chain, cwd=self.repo))
+        self.assertIsNone(gate.bash_line(deep, cwd=self.repo))
+        self.assertLess(time.monotonic() - start, 2.0)
 
 
 class ArithmeticTest(unittest.TestCase):

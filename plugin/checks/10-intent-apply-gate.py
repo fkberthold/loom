@@ -2,11 +2,17 @@
 # check: intent-apply-gate
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
-# match: path *.claude/requirements.yaml command (?i)requirements|\.claude|[*?{\[$`]|\w["'\\]\w
+# match: path *.claude/requirements.yaml command .
 # fail: closed
 # reason: No requirement goes active without the owner's reply on that item.
 # added: 2026-11-29, intent layer phase 1
 """Refuse a binding change to the requirements record without the owner's reply.
+
+On Bash it refuses a call that names the record and could write it. Every
+other Bash call gets a copy of the record saved first, and the PostToolUse
+check intent-record-restore puts the copy back when the call changed the
+record anyway (loom-mqfw). Reading the command can't see every path a shell
+can build, so the copy is what holds the line.
 
 It also refuses a new item, or a changed anchor or source, whose anchor doesn't
 quote words the owner typed. On an activation, a reinstatement or an update
@@ -24,14 +30,32 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "spine"))
 sys.path.insert(0, os.path.join(HERE, "..", "intent"))
 
-import gate  # noqa: E402
-import owner  # noqa: E402
-import record  # noqa: E402
+from guards import snapshot  # noqa: E402
+
+# The gate's own modules load only when a call needs them. This check now
+# runs on every Bash call, and most never name the record.
+gate = owner = record = None
+
+
+def load():
+    global gate, owner, record
+    if gate is None:
+        import gate as g
+        import owner as o
+        import record as r
+        gate, owner, record = g, o, r
+
 
 WORKER = "Workers can't change the requirements record."
+RECORD_NAME = "requirements.yaml"
+RECORD_PATH = os.path.join(".claude", RECORD_NAME)
+SNAPSHOT = "intent-record"
+NO_COPY = ("The apply gate couldn't save a copy of .claude/requirements.yaml "
+           "before this call: %s.")
 REBUILD = ("The apply gate couldn't rebuild this edit. Read the file again "
            "and retry with an exact old_string.")
 READ_PREFIX = "can't read the record: "
@@ -121,6 +145,28 @@ def check_edit(tool, inp, cwd, transcript):
         raise Deny(line)
 
 
+def record_path(cwd):
+    """The record of the repo the call runs in, or None outside a repo."""
+    root = os.environ.get("LOOM_REPO_ROOT")
+    if not root:
+        import state
+        repo = state.find_repo(cwd)
+        root = repo.toplevel if repo else None
+    return os.path.join(root, RECORD_PATH) if root else None
+
+
+def save_record(payload, cwd):
+    """Save the record before a Bash call, for intent-record-restore."""
+    path = record_path(cwd)
+    if path is None:
+        return
+    where = snapshot.folder(os.environ.get("LOOM_REPO_KEY"), SNAPSHOT, payload)
+    try:
+        snapshot.take(where, [path])
+    except OSError as e:
+        raise Deny(NO_COPY % (e.strerror or e))
+
+
 def inspect(payload):
     if not isinstance(payload, dict):
         raise Deny("The apply gate got a hook payload that isn't a JSON object.")
@@ -133,14 +179,21 @@ def inspect(payload):
         cwd = os.getcwd()
     worker = bool(payload.get("agent_id"))
     if tool == "Bash":
-        line = gate.bash_line(inp.get("command"), cwd=cwd)
-        if line:
-            raise Deny(WORKER if worker else line)
+        command = inp.get("command")
+        # gate.bash_line passes any text that doesn't name the record, so
+        # skip loading it for those.
+        if not isinstance(command, str) or RECORD_NAME in command.lower():
+            load()
+            line = gate.bash_line(command, cwd=cwd)
+            if line:
+                raise Deny(WORKER if worker else line)
+        save_record(payload, cwd)
         return
     if tool not in ("Edit", "Write", "MultiEdit"):
         return
     if worker:
         raise Deny(WORKER)
+    load()
     check_edit(tool, inp, cwd, os.environ.get("LOOM_TRANSCRIPT", ""))
 
 
