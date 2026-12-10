@@ -1,108 +1,68 @@
-# edit-write-pwd-guard hook
+# edit-write-pwd-guard check
 
-> PreToolUse hook that blocks Edit/Write/MultiEdit calls from a
-> worktree-isolated worker when the target path resolves OUTSIDE
-> the worktree.
+> A PreToolUse check that denies Edit, Write and MultiEdit calls from a
+> linked git worktree when the target path resolves outside the worktree.
+
+`plugin/checks/07-edit-write-pwd-guard.py` replaced `hooks/edit-write-pwd-guard.sh` in loom-27ft.2. It runs on the spine dispatcher. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
+
+It runs only in a repo where Loom is adopted or a guest. The spine dispatcher returns at once in an Off repo (`plugin/spine/dispatch.py`), so the old hook's fire-everywhere behavior is gone.
 
 ## Why this exists
 
-Closes loom-ymc. Recurring symptom: an agent dispatched via
-`Agent({isolation: "worktree"})` Edits/Writes a path that resolves
-to the parent repo (MAIN) instead of the worktree. The agent's
-commits then land in MAIN's working tree or on a worktree branch
-that's empty of the actual changes. Recovery is messy (stash,
-patch, apply-in-worktree, verify-main-clean).
+Closes loom-ymc. An agent dispatched with `Agent({isolation: "worktree"})` writes to a path that resolves to the parent repo (MAIN) instead of the worktree. Its commits then land in MAIN's working tree, or on a worktree branch with none of the changes. Recovery means a stash, a patch, an apply in the worktree and a check that MAIN is clean. The leak hit 5 times in the 2026-05-13 PM session. Relative paths and a `pwd` check aren't enough, because the tool layer's path resolution can surprise a careful worker.
 
-Five re-surfaces in the 2026-05-13 PM session alone. Rule-
-discipline alone (relative paths, pwd verification) isn't enough —
-the tool layer's path resolution can surprise even disciplined
-workers.
+## Header
+
+```
+# check: edit-write-pwd-guard
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit
+# fail: open
+```
 
 ## Failure modes covered
 
-- **Mode 1 — absolute-path-in-brief leak.** Dispatcher's brief
-  contains `/home/frank/repos/<project>/path/...` paths; agent
-  dutifully uses them; edits land in MAIN.
-- **Mode 2 — cwd-drift intentional main-side work.** Agent decides
-  to operate on MAIN explicitly while still in worktree cwd; the
-  guard catches the absolute-path target.
-- **Mode 4 — relative-path resolution surprise.** Worker uses
-  `tests/foo.py` (relative); the path resolves wrong due to symlink
-  or `../` content; guard canonicalizes via realpath and catches.
+- **Mode 1, absolute path in the brief.** The dispatcher's brief holds `/home/frank/repos/<project>/path/...`. The agent uses it and the edit lands in MAIN.
+- **Mode 2, cwd drift.** The agent operates on MAIN on purpose while its cwd is still the worktree. The check catches the absolute target.
+- **Mode 4, relative path surprise.** A relative path resolves outside the worktree through a symlink or `../`. The check resolves it with `realpath` first.
 
-**Out of scope**: Mode 3 (bd-state regression on auto-merge) —
-covered by loom-x4m + loom-8vc (bd-worktree-preseed hook).
+Mode 3 (bd state loss on auto-merge) is out of scope. The bd-worktree-preseed hook covers it.
 
-## What the hook checks
+## What the check does
 
-For each Edit/Write/MultiEdit tool call:
+For each Edit, Write or MultiEdit call:
 
-1. Source `lib/worktree-detect.sh` (loom-x4m). If cwd is NOT in a
-   linked worktree → exit 0 (no guard in the main tree).
-2. Resolve `tool_input.file_path`:
-   - absolute → use as-is
-   - relative → resolve against `$PWD`
-3. Canonicalize via `python3 os.path.realpath` of the existing
-   parent chain (Write may create new files, so the leaf needn't
-   exist yet).
-4. Compare resolved target against worktree root.
-5. If target is under worktree root → exit 0 (allow).
-6. Otherwise → exit 2 with explanatory message naming both paths.
+1. An empty or missing `file_path` passes. The tool rejects it.
+2. The check takes the cwd from the payload and falls back to `os.getcwd()`.
+3. It walks up from the cwd to the first `.git`. A `.git` folder means a main checkout and the call passes. A `.git` file naming a gitdir under `worktrees/` means a linked worktree. A submodule of a main checkout doesn't count. A submodule inside a linked worktree names `worktrees/` in its gitdir, so it counts and becomes the root.
+4. It resolves the target with `realpath`. An absolute path stays as is, and a relative path joins the cwd. `realpath` handles a file that doesn't exist yet, and it folds `..` after it, so `newdir/../../../x` through a folder that doesn't exist resolves outside the root and denies. The old hook allowed that path.
+5. A target equal to the worktree root or under it passes.
+6. Otherwise it exits 2 with one stderr line naming the tool, the resolved target and the worktree root, and telling the agent to use a path under the root.
 
-## Bypass
+Every failure path exits 0. An unreadable payload or any exception allows the call.
 
-```bash
-LOOM_EDIT_WRITE_GUARD_SKIP=1
-```
+Not matched on purpose: `Read` (it only informs), `NotebookEdit` (a different input shape) and Bash, Glob and Grep (a different layer). A worker leaking in the other direction, from main into a worktree, isn't this check's job. See [main-checkout-edit-guard](main-checkout-edit-guard.md).
 
-Set in the worker's env when an intentional cross-tree write is
-needed (e.g. merge prep that legitimately touches both trees).
-Should be rare — prefer `cd <other-tree>` then re-issue the Edit,
-which makes the hook a no-op naturally.
+## No bypass variable
 
-## Tools matched
+The old hook read `LOOM_EDIT_WRITE_GUARD_SKIP=1`. The spine ignores every `LOOM_*_SKIP` variable. If the check is wrong for a write, a worker reports the block to the main session. The main session asks the owner, who types `loom allow edit-write-pwd-guard`. Then `loom exception edit-write-pwd-guard --last-deny` records the grant and the write retries once. To touch both trees on purpose, `cd` into the other tree first. The check then has nothing to guard.
 
-- `Edit`
-- `Write`
-- `MultiEdit`
-
-Not matched (intentionally):
-
-- `Read` — read-only, not dangerous (just informative leak).
-- `NotebookEdit` — different `tool_input` shape; not commonly used.
-  Add later if observed.
-- `Bash`, `Glob`, `Grep`, etc. — different layer.
-
-## Failure message example
+## Deny message example
 
 ```
-[edit-write-pwd-guard] BLOCKED: Edit refused.
-
-  file_path = /home/frank/repos/liza_base/tests/foo.py
-  resolves to = /home/frank/repos/liza_base/tests/foo.py
-  worktree root = /home/frank/repos/liza_base/.claude/worktrees/agent-abc123
-
-The target is OUTSIDE the current worktree. This is the recurring
-loom-path-leak (loom-ymc): a worker in an isolated worktree about
-to write into the parent repo / MAIN.
-
-To fix: recast the path relative to the worktree root, OR use an
-absolute path under /home/frank/repos/liza_base/.claude/worktrees/agent-abc123.
-
-To bypass intentionally (e.g. cross-tree merge prep), set
-LOOM_EDIT_WRITE_GUARD_SKIP=1 in the worker env and retry.
+Loom check edit-write-pwd-guard blocked this. Edit target /home/frank/repos/liza_base/tests/foo.py is outside the worktree /home/frank/repos/liza_base/.claude/worktrees/agent-abc123. Use a path under /home/frank/repos/liza_base/.claude/worktrees/agent-abc123.
 ```
 
 ## Files
 
-- Hook: `hooks/edit-write-pwd-guard.sh`
-- Detector (shared with bd-worktree-preseed): `lib/worktree-detect.sh`
-- Tests: `lib/tests/edit-write-pwd-guard.test.sh` (14 fixture cases)
+- Check: `plugin/checks/07-edit-write-pwd-guard.py`
+- Shared helpers: `plugin/guards/common.py`
+- Tests: `lib/tests/edit-write-pwd-guard.test.sh`
 
 ## Lineage
 
 - Closes loom-ymc (P1 bug, 2026-05-13)
-- Origin: `drawer_loom_decisions_df73c725b47dd67832935e3a` (loom-tag,
-  2026-05-04) — first surfacing
-- Cluster: loom-x4m + loom-8vc + loom-azt (worktree-isolation
-  bd-state cluster, all closed 2026-05-13)
+- First surfaced in `drawer_loom_decisions_df73c725b47dd67832935e3a` (loom-tag, 2026-05-04)
+- Cluster: loom-x4m, loom-8vc and loom-azt (the worktree-isolation bd-state cluster, closed 2026-05-13)
+- Ported to a spine check in loom-27ft.2
+- Central-side sibling: [cwd-drift-guard](cwd-drift-guard.md)

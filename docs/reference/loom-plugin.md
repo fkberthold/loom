@@ -268,6 +268,60 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-03, MemPalace in Loom
 ```
 
+### cwd-drift-guard
+
+`plugin/checks/06-cwd-drift-guard.py` denies `git merge`, `git push`, `bd close`, `bd update` and `bd dolt push` when the shell's cwd sits in a `.claude/worktrees/agent-*` worktree. Calls from a subagent (a payload with `agent_id` or `agent_type`) pass. The deny says to run `cd <main-root>` as its own Bash call, since a chained `cd` is denied again. See [cwd-drift-guard](cwd-drift-guard.md). Its header:
+
+```
+# check: cwd-drift-guard
+# event: PreToolUse
+# tools: Bash
+# match: command (^|[;&|\s])(git\s+(--?\S+\s+)*(merge|push)|bd\s+(--?\S+\s+)*(close|update|dolt\s+push))(\s|$)
+# fail: open
+# reason: Central's shell can drift into a worker's worktree, where merge, push and bd writes land in the wrong tree.
+# added: 2026-12-09, ported from hooks/cwd-drift-guard.sh (loom-27ft.2)
+```
+
+### edit-write-pwd-guard
+
+`plugin/checks/07-edit-write-pwd-guard.py` denies an Edit, Write or MultiEdit whose target resolves outside the linked git worktree the session runs in. It does nothing in a main checkout. The deny is one line that names the worktree root. See [edit-write-pwd-guard](edit-write-pwd-guard.md). Its header:
+
+```
+# check: edit-write-pwd-guard
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit
+# fail: open
+# reason: A worker in an isolated worktree can write through an absolute or ../ path into the main checkout.
+# added: 2026-12-09, ported from hooks/edit-write-pwd-guard.sh (loom-27ft.2)
+```
+
+### askuserquestion-option-cap
+
+`plugin/checks/16-askuserquestion-option-cap.py` denies an `AskUserQuestion` call whose largest `options` list holds 3 or more authored options. The cap is per question. The deny names both readings of a third option, more research or more than one problem. See [askuserquestion-option-cap](askuserquestion-option-cap-hook.md). Its header:
+
+```
+# check: askuserquestion-option-cap
+# event: PreToolUse
+# tools: AskUserQuestion
+# fail: open
+# reason: A question with three or more authored options hides a research gap or a second problem (decision-routing D3 and D7).
+# added: 2026-12-09, ported from hooks/askuserquestion-option-cap.sh (loom-27ft.2)
+```
+
+### git-push-bd-sync
+
+`plugin/checks/45-git-push-bd-sync.py` adds plain-text context before a `git push` when the push target's `.beads/` has uncommitted changes. It never denies. It runs only when `LOOM_STATE` is `adopted` and `bd` is on `PATH`. A `--dry-run` push and a chain that commits before it pushes stay silent. See [git-push-bd-sync](hooks/git-push-bd-sync.md). Its header:
+
+```
+# check: git-push-bd-sync
+# event: PreToolUse
+# tools: Bash
+# match: command (?m)(^|[;&|])\s*git\s+push(\s|$)
+# fail: open
+# reason: A push with uncommitted .beads/ changes leaves the git remote and the Dolt remote out of step.
+# added: 2026-12-09, ported from hooks/git-push-bd-sync.sh (loom-27ft.2)
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.

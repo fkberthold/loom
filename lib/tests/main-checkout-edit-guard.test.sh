@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fixture tests for hooks/main-checkout-edit-guard.sh (loom-vr6k).
 #
-# THE GAP THIS CLOSES. hooks/edit-write-pwd-guard.sh (loom-ymc) is inert
+# THE GAP THIS CLOSES. plugin/checks/07-edit-write-pwd-guard.py (loom-ymc) is inert
 # from the main checkout BY DESIGN — its own resolution rules say "cwd is
 # NOT in a linked worktree -> exit 0". It models the WORKER->MAIN leak:
 # cwd sits in a worktree and the target path escapes it. The INVERSE —

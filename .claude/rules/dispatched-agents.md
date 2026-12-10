@@ -217,7 +217,7 @@ existing guard covers it, because every existing guard reasons about
 Python profile, and the bd-state step returned `loom-*` ids. The worker
 recognized the mismatch and recovered without bypassing anything — it
 registered a real liza_base worktree at a path *inside* the granted
-worktree root so `hooks/edit-write-pwd-guard.sh` still governed its
+worktree root so `plugin/checks/07-edit-write-pwd-guard.py` still governed its
 writes, and probed that guard first to confirm it was live.
 
 **Pre-flight smoke test** (battery step 1):
@@ -314,12 +314,12 @@ the two outputs by eye replaces the old
 `[ "$pwd_real" = "$top_real" ]` shell test, which the isolation
 harness refuses for its command substitution (loom-ta1w).
 
-**Mechanical fix.** The `hooks/edit-write-pwd-guard.sh` PreToolUse
-hook (loom-ymc) catches Mode 1 + Mode 2 + Mode 4 at write time: it
-intercepts Edit/Write/MultiEdit calls in a worktree and refuses any
-target that resolves outside the worktree root. Bypass with
-`LOOM_EDIT_WRITE_GUARD_SKIP=1` when an intentional cross-tree write
-is needed. See
+**Mechanical fix.** The `plugin/checks/07-edit-write-pwd-guard.py`
+spine check (loom-ymc, ported in loom-27ft.2) catches Mode 1 + Mode 2 +
+Mode 4 at write time: it intercepts Edit/Write/MultiEdit calls in a
+worktree and denies any target that resolves outside the worktree root.
+No env var bypasses it. A worker reports the block to the main session,
+and the owner's `loom allow edit-write-pwd-guard` is the escape. See
 [`docs/reference/edit-write-pwd-guard.md`](../../docs/reference/edit-write-pwd-guard.md).
 
 ## Python import resolution
@@ -645,14 +645,13 @@ mechanisms, easy to conflate, and conflating them is harmful:
 - The `git -C` refusal above is the **isolation harness**, at the
   **Bash** level. It is a limitation to route around — hence the
   ref-based checks in this section.
-- `hooks/edit-write-pwd-guard.sh` (loom-ymc) is **loom's own hook**, on
-  the **Edit/Write/MultiEdit** tools, refusing writes that resolve
-  outside the worktree. When it blocks a write — including an
+- `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) is **loom's own
+  check**, on the **Edit/Write/MultiEdit** tools, refusing writes that
+  resolve outside the worktree. When it blocks a write, including an
   out-of-worktree scratchpad `Write`, as it correctly did for two
-  workers this session — **it is working exactly as designed**. Do not
-  treat that block as the same problem, and do not reach for
-  `LOOM_EDIT_WRITE_GUARD_SKIP=1` to "fix" it; write inside the
-  worktree instead.
+  workers this session, **it is working exactly as designed**. Don't
+  treat that block as the same problem, and don't look for a bypass.
+  Write inside the worktree instead.
 
 **Central's leak check is unchanged.** Central runs from the main
 checkout, where a plain `git diff --stat` works and is still the right
@@ -901,8 +900,8 @@ harness's outside (persistent-bash cwd state may leak across the
 worker dispatch boundary, or the completion-notification path may
 propagate cwd back).
 
-**Mechanical fix.** The `hooks/cwd-drift-guard.sh` PreToolUse
-hook (loom-d2o) intercepts five central-context Bash commands
+**Mechanical fix.** The `06-cwd-drift-guard` PreToolUse
+check (loom-d2o) intercepts five central-context Bash commands
 when cwd resolves inside `.claude/worktrees/agent-*/`:
 
 - `git merge` (any options)
@@ -911,11 +910,12 @@ when cwd resolves inside `.claude/worktrees/agent-*/`:
 - `bd update` (any options)
 - `bd dolt push`
 
-It refuses with `exit 2` and emits a stderr message naming the
-worktree root, the inferred main root, and the recovery command
-(`cd <main-root> && <retry>`). Bypass via
-`LOOM_CWD_DRIFT_GUARD_SKIP=1` (literal-"1" match per loom-b1l;
-`=yes`/`=true`/`=0`/empty all rejected). See
+It is now the spine check `plugin/checks/06-cwd-drift-guard.py`
+(ported in loom-27ft.2). It denies with `exit 2` and one stderr line
+naming the worktree root and the main root. The line says to run
+`cd <main-root>` as its own Bash call, then retry, because the check
+sees the cwd from before the command runs and a chained `cd` is denied
+again. No env var bypasses it. See
 [`docs/reference/cwd-drift-guard.md`](../../docs/reference/cwd-drift-guard.md).
 
 Read-only ops (`git status`/`log`/`diff`/`branch`, `bd

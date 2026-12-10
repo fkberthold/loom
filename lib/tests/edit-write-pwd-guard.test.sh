@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
-# Fixture tests for hooks/edit-write-pwd-guard.sh.
+# Fixture tests for plugin/checks/07-edit-write-pwd-guard.py (ported from
+# hooks/edit-write-pwd-guard.sh in loom-27ft.2).
 #
 # Closes loom-ymc (P1 bug): the recurring loom-path-leak where
 # workers in isolated worktrees Edit/Write/MultiEdit a path that
 # resolves OUTSIDE the worktree (into the parent repo / MAIN).
 # Hits 5x in 2026-05-13 PM session.
 #
-# Hook is PreToolUse on Edit/Write/MultiEdit. It:
-#   1. Detects worktree-ness via lib/worktree-detect.sh.
+# The check is PreToolUse on Edit/Write/MultiEdit. It:
+#   1. Detects worktree-ness from the payload's cwd (getcwd() when the
+#      payload has none): a .git file naming a gitdir under worktrees/.
 #   2. Resolves tool_input.file_path against cwd (relative) or
 #      treats as-is (absolute).
 #   3. Canonicalizes via realpath.
-#   4. Rejects (exit 2) if resolved path is outside the worktree.
+#   4. Rejects (exit 2, one stderr line naming the worktree root) if the
+#      resolved path is outside the worktree.
 #   5. No-op outside worktrees, no-op for non-Edit tools.
+#   6. LOOM_EDIT_WRITE_GUARD_SKIP is ignored. `loom allow` is the escape.
 #
 # Run:  bash lib/tests/edit-write-pwd-guard.test.sh
 
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOOK="$LOOM_ROOT/hooks/edit-write-pwd-guard.sh"
+HOOK="$LOOM_ROOT/plugin/checks/07-edit-write-pwd-guard.py"
 
 passed=0
 failed=0
@@ -35,9 +39,9 @@ run_hook() {
   local payload
   payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": sys.argv[1], "tool_input": {"file_path": sys.argv[2]}}))
-' "$tool" "$path")
-  (cd "$cwd" && bash "$HOOK" <<<"$payload" 2>&1)
+print(json.dumps({"cwd": sys.argv[3], "tool_name": sys.argv[1], "tool_input": {"file_path": sys.argv[2]}}))
+' "$tool" "$path" "$cwd")
+  (cd "$cwd" && python3 -I "$HOOK" <<<"$payload" 2>&1)
 }
 
 # Build a main + worktree fixture.
@@ -205,10 +209,10 @@ fi
 rm -rf "$(dirname "$MAIN")"
 
 # -------------------------------------------------------------------
-# 7. LOOM_EDIT_WRITE_GUARD_SKIP=1 bypass for intentional cross-tree ops.
+# 7. LOOM_EDIT_WRITE_GUARD_SKIP=1 is ignored. `loom allow` is the escape.
 # -------------------------------------------------------------------
 
-echo "==> 7. LOOM_EDIT_WRITE_GUARD_SKIP=1 bypass"
+echo "==> 7. SKIP=1 is ignored"
 
 FX=$(mk_main_plus_worktree)
 MAIN=$(echo "$FX" | cut -f1)
@@ -216,15 +220,179 @@ WT=$(echo "$FX" | cut -f2)
 
 payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": sys.argv[1]}}))
-' "$MAIN/seed.txt")
-out=$(cd "$WT" && LOOM_EDIT_WRITE_GUARD_SKIP=1 bash "$HOOK" <<<"$payload" 2>&1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "SKIP=1 bypass: hook silent"
+print(json.dumps({"cwd": sys.argv[2], "tool_name": "Edit", "tool_input": {"file_path": sys.argv[1]}}))
+' "$MAIN/seed.txt" "$WT")
+out=$(cd "$WT" && LOOM_EDIT_WRITE_GUARD_SKIP=1 python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "SKIP=1 does not bypass: check still refuses"
 else
-  fail "SKIP=1 did not bypass. rc=$rc" "$out"
+  fail "SKIP=1 bypassed the check. rc=$rc" "$out"
+fi
+if ! echo "$out" | grep -q "SKIP"; then
+  pass "deny line carries no skip-variable advice"
+else
+  fail "deny line advertises a skip variable" "$out"
 fi
 rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 8. RED contract (loom-27ft.2): a Write outside the worktree exits 2
+# with one stderr line naming the worktree root.
+# -------------------------------------------------------------------
+
+echo "==> 8. Deny is one line and names the worktree root"
+
+FX=$(mk_main_plus_worktree)
+MAIN=$(echo "$FX" | cut -f1)
+WT=$(echo "$FX" | cut -f2)
+WT_REAL=$(realpath "$WT")
+
+out=$(run_hook "$WT" Write "$MAIN/new-file.txt"); rc=$?
+if [ "$rc" -eq 2 ] && [ "$(echo "$out" | wc -l)" -eq 1 ] && echo "$out" | grep -qF "$WT_REAL"; then
+  pass "Write outside worktree: exit 2, one line, names $WT_REAL"
+else
+  fail "deny is not one line naming the worktree root. rc=$rc" "$out"
+fi
+
+# -------------------------------------------------------------------
+# 9. The payload's cwd decides, not the process cwd. No payload cwd
+# falls back to getcwd(). Garbage fails open.
+# -------------------------------------------------------------------
+
+echo "==> 9. Payload cwd wins over getcwd()"
+
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": sys.argv[2]}}))
+' "$WT" "$MAIN/seed.txt")
+out=$(cd "$MAIN" && python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "process cwd = main, payload cwd = worktree: refuses"
+else
+  fail "payload cwd ignored. rc=$rc" "$out"
+fi
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": sys.argv[1]}}))
+' "$MAIN/seed.txt")
+out=$(cd "$WT" && python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "no payload cwd: falls back to getcwd() and refuses"
+else
+  fail "getcwd() fallback missing. rc=$rc" "$out"
+fi
+out=$(cd "$WT" && python3 -I "$HOOK" <<<'{"tool_name":"Edit",' 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "malformed payload fails open"
+else
+  fail "malformed payload did not fail open. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 10. Through the spine dispatcher (plugin/spine/dispatch.py).
+# -------------------------------------------------------------------
+
+echo "==> 10. Spine dispatch: PreToolUse denies, exit 2, first stderr line"
+
+FX=$(mk_main_plus_worktree)
+MAIN=$(echo "$FX" | cut -f1)
+WT=$(echo "$FX" | cut -f2)
+T=$(mktemp -d)
+mkdir -p "$T/home" "$T/plugin/checks" "$WT/.claude"
+cp "$LOOM_ROOT/plugin/checks/07-edit-write-pwd-guard.py" "$T/plugin/checks/"
+cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+# The worktree is its own repo root, so adopt it there.
+echo '{"state":"adopted"}' > "$WT/.claude/workflow.json"
+# A worker payload (agent_id set), as in the RED contract.
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "agent_id": "worker-1", "tool_name": "Write", "tool_input": {"file_path": sys.argv[2]}}))
+' "$WT" "$MAIN/leak.txt")
+out=$(printf '%s' "$payload" | HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" PreToolUse 2>&1 >/dev/null); rc=$?
+WT_REAL=$(realpath "$WT")
+first=$(echo "$out" | sed -n 1p)
+if [ "$rc" -eq 2 ] && echo "$first" | grep -q "Loom check edit-write-pwd-guard blocked this" && echo "$first" | grep -qF "$WT_REAL"; then
+  pass "dispatch.py denies a worker's Write that leaves the worktree, first line names $WT_REAL"
+else
+  fail "dispatch.py did not deny with the root named. rc=$rc" "$out"
+fi
+echo "$out" | grep -q "You're a worker" && pass "worker deny path taken" || fail "worker deny path not taken" "$out"
+rm -rf "$T" "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 11. A .. escape through a folder that doesn't exist yet. realpath folds
+# the .. after the missing folder, so the target lands outside the root.
+# The old hook allowed this path. The check denies it on purpose.
+# -------------------------------------------------------------------
+
+echo "==> 11. newdir/../../../x escape through a missing folder"
+
+FX=$(mk_main_plus_worktree)
+MAIN=$(echo "$FX" | cut -f1)
+WT=$(echo "$FX" | cut -f2)
+
+out=$(run_hook "$WT" Write "newdir/../../../x"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "newdir/../../../x from the worktree root: denied"
+else
+  fail "missing-folder .. escape allowed. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT" Write "newdir/../ok.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "newdir/../ok.txt stays inside: allowed"
+else
+  fail "in-root path through a missing folder denied. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 12. This repo's own layout: a worktree at <repo>/.worktrees/<slug>.
+# -------------------------------------------------------------------
+
+echo "==> 12. Nested layout <repo>/.worktrees/<slug>"
+
+ROOT=$(mktemp -d)
+MAIN="$ROOT/repo"
+WT="$MAIN/.worktrees/slug"
+mkdir -p "$MAIN"
+(cd "$MAIN" && git init -q && git config user.email t@t && git config user.name t)
+echo seed > "$MAIN/seed.txt"
+(cd "$MAIN" && git add seed.txt && git commit -q -m seed)
+(cd "$MAIN" && git worktree add -q "$WT" -b slug 2>&1 >/dev/null)
+mkdir -p "$WT/sub/deeper"
+
+out=$(run_hook "$WT" Write "$WT/inside.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "nested worktree: Write inside it allowed"
+else
+  fail "nested worktree in-root Write denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT" Write "$MAIN/x"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$WT")"; then
+  pass "nested worktree: Write to <repo>/x denied, names the worktree root"
+else
+  fail "nested worktree leak to <repo>/x not denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "$WT/sub/ok.txt"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "subdirectory cwd in the worktree: in-root Write allowed"
+else
+  fail "subdirectory cwd in-root Write denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "$MAIN/x"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$WT")"; then
+  pass "subdirectory cwd: Write to <repo>/x denied, names the worktree root"
+else
+  fail "subdirectory cwd leak not denied. rc=$rc" "$out"
+fi
+out=$(run_hook "$WT/sub/deeper" Write "../../../seed.txt"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "subdirectory cwd: relative escape out of the worktree denied"
+else
+  fail "subdirectory cwd relative escape allowed. rc=$rc" "$out"
+fi
+rm -rf "$ROOT"
 
 # -------------------------------------------------------------------
 echo ""

@@ -35,28 +35,19 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/askuserquestion-option-cap.sh"}
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-preflight-docs-strict.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-worktree-preseed.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/cwd-drift-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/worktree-bg-inventory.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/git-push-bd-sync.sh"}
+          {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"}
         ]
       },
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/edit-write-pwd-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/main-checkout-edit-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/edit-after-failure-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/dispatch-nudge.sh"},

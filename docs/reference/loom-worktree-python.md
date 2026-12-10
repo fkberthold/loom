@@ -118,7 +118,7 @@ after Option A+B land.
 
 - Closes loom-rsk (P1 bug, 2026-05-15)
 - Sibling open: loom-g5k (P2 pre-flight smoke tests)
-- Sibling done: loom-ymc (edit-write-pwd-guard, Modes 1/2/4),
+- Sibling done: loom-ymc (the edit-write-pwd-guard check, Modes 1/2/4),
   loom-x4m (bd-worktree-preseed, Mode 3),
   loom-azt (loom-rebase-worktree, base-staleness)
 - Cluster drawer: `drawer_loom_decisions_df73c725b47dd67832935e3a`

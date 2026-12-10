@@ -337,7 +337,6 @@ dyn_probe() {
 }
 
 dyn_probe post-rewrite.sh      LOOM_BD_POST_REWRITE_SKIP
-dyn_probe cwd-drift-guard.sh   LOOM_CWD_DRIFT_GUARD_SKIP
 dyn_probe skill-redirect.sh    LOOM_SKILL_REDIRECT_SKIP
 
 rm -rf "$DYN"

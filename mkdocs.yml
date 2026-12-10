@@ -153,18 +153,14 @@ nav:
           - All subagents (verbatim): reference/subagents/all-subagents.md
       - Hooks:
           - reference/hooks/index.md
-          - askuserquestion-option-cap: reference/askuserquestion-option-cap-hook.md
           - bd-claim-research: reference/hooks/bd-claim-research.md
           - bd-preflight-docs-strict: reference/hooks/bd-preflight-docs-strict.md
           - bd-remember-guest-guard: reference/bd-remember-guest-guard.md
           - bd-worktree-preseed: reference/bd-worktree-preseed.md
           - constitution-enforce: reference/constitution-enforce-hook.md
           - context-budget-sensor: reference/hooks/context-budget-sensor.md
-          - cwd-drift-guard: reference/cwd-drift-guard.md
           - dispatch-nudge: reference/hooks/dispatch-nudge.md
           - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
-          - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
-          - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
           - loom-drift-nudge: reference/hooks/loom-drift-nudge.md
           - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
           - post-rewrite: reference/hooks/post-rewrite.md
@@ -175,6 +171,11 @@ nav:
           - worktree-bg-inventory: reference/hooks/worktree-bg-inventory.md
           - All hooks (verbatim): reference/hooks/all-hooks.md
       # LOOM-DOCS-GEN:END
+      - Spine guard checks:
+          - askuserquestion-option-cap: reference/askuserquestion-option-cap-hook.md
+          - cwd-drift-guard: reference/cwd-drift-guard.md
+          - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
+          - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md

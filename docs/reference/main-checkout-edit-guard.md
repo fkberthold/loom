@@ -8,7 +8,7 @@
 
 Closes loom-vr6k.
 
-`edit-write-pwd-guard.sh` (loom-ymc) is **inert from the main
+`edit-write-pwd-guard` (loom-ymc, now `plugin/checks/07-edit-write-pwd-guard.py`) is **inert from the main
 checkout by design**. Its own resolution rules say "cwd is NOT in a
 linked worktree → exit 0", because it models the *worker→MAIN leak*:
 cwd sits inside a worktree and the target path escapes it. The exact
@@ -34,9 +34,9 @@ The three worktree-hygiene guards partition the failure space by
 
 | Hook | cwd | Catches |
 |---|---|---|
-| `edit-write-pwd-guard.sh` (loom-ymc) | worktree | Edit/Write target escapes **out** of the worktree into MAIN |
+| `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) | worktree | Edit/Write target escapes **out** of the worktree into MAIN |
 | `main-checkout-edit-guard.sh` (this hook) | main checkout | Edit/Write target stays **in** MAIN when it should have been in a worktree |
-| `cwd-drift-guard.sh` (loom-d2o) | worktree | central-context **Bash** op (`git merge`, `bd close`, …) issued from a worktree |
+| `plugin/checks/06-cwd-drift-guard.py` (loom-d2o) | worktree | central-context **Bash** op (`git merge`, `bd close`, …) issued from a worktree |
 
 All three share the realpath canonicalization shape, the `exit 2`
 convention, and the literal-`"1"` bypass-env convention (loom-b1l).
@@ -146,7 +146,7 @@ You are editing a source/test file directly in the MAIN checkout while
 liza_base-9f2 is in_progress. Loom's convention is one bead = one branch
 (frank/liza_base-9f2) = one worktree — the work belongs in a worktree, not in
 main's working tree. This is the inverse of the worker->MAIN leak
-hooks/edit-write-pwd-guard.sh catches, and it is why a P0 bug's RED test
+plugin/checks/07-edit-write-pwd-guard.py catches, and it is why a P0 bug's RED test
 landed in main on 2026-07-24 (loom-vr6k).
 
 Expected worktree:
@@ -186,8 +186,9 @@ degrades the message, never the gate.
 - Hook: `hooks/main-checkout-edit-guard.sh`
 - Shared path classifier: `lib/loom-hook-helpers.sh`
   (`loom_is_source_or_test`, `loom_path_class`)
-- Worktree detector (shared with `edit-write-pwd-guard` and
-  `bd-worktree-preseed`): `lib/worktree-detect.sh`
+- Worktree detector (shared with `bd-worktree-preseed`):
+  `lib/worktree-detect.sh`. The edit-write-pwd-guard check doesn't use
+  it. It uses `linked_worktree_root` in `plugin/guards/common.py`.
 - Tests: `lib/tests/main-checkout-edit-guard.test.sh` (38 fixture
   cases)
 - Registration: `settings.snippet.json` → `PreToolUse` →

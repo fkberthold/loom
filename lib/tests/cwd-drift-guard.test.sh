@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fixture tests for hooks/cwd-drift-guard.sh.
+# Fixture tests for plugin/checks/06-cwd-drift-guard.py (ported from
+# hooks/cwd-drift-guard.sh in loom-27ft.2).
 #
 # Closes loom-d2o (P3 bug): central-side cwd-drift under parallel
 # dispatch. When central's persistent-bash cwd silently resolves
@@ -8,29 +9,31 @@
 # bd update, bd dolt push) mis-route — observed 2026-05-27 during
 # loom-7p6/cuk parallel completion.
 #
-# Hook is PreToolUse on Bash. It:
+# The check is PreToolUse on Bash. It:
 #   1. Parses tool_input.command from stdin JSON.
 #   2. Skips unless tool_name == "Bash".
-#   3. Resolves cwd via realpath.
+#   3. Takes the cwd from the payload (getcwd() when the payload has none)
+#      and resolves it with realpath.
 #   4. Checks if cwd is under any .claude/worktrees/agent-*/ path.
 #   5. Matches command against the central-op allowlist regex:
 #      git merge, git push, bd close, bd update, bd dolt push.
-#   6. Refuses (exit 2) with recovery message when BOTH match.
-#   7. Bypass: LOOM_CWD_DRIFT_GUARD_SKIP=1 (literal "1" match).
+#   6. Refuses (exit 2) with a one-line recovery message when BOTH match.
+#   7. LOOM_CWD_DRIFT_GUARD_SKIP is ignored. `loom allow` is the escape.
 #
 # Run:  bash lib/tests/cwd-drift-guard.test.sh
 
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOOK="$LOOM_ROOT/hooks/cwd-drift-guard.sh"
+HOOK="$LOOM_ROOT/plugin/checks/06-cwd-drift-guard.py"
 
 passed=0
 failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-# Run the hook in a controlled env.
+# Run the check in a controlled env. The payload carries the cwd, as the
+# harness sends it.
 #   $1 = cwd
 #   $2 = tool name (Bash / Edit / etc.)
 #   $3 = command string
@@ -40,12 +43,12 @@ run_hook() {
   local payload
   payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))
-' "$tool" "$cmd")
+print(json.dumps({"cwd": sys.argv[3], "tool_name": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))
+' "$tool" "$cmd" "$cwd")
   if [ -n "$extra" ]; then
-    (cd "$cwd" && env $extra bash "$HOOK" <<<"$payload" 2>&1)
+    (cd "$cwd" && env $extra python3 -I "$HOOK" <<<"$payload" 2>&1)
   else
-    (cd "$cwd" && bash "$HOOK" <<<"$payload" 2>&1)
+    (cd "$cwd" && python3 -I "$HOOK" <<<"$payload" 2>&1)
   fi
 }
 
@@ -64,12 +67,12 @@ run_hook_with_extra_payload() {
   local payload
   payload=$(python3 -c '
 import json, sys
-d = {"tool_name": sys.argv[1], "tool_input": {"command": sys.argv[2]}}
+d = {"cwd": sys.argv[4], "tool_name": sys.argv[1], "tool_input": {"command": sys.argv[2]}}
 extra = json.loads("{" + sys.argv[3] + "}")
 d.update(extra)
 print(json.dumps(d))
-' "$tool" "$cmd" "$extra_json")
-  (cd "$cwd" && bash "$HOOK" <<<"$payload" 2>&1)
+' "$tool" "$cmd" "$extra_json" "$cwd")
+  (cd "$cwd" && python3 -I "$HOOK" <<<"$payload" 2>&1)
 }
 
 # Build a main + worktree fixture.
@@ -199,27 +202,32 @@ done
 # 8. LOOM_CWD_DRIFT_GUARD_SKIP=1 bypass.
 # -------------------------------------------------------------------
 
-echo "==> 8. SKIP=1 bypass"
+echo "==> 8. SKIP=1 is ignored (loom allow is the escape)"
 
 out=$(run_hook "$WT" Bash "git merge --no-ff frank/foo" "LOOM_CWD_DRIFT_GUARD_SKIP=1"); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "SKIP=1 bypass: hook silent"
+if [ "$rc" -eq 2 ]; then
+  pass "SKIP=1 does not bypass: check still refuses"
 else
-  fail "SKIP=1 did not bypass. rc=$rc" "$out"
+  fail "SKIP=1 bypassed the check. rc=$rc" "$out"
+fi
+if ! echo "$out" | grep -q "SKIP"; then
+  pass "deny line carries no skip-variable advice"
+else
+  fail "deny line advertises a skip variable" "$out"
 fi
 
 # -------------------------------------------------------------------
-# 9. SKIP=yes / SKIP=true / SKIP=0 / SKIP= → still refuses (literal-1 match).
+# 9. Other SKIP values are ignored too.
 # -------------------------------------------------------------------
 
-echo "==> 9. SKIP non-1 values still refuse (literal-1 convention)"
+echo "==> 9. SKIP with any value still refuses"
 
 for val in yes true 0 ""; do
   out=$(run_hook "$WT" Bash "git merge --no-ff frank/foo" "LOOM_CWD_DRIFT_GUARD_SKIP=$val"); rc=$?
   if [ "$rc" -eq 2 ]; then
-    pass "SKIP='$val' (non-literal-1): refuses"
+    pass "SKIP='$val': refuses"
   else
-    fail "SKIP='$val' incorrectly bypassed. rc=$rc" "$out"
+    fail "SKIP='$val' bypassed. rc=$rc" "$out"
   fi
 done
 
@@ -284,9 +292,9 @@ echo "==> 13. Non-Bash tool payloads → no-op"
 for tool in Edit Read Write MultiEdit Glob Grep; do
   payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": sys.argv[1], "tool_input": {"file_path": "/tmp/foo"}}))
-' "$tool")
-  out=$(cd "$WT" && bash "$HOOK" <<<"$payload" 2>&1); rc=$?
+print(json.dumps({"cwd": sys.argv[2], "tool_name": sys.argv[1], "tool_input": {"file_path": "/tmp/foo"}}))
+' "$tool" "$WT")
+  out=$(cd "$WT" && python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
   if [ "$rc" -eq 0 ]; then
     pass "$tool tool payload: ignored"
   else
@@ -392,6 +400,21 @@ if [ "$rc" -eq 2 ]; then
 else
   fail "central-drift case incorrectly allowed. rc=$rc" "$out"
 fi
+
+# 15h. Any non-null, non-empty marker counts, not only strings. A numeric
+# agent_id from an agent worktree must pass, as it did with the old hook.
+out=$(run_hook_with_extra_payload "$WT" Bash "git push" '"agent_id":5'); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "numeric agent_id + git push from worktree: allowed (worker context)"
+else
+  fail "numeric agent_id treated as absent. rc=$rc" "$out"
+fi
+out=$(run_hook_with_extra_payload "$WT" Bash "git push" '"agent_id":null'); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "null agent_id treated as absent: central-drift still blocks"
+else
+  fail "null agent_id incorrectly bypassed. rc=$rc" "$out"
+fi
 rm -rf "$(dirname "$MAIN")"
 
 # -------------------------------------------------------------------
@@ -468,6 +491,111 @@ else
   fail "bd dolt push-mirror incorrectly blocked — substring over-match. rc=$rc" "$out"
 fi
 rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 17. The deny is one line. It names the main root and says the cd must
+# be its own Bash call, because the check sees the cwd from before the
+# command runs, so `cd <main> && retry` is denied again.
+# -------------------------------------------------------------------
+
+echo "==> 17. Deny line: one line, main root, 'as its own'"
+
+FX=$(mk_main_plus_worktree)
+MAIN=$(echo "$FX" | cut -f1)
+WT=$(echo "$FX" | cut -f2)
+MAIN_REAL=$(realpath "$MAIN")
+
+out=$(run_hook "$WT" Bash "git merge --no-ff frank/foo"); rc=$?
+if [ "$rc" -eq 2 ] && [ "$(echo "$out" | wc -l)" -eq 1 ]; then
+  pass "deny is a single stderr line"
+else
+  fail "deny is not one line. rc=$rc" "$out"
+fi
+if echo "$out" | grep -qF "cd $MAIN_REAL" && echo "$out" | grep -q "as its own"; then
+  pass "deny names the main root and says to cd as its own call"
+else
+  fail "deny misses the main root or 'as its own'" "$out"
+fi
+if ! echo "$out" | grep -q "&&"; then
+  pass "deny doesn't offer a chained cd that would be denied again"
+else
+  fail "deny offers a chained cd" "$out"
+fi
+
+# -------------------------------------------------------------------
+# 18. The payload's cwd decides, not the process cwd.
+# -------------------------------------------------------------------
+
+echo "==> 18. Payload cwd wins over getcwd()"
+
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Bash", "tool_input": {"command": "git push"}}))
+' "$WT")
+out=$(cd "$MAIN" && python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "process cwd = main, payload cwd = worktree: refuses"
+else
+  fail "payload cwd ignored. rc=$rc" "$out"
+fi
+payload='{"tool_name":"Bash","tool_input":{"command":"git push"}}'
+out=$(cd "$WT" && python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "no payload cwd: falls back to getcwd() and refuses"
+else
+  fail "getcwd() fallback missing. rc=$rc" "$out"
+fi
+out=$(cd "$WT" && python3 -I "$HOOK" <<<'{"tool_name":"Bash",' 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "malformed payload fails open"
+else
+  fail "malformed payload did not fail open. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# -------------------------------------------------------------------
+# 19. Through the spine dispatcher (plugin/spine/dispatch.py).
+# -------------------------------------------------------------------
+
+echo "==> 19. Spine dispatch: PreToolUse denies, exit 2, first stderr line"
+
+T=$(mktemp -d)
+mkdir -p "$T/home" "$T/plugin/checks" "$T/repo/.git" "$T/repo/.claude/worktrees/agent-x"
+echo '{"state":"adopted"}' > "$T/repo/.claude/workflow.json"
+cp "$LOOM_ROOT/plugin/checks/06-cwd-drift-guard.py" "$T/plugin/checks/"
+cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+REPO_REAL=$(realpath "$T/repo")
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "bd close loom-foo"}}))
+' "$REPO_REAL/.claude/worktrees/agent-x")
+out=$(printf '%s' "$payload" | HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" PreToolUse 2>&1 >/dev/null); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Loom check cwd-drift-guard blocked this" && echo "$out" | grep -q "as its own"; then
+  pass "dispatch.py denies bd close from a worker worktree"
+else
+  fail "dispatch.py did not deny. rc=$rc" "$out"
+fi
+rm -rf "$T"
+
+# -------------------------------------------------------------------
+# 20. Every guard check fails open when plugin/guards is missing, with no
+# traceback and exit 0 (the import sits outside common.run()).
+# -------------------------------------------------------------------
+
+echo "==> 20. Missing plugin/guards fails open"
+
+NG=$(mktemp -d)
+mkdir -p "$NG/checks"
+for c in 06-cwd-drift-guard 07-edit-write-pwd-guard 16-askuserquestion-option-cap 45-git-push-bd-sync; do
+  cp "$LOOM_ROOT/plugin/checks/$c.py" "$NG/checks/"
+  out=$(cd "$NG" && echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | python3 -I "$NG/checks/$c.py" 2>&1); rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "$c: no plugin/guards, exit 0 and silent"
+  else
+    fail "$c: did not fail open without plugin/guards. rc=$rc" "$out"
+  fi
+done
+rm -rf "$NG"
 
 # -------------------------------------------------------------------
 echo ""
