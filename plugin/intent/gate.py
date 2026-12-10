@@ -163,6 +163,14 @@ _CTX = {"dirs": [None], "record": True}
 GLOB = "*?[{"
 # A word that expands a variable or a substitution, so its value is unknown.
 VAR_REF = re.compile(r"\$[{(\w@*#?!-]|`")
+# Shell special parameters, like $? or ${#}. They're never a path, so they're
+# taken out before the glob and $-path checks read a word.
+SPECIAL = re.compile(r"\$(?:[?#$!*@0-9-]|\{[?#$!*@0-9-]\})")
+
+
+def _plain(tok):
+    """tok with its special parameters taken out."""
+    return SPECIAL.sub("", tok) if "$" in tok else tok
 # Commands that write or remove a file they're given.
 WRITERS = ("rm", "mv", "cp", "tee", "truncate", "sed", "perl", "dd", "install", "ln",
            "touch", "shred", "rsync", "patch", "ed", "ex", "unlink", "chmod", "chown",
@@ -221,7 +229,7 @@ def _resolve(start, comps):
     for c in comps:
         if c in ("", "."):
             continue
-        if "$" in c or "`" in c or c.startswith("~"):
+        if VAR_REF.search(c) or c.startswith("~"):
             return None
         if c == "..":
             if not stack:
@@ -240,7 +248,9 @@ def _glob_hit(a):
     """True when glob path a could match the record from a folder in _CTX."""
     parts = a.split("/")
     base = parts[-1]
-    if "$" in base or "`" in base:
+    # A variable in the last part could expand to anything. A bare `$`, as
+    # at the end of a regex, isn't one.
+    if VAR_REF.search(base):
         return True
     if not fnmatch.fnmatchcase(RECORD, base):
         return False
@@ -279,6 +289,7 @@ def _names_record(tok):
     # open(".claude/requirements.yaml","w") counts as well as a bare path.
     # Case doesn't matter, since a filesystem may fold it, and a glob or
     # brace that could expand to the path counts too.
+    tok = _plain(tok)
     return RECORD in tok.lower() or _could_name(tok)
 
 
@@ -397,6 +408,7 @@ def _dollar_write(marked, text):
     hot = set()
 
     def sus(word):
+        word = _plain(word)
         if not VAR_REF.search(word):
             return False
         return bool(POINTS.search(VAR_PART.sub("", word))
@@ -628,7 +640,7 @@ def _assigns(words):
 
 def _loose(words):
     """In a strict check, a word that expands a variable might be the path."""
-    return [w + RECORD if ("$" in w or "`" in w) else w for w in words]
+    return [w + RECORD if VAR_REF.search(_plain(w)) else w for w in words]
 
 
 def _blind_line(text):
