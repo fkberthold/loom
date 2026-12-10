@@ -6,7 +6,11 @@
 # fail: open
 # reason: Central's shell can drift into a worker's worktree, where merge, push and bd writes land in the wrong tree.
 # added: 2026-12-09, ported from hooks/cwd-drift-guard.sh (loom-27ft.2)
-"""Refuse central-context git and bd writes from inside a worker worktree.
+"""Refuse main-session git and bd writes from inside any linked worktree.
+
+That covers <repo>/.worktrees/<slug>, .claude/worktrees/agent-<id> and a
+worktree anywhere else (loom-27ft.6). The main root comes from the
+worktree's .git file.
 
 The dispatcher already filtered on the header's match regex. The same regex
 runs again here so a direct call behaves the same. Calls that carry a
@@ -41,13 +45,39 @@ def body():
     for key in ("agent_id", "agent_type"):
         if payload.get(key) not in (None, ""):
             return
-    found = common.agent_worktree(common.effective_cwd(payload))
-    if not found:
-        return
-    wt, main = found
+    cwd = common.effective_cwd(payload)
+    wt = common.linked_worktree_root(cwd)
+    main = main_root(wt) if wt else None
+    if not main:
+        # No usable .git file. Fall back to the agent worktree path pattern.
+        found = common.agent_worktree(cwd)
+        if not found:
+            return
+        wt, main = found
     common.deny(
-        "This shell sits in the worker worktree %s, so the command would hit "
+        "This shell sits in the linked worktree %s, so the command would hit "
         "the wrong tree. Run `cd %s` as its own Bash call, then retry." % (wt, main))
+
+
+def main_root(wt):
+    """The main checkout for a linked worktree, from its .git file.
+
+    The file reads `gitdir: <main>/.git/worktrees/<name>`. A relative gitdir
+    resolves against the worktree. None when the line has no such shape."""
+    try:
+        with open(os.path.join(wt, ".git"), "r", errors="replace") as f:
+            first = f.readline().strip()
+    except OSError:
+        return None
+    if not first.startswith("gitdir:"):
+        return None
+    gitdir = first[len("gitdir:"):].strip()
+    if not os.path.isabs(gitdir):
+        gitdir = os.path.join(wt, gitdir)
+    gitdir = os.path.realpath(gitdir)
+    marker = "/.git/worktrees/"
+    i = gitdir.find(marker)
+    return gitdir[:i] if i > 0 else None
 
 
 if __name__ == "__main__":
