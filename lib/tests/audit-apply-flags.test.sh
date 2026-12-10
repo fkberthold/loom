@@ -559,10 +559,10 @@ assert_contains "onboarder item 13 documents 'unknown' tie-break (polyglot)" \
   "$AGENT_FILE" 'polyglot.*unknown|unknown.*polyglot|never guess'
 assert_contains "onboarder item 13 cites loom-r6g lineage" \
   "$AGENT_FILE" 'loom-r6g'
-assert_contains "onboarder item 13 PROMPT verdict when unknown + unset/default template" \
-  "$AGENT_FILE" 'PROMPT.*unknown|unknown.*PROMPT'
-assert_contains "onboarder item 13 WARN verdict on python|rust|node + go-shaped template" \
-  "$AGENT_FILE" 'WARN.*go|go-shaped|template starts with .go.'
+assert_contains "onboarder item 13 INFO handoff verdict when language is not go (loom-h8vx)" \
+  "$AGENT_FILE" 'INFO = language is not .go.'
+assert_contains "onboarder item 13 says bd has no preflight template (loom-h8vx)" \
+  "$AGENT_FILE" 'bd has no preflight template'
 assert_contains "onboarder item 13 explicit No AUTOFIX (interactive)" \
   "$AGENT_FILE" 'No AUTOFIX|not AUTOFIX|excluded.*AUTOFIX'
 
@@ -571,26 +571,15 @@ assert_contains "SKILL describes language detection (item 13)" \
   "$SKILL_FILE" 'preflight-language-match|language detection|detect_project_language'
 assert_contains "SKILL names canonical language markers" \
   "$SKILL_FILE" 'pyproject\.toml.*go\.mod|go\.mod.*pyproject\.toml|Cargo\.toml.*package\.json|language markers'
-assert_contains "SKILL describes PROMPT for unknown language" \
-  "$SKILL_FILE" 'unknown.*PROMPT|PROMPT.*unknown'
-assert_contains "SKILL describes WARN for python/rust/node + go preflight" \
-  "$SKILL_FILE" 'WARN.*preflight.*go|go-shaped|template starts with .go.'
-# loom-42cw.1 (D8/D9): item 13's WARN gate was REMOVED. Detection is
-# decisive there, so the skill writes the matching template and
-# announces it; the user holds no fact the marker did not supply. The
-# PROMPT verdict KEEPS its gate (language=unknown is a real unreachable
-# fact) but must carry a recommendation instead of a six-way menu.
-if tr '\n' ' ' <"$SKILL_FILE" | grep -qE 'Name two, never the full six'; then
-  pass "SKILL item 13 PROMPT names two options, not the full six (D8 recommendation)"
+assert_contains "SKILL item 13 is an INFO handoff row (loom-h8vx)" \
+  "$SKILL_FILE" '\*\*INFO\*\* \(language is not `go`'
+# loom-h8vx: bd has no preflight template, so item 13 writes nothing. The
+# skill must not claim to write or read .beads/preflight.template.
+item13="$(awk '/^##### Item 13 /{f=1;next} /^##### Item 14 /{f=0} f' "$SKILL_FILE")"
+if printf '%s\n' "$item13" | grep -qE 'writes the matching template|Write the matching template|reads `<root>/\.beads/preflight\.template'; then
+  fail "SKILL item 13 does not claim to write or read a preflight template (loom-h8vx)"
 else
-  fail "SKILL item 13 PROMPT names two options, not the full six (D8 recommendation)" \
-    "(two-option ranking statement not found in flattened SKILL.md)"
-fi
-if tr '\n' ' ' <"$SKILL_FILE" | grep -qE 'replaced the Go-shaped bd preflight template'; then
-  pass "SKILL item 13 WARN acts and announces rather than asking (D9)"
-else
-  fail "SKILL item 13 WARN acts and announces rather than asking (D9)" \
-    "(WARN announcement line not found in flattened SKILL.md)"
+  pass "SKILL item 13 does not claim to write or read a preflight template (loom-h8vx)"
 fi
 assert_contains "SKILL describes .claude/loom-audit-state.json skip memo" \
   "$SKILL_FILE" 'loom-audit-state\.json'

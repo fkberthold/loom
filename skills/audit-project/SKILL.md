@@ -253,7 +253,7 @@ audit. This is a deliberately user-pulled workflow.
   the `.claude/rules/` content-exclusion bullet in Step 3.5 for the
   scaffold-stub shape. The flag never touches WARN items (those imply
   real conflict — dirty tree, malformed workflow.json, etc. — and
-  need human triage). Items 17 and 18 are exceptions to the
+  need human triage). Items 13, 17 and 18 are exceptions to the
   WARN-untouched rule because they resolve by handoff (not by
   in-process write); the handoff message itself IS the resolution.
 - `--workflow-mode=full|light|off` — only meaningful with
@@ -650,7 +650,7 @@ The onboarder also runs several checks that surface defaults wrong
 for the project's shape (or fields the user has never been asked
 about) but require interactive resolution. The skill (this file)
 owns the prompt loop and the write half; the onboarder only reports
-the verdict. Items 13–14 (language + solo-workspace) are loom-r6g,
+the verdict. Items 13–14 (language + solo-workspace) are loom-r6g (item 13 became a handoff row in loom-h8vx),
 item 15 (upstream:loom label) is loom-z3m.11, and item 21 (`.deploy`
 wrap-up hint) is loom-1tq.
 
@@ -660,66 +660,35 @@ The onboarder describes `detect_project_language()` (canonical
 markers: pyproject.toml/setup.py/setup.cfg/requirements*.txt →
 python; go.mod → go; Cargo.toml → rust; package.json → node;
 scripts/+*.sh fallback → shell; otherwise / polyglot → unknown).
-Tie-break rule: never guess on polyglot. The onboarder reads
-`<root>/.beads/preflight.template` (or `config.yaml`'s
-`preflight.template` field) for the bd preflight shape.
+Tie-break rule: never guess on polyglot.
+
+This row is INFO/handoff only (loom-h8vx). bd has no preflight
+template. `bd preflight --help` lists `--check`, `--fix`, `--json`
+and `--skip-lint`, and no template option. The checklist is built
+into bd and runs Go tooling. The skill writes nothing for this row,
+and it never writes `.beads/preflight.template` or a `config.yaml`
+field, because bd reads neither.
 
 Verdicts the onboarder emits, and the skill's response:
 
-- **PROMPT** (language=unknown AND preflight.template unset / bd-default).
-  `unknown` means the tree gave conflicting markers or none at all,
-  so the language is a fact the repo doesn't record and the skill
-  can't read. That's what earns a question here. Ask it with a
-  recommendation attached, not as a menu.
-
-  Rank whatever partial markers the detector did see (a `*.py` tree
-  with no `pyproject.toml`, a `package.json` under a polyglot root, a
-  `scripts/` dir of `*.sh`) and name the top two, the skill's own
-  pick first:
+- **INFO** (language is not `go`, including `unknown`). Report the
+  detected language and hand off. Nothing is applied:
 
   ```
-  Item 13: I can't pin the project language, so the bd preflight
-  template is still the Go-shaped default. I read the partial
-  markers as <best> (<marker>), with <runner-up> (<marker>) second.
-  Which shape should the preflight template use?
-  (<best> / <runner-up> / other / skip)
+  Item 13: this looks like a <lang> project (<marker>). bd's
+  `bd preflight --check` runs a built-in Go checklist and bd has no
+  setting to change it, so expect failures from the Go checks. Run
+  `bd preflight --check --skip-lint` or read those rows as not
+  applicable. Wanting a configurable checklist is an upstream bd
+  feature request.
   ```
 
-  Name two, never the full six. A six-way menu hands back the
-  ranking the skill just did. `other` reopens the full set (python /
-  go / rust / node / shell) for the case where both picks are wrong.
+- **PASS** (language=`go`, or a skip memo for
+  `preflight-language-match` exists in
+  `<root>/.claude/loom-audit-state.json`).
 
-  On a language answer the skill writes the matching template into
-  `.beads/preflight.template` (or the equivalent field in
-  `config.yaml`). On `skip`, the skill writes a per-check memo into
-  `<root>/.claude/loom-audit-state.json` so future runs render this
-  row as a silent PASS.
-
-- **WARN** (language ∈ {python, rust, node, shell} AND
-  preflight.template starts with `go ` or is the bd-default
-  Go-shaped template). Detection was decisive, so nothing is left to
-  ask: the user can't tell the skill anything the marker didn't.
-  Write the matching template, then say what changed and why:
-
-  ```
-  Item 13: replaced the Go-shaped bd preflight template with the
-  <lang> one. I read <lang> from <marker>. Tell me if the Go shape
-  was deliberate and I'll put it back.
-  ```
-
-  The skill does NOT add a new AUTOFIX recipe. The replacement is
-  content-aware, so it stays in this check instead of joining the
-  deterministic Step 3.5 recipe set.
-
-- **PASS** otherwise.
-
-Test mocking surface: the env var `LOOM_AUDIT_PROMPT_ANSWER` lets
-test fixtures inject the PROMPT answer non-interactively (e.g.
-`LOOM_AUDIT_PROMPT_ANSWER=python` or `LOOM_AUDIT_PROMPT_ANSWER=skip`).
-The skill checks this env var first when running under tests; in
-real interactive sessions it stays unset and the conversational
-gate fires normally. WARN takes no answer, so it reads nothing from
-the env var.
+Items 17 and 18 are the sibling handoff rows. This row has no
+prompt, no write and no AUTOFIX tag.
 
 ##### Item 14 — `claude-md-solo-aware`
 
@@ -2086,14 +2055,13 @@ Naming the assumption is what makes acting safe. The user overturns
 any line of it in their next message, so a redirect is a follow-up
 rather than a precondition.
 
-Four rows still ask before they act, because each one turns on a fact
+Three rows still ask before they act, because each one turns on a fact
 the tree doesn't carry:
 
-1. Item 13's language pick, when detection came back `unknown`.
-2. Item 21's deploy hint, when the ritual lives outside the tree.
-3. `[AUTOFIX:dedup-hook-commit]`, which turns on whether every
+1. Item 21's deploy hint, when the ritual lives outside the tree.
+2. `[AUTOFIX:dedup-hook-commit]`, which turns on whether every
    committer runs loom.
-4. Step 7c's `forbidden:` and `bypass_patterns:`, which encode a
+3. Step 7c's `forbidden:` and `bypass_patterns:`, which encode a
    posture rather than a marker.
 
 Everything else is the skill's call. A gap that only needs its fix to
