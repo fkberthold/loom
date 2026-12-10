@@ -81,11 +81,30 @@ HOME_WING = "loom"
 def run(queries, search, modes=MODES, home_wing=HOME_WING):
     """search(arguments) -> list of result dicts. Returns the report dict."""
     report = {"modes": {}, "per_query": {}}
-    modes = dict(modes, home_merge=({"limit": 10}, "home"))
+    modes = dict(modes, home_merge=({"limit": 10}, "home"),
+                 home_dated=({"limit": 10}, "dated"))
     for name, (args, use_wing) in modes.items():
         ranks = []
         for q in queries:
             a = dict(args, query=q["query"])
+            if use_wing == "dated":
+                # home_merge plus the date window pass /recall adds (loom-y7on).
+                from memory import recall as rc
+                dates = rc.query_dates(q["query"])
+                ids = interleave(distinct_ids(search(a)),
+                                 distinct_ids(search(dict(a, wing=home_wing))))
+                win = []
+                for day in dates[:rc.MAX_DATES]:
+                    w = rc.date_window(day)
+                    if w:
+                        win += distinct_ids(search(dict(a, since=w[0], before=w[1])))
+                win = win[:rc.DATED_LEAD]
+                ids = win + [i for i in ids if i not in win]
+                r = rank_of(q["expected"], ids)
+                ranks.append(r)
+                report["per_query"].setdefault(q["id"], {})[name] = {
+                    "rank": r, "top3": ids[:3]}
+                continue
             if use_wing == "home":
                 # Global first, then the home wing, as plugin/memory/recall.py merges.
                 ids = interleave(distinct_ids(search(a)),

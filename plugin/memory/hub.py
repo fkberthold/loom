@@ -162,10 +162,15 @@ def call_tool(st: Status, name: str, arguments: dict, timeout: float = 3.0) -> d
 
 
 def search(st: Status, query: str, limit: int = 10, wing: Optional[str] = None,
-           timeout: float = 3.0) -> list:
+           timeout: float = 3.0, since: Optional[str] = None,
+           before: Optional[str] = None) -> list:
     args = {"query": query[:250], "limit": limit}
     if wing:
         args["wing"] = wing
+    if since:
+        args["since"] = since
+    if before:
+        args["before"] = before
     res = call_tool(st, "mempalace_search", args, timeout=timeout)
     try:
         results = res["results"]

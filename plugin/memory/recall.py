@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import time
+from datetime import date, timedelta
 from typing import Optional
 
 from .hub import HubError, Status, call_tool, search
@@ -17,6 +18,14 @@ MIN_CALL_S = 0.25
 MAX_CALL_S = 1.0
 # The wing pass needs this much of the deadline left, or it's skipped.
 WING_MIN_S = 2.0
+# A date query shows this many window hits ahead of the merged results.
+DATED_LEAD = 3
+# Dates in one query that get a window pass each.
+MAX_DATES = 2
+# The hub's vector window drops drawers a date query names. A filed_at
+# window finds them. Pad a day before for timezones and two after because
+# a drawer filed that evening can carry the next UTC day.
+DATE = re.compile(r"(?<![\d-])(\d{4}-\d{2}-\d{2})(?![\d-])")
 
 
 def _collapse(text) -> str:
@@ -49,6 +58,28 @@ def distinct(results: list, n: int = 5) -> list:
         if len(out) >= n:
             break
     return out
+
+
+def query_dates(query: str) -> list:
+    """The valid YYYY-MM-DD dates in a query, sorted and unique."""
+    found = set()
+    for m in DATE.findall(query or ""):
+        try:
+            date.fromisoformat(m)
+        except ValueError:
+            continue
+        found.add(m)
+    return sorted(found)
+
+
+def date_window(day: str) -> Optional[tuple]:
+    """(since, before) around one date, before exclusive. None at the calendar edge."""
+    try:
+        d = date.fromisoformat(day)
+        return ((d - timedelta(days=1)).isoformat(),
+                (d + timedelta(days=2)).isoformat())
+    except (ValueError, OverflowError):
+        return None
 
 
 def wing_name(repo_root) -> Optional[str]:
@@ -201,6 +232,10 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
            wing: Optional[str] = None) -> str:
     """Search the whole palace, then the session's own wing, and merge.
 
+    A query with a YYYY-MM-DD date also gets a filed_at window pass, whose
+    top DATED_LEAD hits come first. It runs after the wing pass,
+    one window per date, up to MAX_DATES. It runs with WING_MIN_S left, like the wing pass.
+
     ``wing`` None means the session repo's wing (home_wing). An empty
     string skips the wing pass. The wing pass is extra: it runs only with
     WING_MIN_S left and a failure there keeps the global results.
@@ -216,8 +251,22 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
                                             timeout=min(3.0, remaining - MIN_CALL_S)))
         except HubError:
             pass
+    # Window passes run last, so a slow hub can't starve the wing pass.
+    dated = []
+    for day in query_dates(query)[:MAX_DATES]:
+        remaining = deadline_s - (clock() - start)
+        window = date_window(day)
+        if not window or remaining < WING_MIN_S:
+            continue
+        try:
+            dated += search(st, query, 10, since=window[0], before=window[1],
+                            timeout=min(3.0, remaining - MIN_CALL_S))
+        except HubError:
+            pass
+    dated = dated[:DATED_LEAD]
+    # Distinct keeps the first copy, so a window hit also in the merge shows once.
     entries = []
-    for r in distinct(results, 5):
+    for r in distinct(dated + results, 5):
         e = dict(r)
         remaining = deadline_s - (clock() - start)
         if remaining >= MIN_CALL_S:
