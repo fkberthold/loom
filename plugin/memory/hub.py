@@ -161,8 +161,12 @@ def call_tool(st: Status, name: str, arguments: dict, timeout: float = 3.0) -> d
         raise HubError("hub reply had an unexpected shape") from e
 
 
-def search(st: Status, query: str, limit: int = 10) -> list:
-    res = call_tool(st, "mempalace_search", {"query": query[:250], "limit": limit})
+def search(st: Status, query: str, limit: int = 10, wing: Optional[str] = None,
+           timeout: float = 3.0) -> list:
+    args = {"query": query[:250], "limit": limit}
+    if wing:
+        args["wing"] = wing
+    res = call_tool(st, "mempalace_search", args, timeout=timeout)
     try:
         results = res["results"]
     except (KeyError, TypeError) as e:
