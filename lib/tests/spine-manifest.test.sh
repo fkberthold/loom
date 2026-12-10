@@ -37,8 +37,14 @@ try:
             check(c.get("timeout") == 60, ev + " timeout")
 except Exception as e:
     fails.append("exception: %r" % (e,))
-for d in ("skills", "agents"):
-    check(not os.path.exists(os.path.join(root, "plugin", d)), "plugin/%s must not exist" % d)
+# Each piece returns to the plugin as its own change with a stated reason
+# (plugin spine design). Skills allowed so far: conventions (loom-cu1y).
+check(not os.path.exists(os.path.join(root, "plugin", "agents")), "plugin/agents must not exist")
+skills_dir = os.path.join(root, "plugin", "skills")
+if os.path.exists(skills_dir):
+    allowed = {"conventions"}
+    extra = sorted(set(os.listdir(skills_dir)) - allowed)
+    check(not extra, "plugin/skills holds only %s, found extra %s" % (sorted(allowed), extra))
 for f in fails:
     print("FAIL:", f)
 print("FAIL" if fails else "PASS")
