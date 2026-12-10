@@ -112,7 +112,6 @@ hook offers one.
 | Env var | Disables | Reference |
 |---|---|---|
 | `LOOM_ASKUSERQUESTION_OPTION_CAP_SKIP` | `askuserquestion-option-cap.sh` — the two-option cap on an `AskUserQuestion` call | [askuserquestion-option-cap](askuserquestion-option-cap-hook.md) |
-| `LOOM_CWD_DRIFT_GUARD_SKIP` | `cwd-drift-guard.sh` — central-op refusal when cwd is inside a worktree | [cwd-drift-guard](cwd-drift-guard.md) |
 | `LOOM_BD_WORKTREE_PRESEED_SKIP` | `bd-worktree-preseed.sh` — fresh-worktree dolt preseed | [bd-worktree-preseed](bd-worktree-preseed.md) |
 | `LOOM_DISPATCH_NUDGE_SKIP` | `dispatch-nudge.sh` — inline-vs-dispatch nudge (non-blocking) | [Hooks](hooks/index.md) |
 | `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP` | `edit-after-failure-guard.sh` — post-failure source-edit block | [edit-after-failure-guard](hooks/edit-after-failure-guard.md) |

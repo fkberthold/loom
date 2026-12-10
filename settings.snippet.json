@@ -46,7 +46,6 @@
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-preflight-docs-strict.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-worktree-preseed.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/cwd-drift-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/worktree-bg-inventory.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"},

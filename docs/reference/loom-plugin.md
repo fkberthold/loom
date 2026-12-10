@@ -268,6 +268,20 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-03, MemPalace in Loom
 ```
 
+### cwd-drift-guard
+
+`plugin/checks/06-cwd-drift-guard.py` denies `git merge`, `git push`, `bd close`, `bd update` and `bd dolt push` when the shell's cwd sits in a `.claude/worktrees/agent-*` worktree. Calls from a subagent (a payload with `agent_id` or `agent_type`) pass. The deny says to run `cd <main-root>` as its own Bash call, since a chained `cd` is denied again. See [cwd-drift-guard](cwd-drift-guard.md). Its header:
+
+```
+# check: cwd-drift-guard
+# event: PreToolUse
+# tools: Bash
+# match: command (^|[;&|\s])(git\s+(--?\S+\s+)*(merge|push)|bd\s+(--?\S+\s+)*(close|update|dolt\s+push))(\s|$)
+# fail: open
+# reason: Central's shell can drift into a worker's worktree, where merge, push and bd writes land in the wrong tree.
+# added: 2026-12-09, ported from hooks/cwd-drift-guard.sh (loom-27ft.2)
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.

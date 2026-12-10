@@ -453,7 +453,7 @@ log "Linking hooks..."
 # (post-rewrite, bd-worktree-preseed, git-push-bd-sync;
 # loom-svcj) is shipped as part of the source file, not templated here.
 # Hooks that also do non-bd work (pre-push-mkdocs-strict,
-# bd-preflight-docs-strict, edit-after-failure-guard, cwd-drift-guard)
+# bd-preflight-docs-strict, edit-after-failure-guard)
 # deliberately do NOT carry that guard.
 for f in "$LOOM_ROOT"/hooks/*.sh; do
   name=$(basename "$f")

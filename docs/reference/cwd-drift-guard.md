@@ -1,166 +1,69 @@
-# cwd-drift-guard hook
+# cwd-drift-guard check
 
-> PreToolUse hook that blocks central-context Bash operations
+> A PreToolUse check that denies central-context Bash operations
 > (`git merge`, `git push`, `bd close`, `bd update`, `bd dolt push`)
-> when the current working directory has silently drifted into a
-> worker worktree.
+> when the shell's working directory sits inside a worker worktree.
+
+`plugin/checks/06-cwd-drift-guard.py` replaced `hooks/cwd-drift-guard.sh` in loom-27ft.2. It runs on the spine dispatcher like every other check. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
 
 ## Why this exists
 
-Closes loom-d2o. Observed 2026-05-27 during the loom-7p6 + loom-cuk
-parallel-dispatch session (7 background workers dispatched in one
-batch). Central agent's persistent-bash cwd silently resolved into a
-returned worker's `.claude/worktrees/agent-a36b96c117ccefeda/`
-without any explicit `cd`. Two ops then mis-routed:
+Closes loom-d2o. During the loom-7p6 and loom-cuk parallel dispatch on 2026-05-27, central's persistent-bash cwd resolved into a returned worker's `.claude/worktrees/agent-a36b96c117ccefeda/` with no explicit `cd`. Two operations then went to the wrong tree:
 
-1. `bd close loom-7p6.7` ran from the worktree's bd context — the
-   worktree's permissions warning (`0775 != 0700`) surfaced first;
-   the close itself propagated through bd's dolt/jsonl sync but
-   wrote to the worktree's local dolt.
-2. `git merge --no-ff frank/loom-7p6.7` returned 'Already up to
-   date' because the worktree's HEAD *is* the branch tip — central
-   thought it was merging into main but was effectively no-op'ing
-   against the worker branch.
+1. `bd close loom-7p6.7` ran from the worktree's bd context and wrote to the worktree's local dolt.
+2. `git merge --no-ff frank/loom-7p6.7` reported "Already up to date", because the worktree's HEAD is the branch tip. Central thought it merged into main.
 
-Recovery required cd back to main, stash the bd-state drift,
-re-merge from main, `bd export` to regenerate canonical
-issues.jsonl, and commit bd state separately.
+A reminder to check `pwd` isn't enough under dispatch pressure, since the drift is silent. The check catches it at the PreToolUse boundary.
 
-Rule-discipline alone (verify `pwd` before merge/push) isn't enough
-under parallel-dispatch session pressure — the drift is silent,
-invisible at notification time. This hook catches it mechanically
-at the `PreToolUse` boundary.
-
-## Sibling hooks
-
-- `edit-write-pwd-guard.sh` (loom-ymc) — WORKER-SIDE variant. Worker
-  in a worktree Edits/Writes a path resolving into MAIN.
-- `cwd-drift-guard.sh` (this hook) — CENTRAL-SIDE variant. Central
-  emits a central-context op from a worktree cwd.
-
-Both share the realpath canonicalization shape, exit-2 convention,
-and literal-"1" bypass-env (loom-b1l).
-
-## What the hook checks
-
-For each Bash tool call:
-
-1. `LOOM_CWD_DRIFT_GUARD_SKIP=1` (literal "1") → exit 0.
-2. `tool_name != "Bash"` → exit 0.
-3. Empty command → exit 0.
-4. Top-level `agent_id` or `agent_type` present as non-empty string
-   → exit 0 (worker-context exemption, loom-ehv).
-5. Resolve `$PWD` via `python3 os.path.realpath`.
-6. cwd realpath does NOT contain `.claude/worktrees/agent-<id>` →
-   exit 0.
-7. Command does NOT match the central-op allowlist → exit 0.
-8. Otherwise → exit 2 with a recovery message naming the worktree
-   root, the inferred main root, and the matched verb.
-
-### Worker-context exemption (loom-ehv, 2026-05-27)
-
-Claude Code's PreToolUse hook stdin payload carries optional
-top-level `agent_id` and `agent_type` fields when the hook fires
-inside a subagent (Task-tool spawn). Workers dispatched with
-`isolation: "worktree"` legitimately operate from inside their own
-`.claude/worktrees/agent-<id>/` directory — the central-drift
-assumption only applies to the ORCHESTRATOR's persistent-bash
-session, where a returned worker's worktree cwd can silently leak.
-With either marker present, the guard short-circuits silently so
-the worker can run `bd update --claim`, `bd close`, `git push`,
-etc., from its own worktree without bypass ceremony.
-
-Reference: https://code.claude.com/docs/en/hooks (PreToolUse JSON
-input — `agent_id` / `agent_type` fields).
-
-Why inlined (not via `lib/subagent-detect.sh`): that helper keys
-off `isSidechain` / `parentUuid` / `source`, which appear in
-SessionStart payloads but are NOT documented in PreToolUse. Two
-different payload schemas, two different signals.
-
-## Central-op allowlist
-
-The regex is anchored on **command intent**, whitespace-tolerant,
-and allows git options between `git` and the subcommand:
-
-| Verb | Pattern shape |
-|---|---|
-| `git merge` | `git [opts...] merge` |
-| `git push` | `git [opts...] push` |
-| `bd close` | `bd [opts...] close` |
-| `bd update` | `bd [opts...] update` |
-| `bd dolt push` | `bd [opts...] dolt push` |
-
-Read-only ops (`git status`/`log`/`diff`/`branch`, `bd
-list`/`show`/`ready`, etc.) are NOT in the allowlist and pass
-through from any cwd.
-
-### Known limitation — composite `cd` commands
-
-A command like `cd /tmp && git merge ...` runs the `cd` AFTER the
-hook fires (the hook sees the parent shell's `$PWD`, which is still
-the worktree). So the guard refuses based on the pre-cd cwd. This
-is rare in practice — central rarely chains `cd` into central ops —
-but documented so reviewers don't expect the hook to model shell
-semantics it can't see. Workaround: split the command, or use the
-`LOOM_CWD_DRIFT_GUARD_SKIP=1` bypass.
-
-## Bypass
-
-```bash
-LOOM_CWD_DRIFT_GUARD_SKIP=1
-```
-
-Per the loom-b1l literal-"1" convention: `=yes`, `=true`, `=0`,
-empty, and other truthy-looking values are all rejected. This is
-deliberate — bypasses should be explicit and conspicuous in
-transcripts.
-
-Use when an intentional cross-tree op is needed (e.g. merging FROM
-a worktree on purpose during a split-history maneuver). Prefer
-`cd <main-root> && <retry>` over the bypass whenever possible.
-
-## Failure message example
+## Header
 
 ```
-[cwd-drift-guard] BLOCKED: Bash refused.
+# check: cwd-drift-guard
+# event: PreToolUse
+# tools: Bash
+# match: command (^|[;&|\s])(git\s+(--?\S+\s+)*(merge|push)|bd\s+(--?\S+\s+)*(close|update|dolt\s+push))(\s|$)
+# fail: open
+```
 
-  command  = git merge --no-ff frank/loom-7p6.7
-  cwd      = /home/frank/repos/loom/.claude/worktrees/agent-a36b96c117ccefeda
-  worktree = /home/frank/repos/loom/.claude/worktrees/agent-a36b96c117ccefeda
-  matched  = git merge
+The dispatcher applies the `match` regex before it starts the check. The check applies the same regex again, so a direct call behaves the same.
 
-Central-context operation (git merge) emitted from inside a worker
-worktree. This is the loom-d2o silent-cwd-drift: central's persistent-
-bash cwd has resolved into a returned worker's worktree without an
-explicit `cd`. Running this here will mis-route (bd state writes to
-the worktree's dolt; `git merge` targets the worktree's own HEAD
-instead of main; `git push` pushes the worker branch, not main).
+## What the check does
 
-To recover:
-  cd /home/frank/repos/loom && <retry command>
+For each Bash call that matched:
 
-To bypass intentionally (rare — e.g. merging FROM the worktree on
-purpose), set:
-  LOOM_CWD_DRIFT_GUARD_SKIP=1 <command>
+1. A payload with a non-empty `agent_id` or `agent_type` passes. That marks a subagent, and a worker is meant to run from its own worktree (loom-ehv).
+2. The check takes the cwd from the payload and falls back to `os.getcwd()`. It resolves the path with `realpath`.
+3. A cwd outside `.claude/worktrees/agent-<id>` passes.
+4. Otherwise it exits 2 with one stderr line. The line names the worktree and the main root, and says to run `cd <main-root>` as its own Bash call.
+
+Read-only operations (`git status`, `git log`, `git diff`, `git merge-base`, `bd list`, `bd show`) don't match and pass from any cwd. A `-` suffix doesn't match either, so `git merge-base`, `git push-cache`, `bd update-config` and `bd close-all` pass.
+
+Every failure path exits 0. An unreadable payload, a missing cwd or any exception allows the call.
+
+## Why the fix is a separate Bash call
+
+PreToolUse reports the cwd from before the command runs. A command like `cd <main> && git merge ...` still reports the worktree, so the check would deny it again. The deny line says to run the `cd` alone, then retry. The shell keeps its cwd between Bash calls, so the retry runs from main.
+
+## No bypass variable
+
+The old hook read `LOOM_CWD_DRIFT_GUARD_SKIP=1`. The spine ignores every `LOOM_*_SKIP` variable. If the check is wrong for a call, ask the owner to type `loom allow cwd-drift-guard`, then run `loom exception cwd-drift-guard --last-deny` and retry once.
+
+## Deny message example
+
+```
+Loom check cwd-drift-guard blocked this. This shell sits in the worker worktree /home/frank/repos/loom/.claude/worktrees/agent-a36b96c117ccefeda, so the command would hit the wrong tree. Run `cd /home/frank/repos/loom` as its own Bash call, then retry.
 ```
 
 ## Files
 
-- Hook: `hooks/cwd-drift-guard.sh`
-- Tests: `lib/tests/cwd-drift-guard.test.sh` (30 fixture cases)
-- Registration: `settings.snippet.json` → `PreToolUse` → `Bash`
-- Worker-side companion convention:
-  `.claude/rules/dispatched-agents.md` section
-  "Central-side cwd verification (after worker dispatch returns)"
+- Check: `plugin/checks/06-cwd-drift-guard.py`
+- Shared helpers: `plugin/guards/common.py`
+- Tests: `lib/tests/cwd-drift-guard.test.sh`
+- Worker-side companion convention: the "Central-side cwd verification" section of `.claude/rules/dispatched-agents.md`
 
 ## Lineage
 
 - Closes loom-d2o (P3 bug, 2026-05-27)
-- Sibling worker-side hook: loom-ymc
-  ([edit-write-pwd-guard.md](edit-write-pwd-guard.md))
-- Subcommand-matching precedent: loom-x4m
-  ([bd-worktree-preseed.md](bd-worktree-preseed.md))
-- Literal-"1" bypass-env convention: loom-b1l / loom-0hi
+- Ported to a spine check in loom-27ft.2
+- Worker-side sibling: [edit-write-pwd-guard](edit-write-pwd-guard.md)
 - Worker-side smoke-battery companion: loom-g5k
-  (the pre-flight battery in `.claude/rules/dispatched-agents.md`)

@@ -160,7 +160,6 @@ nav:
           - bd-worktree-preseed: reference/bd-worktree-preseed.md
           - constitution-enforce: reference/constitution-enforce-hook.md
           - context-budget-sensor: reference/hooks/context-budget-sensor.md
-          - cwd-drift-guard: reference/cwd-drift-guard.md
           - dispatch-nudge: reference/hooks/dispatch-nudge.md
           - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
           - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
@@ -175,6 +174,8 @@ nav:
           - worktree-bg-inventory: reference/hooks/worktree-bg-inventory.md
           - All hooks (verbatim): reference/hooks/all-hooks.md
       # LOOM-DOCS-GEN:END
+      - Spine guard checks:
+          - cwd-drift-guard: reference/cwd-drift-guard.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md

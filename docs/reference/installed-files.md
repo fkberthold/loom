@@ -72,14 +72,13 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── audit-project.md
 │   ├── lineage.md
 │   └── wrap-up.md
-├── hooks/                        # 20 hooks
+├── hooks/                        # 19 hooks
 │   ├── bd-claim-research.sh
 │   ├── git-push-bd-sync.sh
 │   ├── workflow-mode-onboarding.sh
 │   ├── dispatch-nudge.sh
 │   ├── edit-after-failure-guard.sh
 │   ├── edit-write-pwd-guard.sh
-│   ├── cwd-drift-guard.sh
 │   ├── bd-worktree-preseed.sh
 │   ├── bd-preflight-docs-strict.sh
 │   ├── pre-push-mkdocs-strict.sh

@@ -17,7 +17,7 @@
 #
 # SAFETY: only the PURELY-bd subset gets the guard. Hooks that also do
 # non-bd work (pre-push-mkdocs-strict, bd-preflight-docs-strict,
-# edit-after-failure-guard, cwd-drift-guard) must NOT carry it — a
+# edit-after-failure-guard, the cwd-drift-guard check) must NOT carry it — a
 # top-level fail-open would disable their non-bd protection when bd is
 # absent. Part B below is the guard-rail that pins this.
 #
@@ -171,18 +171,21 @@ done
 
 echo "==> Part B: non-bd hooks NOT disabled (guard-rail)"
 
-# B1. cwd-drift-guard.sh guards git merge/push too — must NOT fail-open
-#     on bd absence (that would disable its git-side protection).
-if grep -qE 'command -v (bd|"\$\{?BD_BIN)[^|]*\|\| *exit 0' "$HOOKS/cwd-drift-guard.sh"; then
-  fail "cwd-drift-guard.sh has a top-level command-v-bd fail-open (would disable git-merge/push protection)"
+# B1. The cwd-drift-guard check (plugin/checks/06-cwd-drift-guard.py, ported
+#     from the bash hook in loom-27ft.2) guards git merge/push too. It must
+#     NOT fail-open on bd absence (that would disable its git-side
+#     protection).
+DRIFT="$LOOM_ROOT/plugin/checks/06-cwd-drift-guard.py"
+if grep -qE 'which\("bd"\)|command -v bd' "$DRIFT"; then
+  fail "cwd-drift-guard has a bd-absence fail-open (would disable git-merge/push protection)"
 else
-  pass "cwd-drift-guard.sh has NO command-v-bd fail-open"
+  pass "cwd-drift-guard has NO bd-absence fail-open"
 fi
 # It still performs its central-op guard (refuses from a worktree cwd).
-if grep -qE 'exit 2' "$HOOKS/cwd-drift-guard.sh"; then
-  pass "cwd-drift-guard.sh still performs its exit-2 refusal guard"
+if grep -qE 'common\.deny' "$DRIFT"; then
+  pass "cwd-drift-guard still performs its deny"
 else
-  fail "cwd-drift-guard.sh no longer refuses (exit 2 gone) — protection lost"
+  fail "cwd-drift-guard no longer denies — protection lost"
 fi
 
 # B2. edit-after-failure-guard.sh is the TDD RED-before-source guard —
@@ -193,17 +196,22 @@ else
   pass "edit-after-failure-guard.sh has NO command-v-bd guard"
 fi
 
-# B3. Functional guard-rail: cwd-drift-guard still REFUSES a central op
-#     (git merge) from inside a worktree cwd even with bd absent. If a
-#     fail-open guard had been added, this refusal would vanish.
+# B3. Functional guard-rail: the cwd-drift-guard check still REFUSES a
+#     central op (git merge) from inside a worktree cwd even with bd
+#     absent. If a fail-open guard had been added, this refusal would vanish.
 WORK=$(mktemp -d)
 # Construct a path that looks like a linked worktree under
-# .claude/worktrees/agent-*/ so the hook's cwd heuristic fires.
+# .claude/worktrees/agent-*/ so the check's cwd heuristic fires.
 WT="$WORK/.claude/worktrees/agent-deadbeef"
 mkdir -p "$WT"
-DRIFT_INPUT='{"tool_name":"Bash","tool_input":{"command":"git merge --no-ff frank/loom-x"}}'
+DRIFT_INPUT=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Bash", "tool_input": {"command": "git merge --no-ff frank/loom-x"}}))
+' "$WT")
+# Resolve python3 before PATH loses it.
+PY=$(command -v python3)
 out=$( cd "$WT" && printf '%s' "$DRIFT_INPUT" | env -u BD_BIN PATH="$BDLESS_PATH" \
-        bash "$HOOKS/cwd-drift-guard.sh" 2>&1 ); rc=$?
+        "$PY" -I "$DRIFT" 2>&1 ); rc=$?
 if [ "$rc" -eq 2 ]; then
   pass "cwd-drift-guard: still refuses git merge from worktree cwd (rc=2) even without bd"
 else
