@@ -132,8 +132,34 @@ def _granted(st, payload, name):
         return False
 
 
+def _log_header_errors(st, errors):
+    """Log the check header errors once per change, not once per tool call.
+
+    A seen-file in the state dir holds the last set logged. A failure to read
+    or write it just means the errors get logged again."""
+    text = "\n".join(sorted(str(e) for e in errors))
+    seen = os.path.join(log.state_dir(st.repo_key), "header-errors")
+    if not errors and not os.path.exists(seen):
+        return
+    try:
+        with open(seen, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    for e in errors:
+        _err(st.repo_key, "_header", e)
+    try:
+        os.makedirs(os.path.dirname(seen), exist_ok=True)
+        with open(seen, "w", encoding="utf-8") as f:
+            f.write(text)
+    except OSError:
+        pass
+
+
 def run_tool_event(event, payload, st):
-    checks, _errors = registry.load(checks_dir(), event)
+    checks, errors = registry.load(checks_dir(), event)
+    _log_header_errors(st, errors)
     todo, match_errors = [], {}
     for c in checks:
         try:

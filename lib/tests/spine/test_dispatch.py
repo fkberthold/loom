@@ -108,6 +108,24 @@ class MatcherErrorTest(unittest.TestCase):
         self.assertEqual(errors[-1]["check"], "m")
 
 
+class HeaderErrorLogTest(MatcherErrorTest):
+    def test_unreadable_check_logged_once_on_tool_events(self):
+        self.add("open")
+        path = os.path.join(self.tmp.name, "checks", "10-m.sh")
+        os.chmod(path, 0o111)
+        self.addCleanup(os.chmod, path, 0o755)
+        st = types.SimpleNamespace(name="adopted", root=self.tmp.name,
+                                   repo_key="k", guest={})
+        payload = {"tool_name": "Bash", "session_id": "s",
+                   "tool_input": {"command": "ls"}}
+        for _ in range(3):
+            dispatch.run_tool_event("PreToolUse", payload, st)
+        errs = [r for r in log.read("k")
+                if r.get("kind") == "error" and r.get("check") == "_header"]
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("can't read", errs[0]["error"])
+
+
 class OutputCutTest(MatcherErrorTest):
     def test_pointer_when_save_failed(self):
         path = os.path.join(self.tmp.name, "checks", "50-big.sh")
