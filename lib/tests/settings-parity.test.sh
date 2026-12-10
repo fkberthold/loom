@@ -358,7 +358,7 @@ fi
 PLUGIN_HOOKS="$LOOM_ROOT/plugin/hooks/hooks.json"
 PLUGIN_CHECKS="$LOOM_ROOT/plugin/checks"
 
-# check_plugin_hooks <hooks.json> <checks dir> — sets OUT and RC.
+# check_plugin_hooks <hooks.json> <checks dir> sets OUT and RC.
 check_plugin_hooks() {
   OUT=$(python3 -I -c '
 import json, os, re, sys

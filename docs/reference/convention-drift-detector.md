@@ -554,7 +554,7 @@ section for what this means in practice for a downstream user.
 
 - `scripts/loom-convention-manifest` — manifest hash + `--list`
 - `scripts/loom-sync-stamp` — `loom_write_sync_stamp` unit, CLI + sourced
-- `plugin/checks/60-constitution-health.py` — SessionStart nudge (its conventions note)
+- `plugin/checks/60-constitution-health.py`: the SessionStart nudge (its conventions note)
 - `loom/scripts/loom-drift-resolve` — per-item apply engine
 - `skills/audit-project/SKILL.md` — Step 1c-pre, Step 1c, Step 3.3
   (`--check=drift`), Step 3.5 (`--apply-drift`)

@@ -17,9 +17,9 @@
 #
 # SAFETY: only the PURELY-bd subset gets the guard. Hooks that also do
 # non-bd work (pre-push-mkdocs-strict, the cwd-drift-guard check) must
-# NOT carry it — a
-# top-level fail-open would disable their non-bd protection when bd is
-# absent. Part B below is the guard-rail that pins this.
+# NOT carry it. A top-level fail-open would disable their non-bd
+# protection when bd is absent. Part B below is the guard-rail that pins
+# this.
 #
 # The purely-bd hooks under test:
 #   hooks/post-rewrite.sh          (post-rewrite: re-export from dolt)

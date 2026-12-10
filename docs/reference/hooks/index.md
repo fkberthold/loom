@@ -26,8 +26,8 @@ the trigger and block strategy.
 | Hook | Event | Matcher | Block strategy | Bypass |
 |---|---|---|---|---|
 | `bd-remember-guest-guard.sh` | PreToolUse | `Bash` cmd matches `bd remember` | Blocks (exit 2) when guest mode + host bd. Not registered, so it doesn't run | `loom guest off` |
-| `post-rewrite.sh` | git `post-rewrite` (rebase/amend) | n/a — invoked by git, not a tool matcher | Re-exports `.beads/issues.jsonl` from dolt + auto-commits to align jsonl to dolt (loom-yjo) | `LOOM_BD_POST_REWRITE_SKIP=1` (no-op); `LOOM_BD_POST_REWRITE_NO_COMMIT=1` (re-export, skip commit); detached HEAD / staged-changes / no `.beads/` all skip |
-| `pre-push-mkdocs-strict.sh` | git `pre-push` | push range touches `docs/`, `mkdocs.yml`, or `skills/` | WARN-only — never blocks; rc=0 even on strict failure (loom-kbo) | `LOOM_PRE_PUSH_MKDOCS_SKIP=1`; mkdocs absent (graceful skip) |
+| `post-rewrite.sh` | git `post-rewrite` (rebase/amend) | n/a (git invokes it, not a tool matcher) | Re-exports `.beads/issues.jsonl` from dolt and auto-commits to align jsonl to dolt (loom-yjo) | `LOOM_BD_POST_REWRITE_SKIP=1` (no-op), `LOOM_BD_POST_REWRITE_NO_COMMIT=1` (re-export, skip commit). Detached HEAD, staged changes or no `.beads/` all skip |
+| `pre-push-mkdocs-strict.sh` | git `pre-push` | push range touches `docs/`, `mkdocs.yml`, or `skills/` | WARN-only, never blocks. rc=0 even on strict failure (loom-kbo) | `LOOM_PRE_PUSH_MKDOCS_SKIP=1`, or mkdocs absent (graceful skip) |
 
 ## Where the retired hooks went (loom-ltnw)
 
