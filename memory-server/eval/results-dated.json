@@ -1,0 +1,1542 @@
+{
+ "modes": {
+  "home_dated": {
+   "mrr": 0.681,
+   "n": 30,
+   "recall@10": 0.9,
+   "recall@5": 0.867
+  },
+  "home_merge": {
+   "mrr": 0.655,
+   "n": 30,
+   "recall@10": 0.867,
+   "recall@5": 0.8
+  },
+  "recall": {
+   "mrr": 0.66,
+   "n": 30,
+   "recall@10": 0.833,
+   "recall@5": 0.8
+  },
+  "recall_wing": {
+   "mrr": 0.708,
+   "n": 30,
+   "recall@10": 0.867,
+   "recall@5": 0.833
+  },
+  "union": {
+   "mrr": 0.6,
+   "n": 30,
+   "recall@10": 0.767,
+   "recall@5": 0.767
+  },
+  "union_wing": {
+   "mrr": 0.669,
+   "n": 30,
+   "recall@10": 0.833,
+   "recall@5": 0.833
+  }
+ },
+ "per_query": {
+  "q01": {
+   "home_dated": {
+    "rank": 3,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_loom_decisions_5591f6e22a78917bb24e6469",
+     "drawer_loom_decisions_876fb06f9b71717b2044c744"
+    ]
+   },
+   "home_merge": {
+    "rank": 8,
+    "top3": [
+     "diary_wing_claude-opus_20260701_221057092322_686aefcadd46",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   },
+   "recall": {
+    "rank": null,
+    "top3": [
+     "diary_wing_claude-opus_20260701_221057092322_686aefcadd46",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3",
+     "drawer_tla_puzzles_explorations_1b966de42d04fec7bf8f7a42"
+    ]
+   },
+   "recall_wing": {
+    "rank": 4,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_loom_explorations_e7da5f07ae77b65279d97361",
+     "drawer_loom_decisions_5591f6e22a78917bb24e6469"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0"
+    ]
+   },
+   "union_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_loom_decisions_ef5a41ca8c3e9189eef2c4cf",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   }
+  },
+  "q02": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_loom_decisions_5591f6e22a78917bb24e6469"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   }
+  },
+  "q03": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_747f90cc7c6e8421a36e03a7",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_e2e-api-tests_decisions_c84e9187a4c12c9874dab4c1"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_747f90cc7c6e8421a36e03a7",
+     "drawer_tla_puzzles_decisions_c13650dc299a764e972d46d4"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_reddit-archiver_decisions_333485d8a34a7f8bbfed1f4e"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_bec24fc97daf547ce1a6cac1",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161"
+    ]
+   }
+  },
+  "q04": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_wing_claude-opus_diary_30fd01b185f9dae8b0fb709c",
+     "drawer_e2e-api-tests_decisions_bb57c0e022c9a42d08a03b58"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_loom_decisions_f0d793a9a2ba11924bdaad75",
+     "drawer_e2e-api-tests_decisions_c84e9187a4c12c9874dab4c1"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_e2e-api-tests_decisions_c84e9187a4c12c9874dab4c1",
+     "drawer_e2e-api-tests_general_4a4ba5f303436ce2aec4cc42"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_e2e-api-tests_decisions_c84e9187a4c12c9874dab4c1",
+     "drawer_e2e-api-tests_general_4a4ba5f303436ce2aec4cc42"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_e2e-api-tests_general_4a4ba5f303436ce2aec4cc42",
+     "drawer_e2e-api-tests_decisions_583928f2d13aaff3d5c99415"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_e2e-api-tests_general_4a4ba5f303436ce2aec4cc42",
+     "drawer_e2e-api-tests_decisions_583928f2d13aaff3d5c99415"
+    ]
+   }
+  },
+  "q05": {
+   "home_dated": {
+    "rank": 3,
+    "top3": [
+     "drawer_tla_puzzles_decisions_c738cb682d1cd0cf1754921e",
+     "drawer_tla_puzzles_decisions_ded2efdf089dba0755e6e9a1",
+     "drawer_tla_puzzles_decisions_015efde669d469d483a8586a"
+    ]
+   },
+   "home_merge": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_loom_decisions_ef5a41ca8c3e9189eef2c4cf"
+    ]
+   },
+   "recall": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161"
+    ]
+   },
+   "recall_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_explorations_e49bbf95c2232812549f19a6",
+     "drawer_tla_puzzles_decisions_c738cb682d1cd0cf1754921e",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_69a03cc034f2d6b195bd475b",
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f"
+    ]
+   },
+   "union_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_69a03cc034f2d6b195bd475b"
+    ]
+   }
+  },
+  "q06": {
+   "home_dated": {
+    "rank": 3,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36",
+     "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"
+    ]
+   },
+   "home_merge": {
+    "rank": 5,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36"
+    ]
+   },
+   "recall": {
+    "rank": 3,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36",
+     "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"
+    ]
+   },
+   "recall_wing": {
+    "rank": 3,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36",
+     "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"
+    ]
+   },
+   "union": {
+    "rank": 3,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36",
+     "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"
+    ]
+   },
+   "union_wing": {
+    "rank": 3,
+    "top3": [
+     "drawer_orbis_decisions_14d199b86f5b170c03ed73c8",
+     "drawer_orbis_findings_5a0785ee8a8735aa7dfaad36",
+     "drawer_orbis_decisions_3a9bd8c01859006bfacae4f1"
+    ]
+   }
+  },
+  "q07": {
+   "home_dated": {
+    "rank": 3,
+    "top3": [
+     "diary_wing_claude-opus_20260704_121051079788_c42f65eb2e23",
+     "diary_wing_claude-opus_20260704_121441225355_e5bd9df938cb",
+     "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38"
+    ]
+   },
+   "home_merge": {
+    "rank": 5,
+    "top3": [
+     "diary_wing_claude-opus_20260704_121051079788_c42f65eb2e23",
+     "drawer_loom_decisions_ef5a41ca8c3e9189eef2c4cf",
+     "drawer_dreamer-engine_decisions_c4e0af49181c751aad6ff357"
+    ]
+   },
+   "recall": {
+    "rank": 3,
+    "top3": [
+     "diary_wing_claude-opus_20260704_121051079788_c42f65eb2e23",
+     "drawer_dreamer-engine_decisions_c4e0af49181c751aad6ff357",
+     "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38"
+    ]
+   },
+   "recall_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_dreamer-engine_decisions_c4e0af49181c751aad6ff357",
+     "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38",
+     "drawer_dreamer-engine_decisions_4fc5530c8f01a6b00c4d6370"
+    ]
+   },
+   "union": {
+    "rank": 3,
+    "top3": [
+     "drawer_dreamer-engine_decisions_c4e0af49181c751aad6ff357",
+     "diary_wing_claude-opus_20260704_121441225355_e5bd9df938cb",
+     "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_dreamer-engine_decisions_c4e0af49181c751aad6ff357",
+     "drawer_dreamer-engine_decisions_1665f6009837167639b0ca38",
+     "drawer_dreamer-engine_decisions_4fc5530c8f01a6b00c4d6370"
+    ]
+   }
+  },
+  "q08": {
+   "home_dated": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_d39f0092b83e6f2440e9e4e9",
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0"
+    ]
+   },
+   "home_merge": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_loom_decisions_a6ca63fe319db132af3c592e"
+    ]
+   },
+   "recall": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_346b1a30890ffe2f45a49fb0",
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161"
+    ]
+   },
+   "recall_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_e2e-api-tests_decisions_9dcac211ae57383c5275366f",
+     "drawer_tla_puzzles_decisions_bec24fc97daf547ce1a6cac1"
+    ]
+   },
+   "union_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_tla_puzzles_decisions_2646477ba461ef951d7bf66e",
+     "drawer_tla_puzzles_decisions_541431c2d3de5bb3da36f161",
+     "drawer_tla_puzzles_decisions_391c4fb41f7034a4fafcc7c3"
+    ]
+   }
+  },
+  "q09": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_280fb4a0a9106ea20d777286",
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_loom_decisions_876fb06f9b71717b2044c744"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_280fb4a0a9106ea20d777286",
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_decisions_0721f0abe841f73eb9def38d"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_280fb4a0a9106ea20d777286",
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_decisions_0721f0abe841f73eb9def38d"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_280fb4a0a9106ea20d777286",
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_loom_decisions_876fb06f9b71717b2044c744"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_decisions_4cd7acae35ef634cf4ebbabb",
+     "drawer_tla_puzzles_milestones_2ed32f414e3f10fd487f47c0"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_280fb4a0a9106ea20d777286",
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   }
+  },
+  "q10": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_9aa23f7da141159b69451d45"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_places_90d935b6d05078ebb87e70a5",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_9aa23f7da141159b69451d45"
+    ]
+   }
+  },
+  "q11": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_milestones_4de907797b828a23ca3efb6b",
+     "drawer_loom_decisions_45b0719ef960a84a6e3d1fae"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_milestones_4de907797b828a23ca3efb6b",
+     "drawer_loom_decisions_45b0719ef960a84a6e3d1fae"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_milestones_4de907797b828a23ca3efb6b",
+     "drawer_wing_claude-opus_diary_0f0345d01d53547754f7d900"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_loom_decisions_45b0719ef960a84a6e3d1fae",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_tla_puzzles_milestones_4de907797b828a23ca3efb6b",
+     "drawer_wing_claude-opus_diary_0f0345d01d53547754f7d900"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_lessons_48ab02e56c9fa431fbcce72e",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d",
+     "drawer_loom_decisions_45b0719ef960a84a6e3d1fae"
+    ]
+   }
+  },
+  "q12": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_wing_claude-opus_diary_1df78769141831452a65b12f"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_wing_claude-opus_diary_1df78769141831452a65b12f"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_wing_claude-opus_diary_1df78769141831452a65b12f"
+    ]
+   },
+   "recall_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_loom_decisions_d7fa61d066ae07bbec3558c0"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_wing_claude-opus_diary_1df78769141831452a65b12f"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_75834a81468fe82f8847e62f",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_loom_decisions_d7fa61d066ae07bbec3558c0"
+    ]
+   }
+  },
+  "q13": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_e9dacd65d7cd0d10ca873d22",
+     "drawer_loom_decisions_3f8002fe65f87b0ee299f955",
+     "drawer_loom_decisions_92ae8d008a20b733315d6e8a"
+    ]
+   }
+  },
+  "q14": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "diary_wing_claude-opus_20260519_114715731752_03605a674c0a"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "diary_wing_claude-opus_20260519_114715731752_03605a674c0a"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "diary_wing_claude-opus_20260519_114715731752_03605a674c0a"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_63aadc6e849779a509678d90"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_23574c0fc90613d123e368a2"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_23574c0fc90613d123e368a2"
+    ]
+   }
+  },
+  "q15": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260705_003727386837_5951a3a6e809",
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260705_003727386837_5951a3a6e809",
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260705_003727386837_5951a3a6e809",
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692",
+     "drawer_loom_decisions_ccc8e2493d3b3efabc254d9e"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692",
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "diary_wing_claude-opus_20260705_003727386837_5951a3a6e809"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_a4a6babeb0557cfd6a949692",
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_ccc8e2493d3b3efabc254d9e"
+    ]
+   }
+  },
+  "q16": {
+   "home_dated": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   },
+   "home_merge": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   },
+   "recall": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   },
+   "recall_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   },
+   "union_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_a0b3b59215b4ddcc06791246",
+     "drawer_loom_explorations_e992775db4c058cadfb308fa",
+     "drawer_loom_decisions_8392d1e4456eea7ba3a40eaa"
+    ]
+   }
+  },
+  "q17": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260506_124314677338_a2fd579476cf",
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "drawer_loom_decisions_12d7f8163e8855be037a007c"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260506_124314677338_a2fd579476cf",
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "drawer_loom_decisions_12d7f8163e8855be037a007c"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260506_124314677338_a2fd579476cf",
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "diary_wing_claude-opus_20260609_131720919895_a68c1becd58e"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "drawer_loom_decisions_12d7f8163e8855be037a007c",
+     "drawer_loom_decisions_04a3e3777a472b2d0993a159"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "diary_wing_claude-opus_20260506_124314677338_a2fd579476cf",
+     "drawer_loom_decisions_04a3e3777a472b2d0993a159"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_12d7f8163e8855be037a007c",
+     "drawer_loom_decisions_a8db4f0da8e652d7a3d74eb1",
+     "drawer_loom_decisions_04a3e3777a472b2d0993a159"
+    ]
+   }
+  },
+  "q18": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   },
+   "recall_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_4f9043781565d722ba1f68fc",
+     "drawer_loom_decisions_479c330ce7da70f55d4b0a2b",
+     "drawer_loom_decisions_53270ee83470d14408c2d891"
+    ]
+   }
+  },
+  "q19": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_0e51ab2dd0c6700bff8f7d89"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_0e51ab2dd0c6700bff8f7d89"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_0e51ab2dd0c6700bff8f7d89"
+    ]
+   },
+   "recall_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_loom_decisions_0e51ab2dd0c6700bff8f7d89"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_hundred_acre_woods_bd_version_findings_0c80d316da356319e4f633f4"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_decisions_78b1fc7ef3c8434c58ff8e7e",
+     "drawer_loom_decisions_6b20855f288668ea1487b712",
+     "drawer_loom_decisions_c3dbe94abbb8a8f489ed707e"
+    ]
+   }
+  },
+  "q20": {
+   "home_dated": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_proj-ap_decisions_26730a8f9d946c751cc2b7db",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   },
+   "home_merge": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_proj-ap_decisions_26730a8f9d946c751cc2b7db",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   },
+   "recall": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_proj-ap_decisions_26730a8f9d946c751cc2b7db",
+     "diary_wing_claude-opus_20260624_131405357184_c52e5d999e41"
+    ]
+   },
+   "recall_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d",
+     "drawer_loom_decisions_04aa5c0ce7e79e1a07bf24f5"
+    ]
+   },
+   "union": {
+    "rank": null,
+    "top3": [
+     "drawer_mforth_decisions_a8e467829495804153cd193d",
+     "drawer_proj-ap_decisions_26730a8f9d946c751cc2b7db",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   },
+   "union_wing": {
+    "rank": null,
+    "top3": [
+     "drawer_loom_decisions_97575168914bc64b58007112",
+     "drawer_loom_decisions_989e444d7f3d05b6bf1a6c4e",
+     "drawer_loom_decisions_97b8a01aa8d18d7a32e86c2d"
+    ]
+   }
+  },
+  "q21": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_e2e-api-tests_general_e0dddf38b3d76e11cc3f0f17",
+     "drawer_loom_decisions_088afaeaeef9a58c6675e320"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_e2e-api-tests_general_e0dddf38b3d76e11cc3f0f17",
+     "drawer_loom_decisions_088afaeaeef9a58c6675e320"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_e2e-api-tests_general_e0dddf38b3d76e11cc3f0f17",
+     "drawer_proj-ap_decisions_bb73527041ff485782c28f5a"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_loom_decisions_088afaeaeef9a58c6675e320",
+     "drawer_loom_decisions_0e40c061910b9c2337e3c2d5"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_proj-ap_decisions_bb73527041ff485782c28f5a",
+     "drawer_proj-ap_decisions_ac2bc4f50ac19526e9671357"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f89148bef9ef0cdd9ae158c",
+     "drawer_loom_decisions_088afaeaeef9a58c6675e320",
+     "drawer_loom_decisions_0e40c061910b9c2337e3c2d5"
+    ]
+   }
+  },
+  "q22": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260526_192731511024_f185ee8264c1",
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260526_192731511024_f185ee8264c1",
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260526_192731511024_f185ee8264c1",
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935",
+     "drawer_loom_decisions_2af4af2dac1986e85f1b7209"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "diary_wing_claude-opus_20260526_192731511024_f185ee8264c1",
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_0f170796fa6964d3a17bd810",
+     "drawer_loom_decisions_5c6dbbce59f5373cf7b67935",
+     "drawer_loom_decisions_2af4af2dac1986e85f1b7209"
+    ]
+   }
+  },
+  "q23": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_wing_claude-opus_diary_eef7d0567c2522c1c9927105",
+     "drawer_loom_decisions_dcb428b967aa637a4f16de85"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_wing_claude-opus_diary_eef7d0567c2522c1c9927105",
+     "drawer_loom_decisions_dcb428b967aa637a4f16de85"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_wing_claude-opus_diary_eef7d0567c2522c1c9927105",
+     "diary_wing_claude-opus_20260609_203110591781_c554e530f39e"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_loom_decisions_dcb428b967aa637a4f16de85",
+     "drawer_loom_decisions_c3dbe94abbb8a8f489ed707e"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_wing_claude-opus_diary_eef7d0567c2522c1c9927105",
+     "diary_wing_claude-opus_20260609_203110591781_c554e530f39e"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_4704312837fd694253f7ef86",
+     "drawer_loom_decisions_04b915d08eac99c49cef0f1f",
+     "drawer_loom_decisions_dcb428b967aa637a4f16de85"
+    ]
+   }
+  },
+  "q24": {
+   "home_dated": {
+    "rank": 9,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_59437ca0f3d61ca6a5bcc123",
+     "drawer_loom_decisions_ae64101e954f38d533d02466"
+    ]
+   },
+   "home_merge": {
+    "rank": 9,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_59437ca0f3d61ca6a5bcc123",
+     "drawer_loom_decisions_ae64101e954f38d533d02466"
+    ]
+   },
+   "recall": {
+    "rank": 7,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_59437ca0f3d61ca6a5bcc123",
+     "drawer_loom_decisions_b60ac4214d920ead21bfb3ca"
+    ]
+   },
+   "recall_wing": {
+    "rank": 7,
+    "top3": [
+     "drawer_loom_decisions_ebb5fffa798768fd0ca65bfc",
+     "drawer_loom_decisions_ae64101e954f38d533d02466",
+     "drawer_loom_decisions_7064ed6f3b787ceb0908b614"
+    ]
+   },
+   "union": {
+    "rank": 3,
+    "top3": [
+     "drawer_loom_decisions_59437ca0f3d61ca6a5bcc123",
+     "drawer_loom_decisions_b60ac4214d920ead21bfb3ca",
+     "drawer_loom_decisions_d09f9f243008f5a6731542e3"
+    ]
+   },
+   "union_wing": {
+    "rank": 4,
+    "top3": [
+     "drawer_loom_decisions_7202e6fc1de4981e8070ee89",
+     "drawer_loom_decisions_59437ca0f3d61ca6a5bcc123",
+     "drawer_loom_decisions_b60ac4214d920ead21bfb3ca"
+    ]
+   }
+  },
+  "q25": {
+   "home_dated": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   },
+   "home_merge": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   },
+   "recall": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   },
+   "recall_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   },
+   "union": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   },
+   "union_wing": {
+    "rank": 2,
+    "top3": [
+     "drawer_loom_explorations_a135eab07e8316dd832249c0",
+     "drawer_loom_decisions_416406a0556d0f6546e26448",
+     "drawer_loom_decisions_010d480b82d00234d1e953b9"
+    ]
+   }
+  },
+  "q26": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_dreamer-engine_decisions_93e361b98f27cbc006c2abd2",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_dreamer-engine_decisions_93e361b98f27cbc006c2abd2",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_dreamer-engine_decisions_93e361b98f27cbc006c2abd2",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3",
+     "drawer_loom_decisions_22a2705a7240fa8286753577"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3",
+     "drawer_dreamer-engine_decisions_93e361b98f27cbc006c2abd2"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_loom_decisions_aa302066c883110b01c885a7",
+     "drawer_loom_decisions_8d0e3abd988d1a5635d856f3",
+     "drawer_loom_decisions_22a2705a7240fa8286753577"
+    ]
+   }
+  },
+  "q27": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_loom_decisions_3b319a6c67a1fcf328aad427",
+     "drawer_reddit-archiver_decisions_7e6bfc1090eda5d48254be97"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_loom_decisions_3b319a6c67a1fcf328aad427",
+     "drawer_reddit-archiver_decisions_7e6bfc1090eda5d48254be97"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_reddit-archiver_decisions_7e6bfc1090eda5d48254be97",
+     "drawer_reddit-archiver_incidents_886c68df7432a1229dc0826c"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_reddit-archiver_decisions_7e6bfc1090eda5d48254be97",
+     "drawer_reddit-archiver_incidents_886c68df7432a1229dc0826c"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_reddit-archiver_decisions_d9e8d82194fd9af463b7ff85",
+     "drawer_wing_claude-opus_diary_3484c6fbe67231791d24cff0"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_reddit-archiver_incidents_e7bfdec17c2aa5ab7a0aad20",
+     "drawer_reddit-archiver_decisions_7e6bfc1090eda5d48254be97",
+     "drawer_reddit-archiver_decisions_d9e8d82194fd9af463b7ff85"
+    ]
+   }
+  },
+  "q28": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_loom_decisions_8b4b93af0af59319be1407ed",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7",
+     "drawer_dreamer-engine_decisions_f8effb92dac0beeb871c9fb7"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7",
+     "drawer_dreamer-engine_decisions_f8effb92dac0beeb871c9fb7"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7",
+     "drawer_dreamer-engine_decisions_f8effb92dac0beeb871c9fb7"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_dreamer-engine_decisions_9f5d25d65f4cf58bd0fd9325",
+     "drawer_dreamer-engine_decisions_8f5f5ef49dd71e43500ba6e7",
+     "drawer_dreamer-engine_decisions_f8effb92dac0beeb871c9fb7"
+    ]
+   }
+  },
+  "q29": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_loom_decisions_94daa8548bb1bd0c2222729b",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_loom_decisions_94daa8548bb1bd0c2222729b",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f",
+     "drawer_tla_puzzles_decisions_0721f0abe841f73eb9def38d"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f",
+     "drawer_tla_puzzles_decisions_0721f0abe841f73eb9def38d"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f",
+     "drawer_tla_puzzles_findings_259421b9ddf83e26ecccea6f"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_tla_puzzles_decisions_48d1179b5afb0d9a29217ab3",
+     "drawer_tla_puzzles_milestones_6690c9b5783d90c5f0e1eb9f",
+     "drawer_tla_puzzles_decisions_0721f0abe841f73eb9def38d"
+    ]
+   }
+  },
+  "q30": {
+   "home_dated": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_loom_decisions_0e40c061910b9c2337e3c2d5",
+     "drawer_woodshill_infrastructure_5757c85ed19bdb4f98b09a5b"
+    ]
+   },
+   "home_merge": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_loom_decisions_0e40c061910b9c2337e3c2d5",
+     "drawer_woodshill_infrastructure_5757c85ed19bdb4f98b09a5b"
+    ]
+   },
+   "recall": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_woodshill_infrastructure_5757c85ed19bdb4f98b09a5b",
+     "diary_wing_claude-opus_20260509_213825403097_6ecd18278d68"
+    ]
+   },
+   "recall_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_e2e-api-tests_decisions_714953e9e4cac969e1e9f37e",
+     "drawer_e2e-api-tests_general_e8458c7ab08899775187a4ec"
+    ]
+   },
+   "union": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_woodshill_infrastructure_5757c85ed19bdb4f98b09a5b",
+     "drawer_e2e-api-tests_decisions_5a69ac32467802cd13dac3a8"
+    ]
+   },
+   "union_wing": {
+    "rank": 1,
+    "top3": [
+     "drawer_e2e-api-tests_decisions_2440c97c20f7f7051c47a89a",
+     "drawer_e2e-api-tests_general_e8458c7ab08899775187a4ec",
+     "drawer_e2e-api-tests_decisions_714953e9e4cac969e1e9f37e"
+    ]
+   }
+  }
+ }
+}

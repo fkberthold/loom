@@ -124,7 +124,7 @@ echo "crash_closed_denies"
 setup crashc adopted 30
 run PreToolUse "$(payload Bash command 'echo loom-fixture-crash')"
 check "exit 2" '[ "$RC" = 2 ]'
-check "crash text" 'echo "$ERR" | grep -q "Check fixture-crash-closed crashed. Ask the owner to look at the Loom log."'
+check "crash text" 'echo "$ERR" | grep -q "Check fixture-crash-closed crashed, so this call is blocked. Retry once, then report it with the command and the last lines of the Loom log."'
 check "error record" '[ "$(logcount kind=error check=fixture-crash-closed)" = 1 ]'
 
 echo "crash_open_allows_logs_error"
@@ -250,7 +250,7 @@ check "post exit 0" '[ "$RC" = 0 ]'
 check "post block json" 'printf "%s" "$OUT" | python3 -I -c "
 import json,sys
 o=json.load(sys.stdin)
-assert o[\"decision\"]==\"block\" and o[\"reason\"]==\"Too noisy.\", o"'
+assert o[\"decision\"]==\"block\" and o[\"reason\"].startswith(\"Too noisy. If you think\") and \"file a bead\" in o[\"reason\"], o"'
 
 echo "exception_allows_once"
 setup exc adopted 10

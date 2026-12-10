@@ -107,7 +107,9 @@ The last step links `loom` into `~/.local/bin` and installs the git hooks. After
 
 Measured on 2026-11-29, a Bash call with the state guard running costs a median of 58 ms (`lib/tests/spine-latency.test.sh`, which fails above 250 ms).
 
-The first deny wins and ends the run. Context text from several checks is combined. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
+The first deny wins and ends the run. Context text from several checks is combined.
+
+A deny never reaches the agent as a flat refusal (loom-REQ-64). The agent sees the check's own line, then the spine's lines. The check's line gives the route to what the agent was trying, or the rules file to read. The spine adds how to ask for an exception (see [Exceptions](#exceptions)) and a line on filing a bead when the block itself looks like a Loom bug. A main session is told to run `bd create` with the command, the message and what it expected. In a repo with no `.beads` it's told to report the block to the owner instead. A check line that already says "file a bead" gets no second one. A worker is told to put the same in its report so the main session can file the bead. A fail-closed check that crashes gets the same wrapper, and its line says to retry once and then report it. A PostToolUse deny carries the check's line and the bead line. `lib/tests/deny-guidance.test.sh` gates all of it. It fails when the footer goes missing, when a deny literal in `plugin/checks` or `plugin/guards` has no route marker or `.md` path or runs past 300 characters, and when a legacy hook that exits 2 lacks the bead line. The dispatcher fails open if it crashes, logs the error, and the next SessionStart status line reports it. Hook output is capped at 10,000 characters.
 
 ## Check files
 
@@ -419,7 +421,7 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses a deny, and the old `LOOM_*_SKIP` variables are ignored. Two checks that never deny keep their hooks' opt-outs: `LOOM_DRIFT_NUDGE_SKIP=1` silences the conventions note in `constitution-health`, and `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1` turns off `pytest-tempdir-prune`.
 
-1. A deny tells the agent to ask the owner, naming the check and why it may be wrong here.
+1. A deny tells the agent to ask the owner, naming the check and why it may be wrong here. If the check itself looks broken, the deny also says to file a bead.
 2. If the owner agrees, they type `loom allow <check>` in the session.
 3. The agent records the request with `loom exception <check> --last-deny`, or `--target` for a command or path.
 4. On retry, the dispatcher checks that the owner's typed phrase appears in the main session's transcript, allows the call once and marks the request used.

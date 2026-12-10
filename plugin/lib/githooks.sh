@@ -61,11 +61,25 @@ _githooks_realpath() {
   printf '%s\n' "$out"
 }
 
+# _githooks_is_bd_dir DIR succeeds when DIR is this work tree's own
+# .beads/hooks, the folder bd points core.hooksPath at (loom-atwe). It is
+# the one hooks folder outside the git dir that Loom writes into, and only
+# for an Adopted repo. The shim goes in front, bd's script moves to
+# NAME.loom-chained and runs first, so both fire. Guest mode never gets
+# here, since a Guest repo's hooks folder must stay out of the work tree.
+_githooks_is_bd_dir() {
+  local top want got
+  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
+  want="$(_githooks_realpath "$top/.beads/hooks")" || return 1
+  got="$(_githooks_realpath "$1")" || return 1
+  [ "$want" = "$got" ]
+}
+
 githooks_install() {
   local state="$1" bin="$2" dir name want hook common
   shift 2
   dir="$(githooks_dir)" || return 1
-  if _githooks_outside_common "$dir"; then
+  if _githooks_outside_common "$dir" && ! { [ "$state" = adopted ] && _githooks_is_bd_dir "$dir"; }; then
     echo "The hooks folder $dir is outside this repo's own git dir, so Loom won't write into it. The guards stay missing here." >&2
     return 1
   fi
@@ -86,7 +100,11 @@ githooks_install() {
         continue
       fi
     elif [ -e "$hook" ]; then
-      if [ -e "$hook.loom-chained" ]; then
+      if [ -e "$hook.loom-chained" ] && grep -q 'BEGIN BEADS INTEGRATION' "$hook"; then
+        # bd rewrote its hook over our shim. It is the new bd hook, so it
+        # replaces the stale chain (loom-atwe).
+        mv -f "$hook" "$hook.loom-chained"
+      elif [ -e "$hook.loom-chained" ]; then
         echo "Both $name and $name.loom-chained exist in $dir. Loom won't overwrite either." >&2
         return 1
       fi
@@ -96,6 +114,16 @@ githooks_install() {
     chmod +x "$hook"
     echo "changed: $name"
   done
+  for name in "$@"; do _githooks_warn_ignored "$state" "$dir" "$dir/$name"; done
+}
+
+# _githooks_warn_ignored STATE DIR HOOK: a git-ignored chain file never
+# reaches a clone, which would get the shim and no bd hook behind it.
+_githooks_warn_ignored() {
+  [ "$1" = adopted ] && _githooks_is_bd_dir "$2" && [ -e "$3.loom-chained" ] || return 0
+  if git check-ignore -q "$3.loom-chained" 2> /dev/null; then
+    echo "warning: $3.loom-chained is git-ignored, so a clone won't get bd's hook behind Loom's. Un-ignore it and commit it."
+  fi
 }
 
 githooks_remove() {
@@ -141,6 +169,9 @@ githooks_run() {
   if [ "$name" = pre-push ]; then
     input="$(mktemp)"
     cat > "$input"
+  fi
+  if [ ! -e "$chained" ] && _githooks_is_bd_dir "$dir"; then
+    echo "Loom: bd's $name hook is missing behind Loom's ($chained). Run loom adopt again, or bd hooks install --beads and then loom adopt." >&2
   fi
   if [ -x "$chained" ]; then
     if [ -n "$input" ]; then "$chained" "$@" < "$input"; else "$chained" "$@"; fi
