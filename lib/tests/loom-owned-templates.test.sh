@@ -45,6 +45,15 @@ RESOLVE_BIN="$LOOM_ROOT/scripts/loom-drift-resolve"
 OWNED_TEMPLATE="templates/rules/loom-conventions.md"
 OWNED_TARGET=".claude/rules/loom-conventions.md"
 
+# The on-demand skill that holds the reference material moved out of the
+# resident file (loom-cu1y). It ships in the plugin, since the plugin is
+# how adopted repos get loom's skills.
+REF_SKILL="plugin/skills/conventions/SKILL.md"
+REF_SKILL_NAME="loom:conventions"
+# The resident file loads into every session and every worker. Target is
+# about 4 KB. A gate, not a nudge, so the file can't regrow unnoticed.
+RESIDENT_BUDGET=4096
+
 passed=0
 failed=0
 
@@ -383,10 +392,12 @@ if [ -f "$LOOM_ROOT/$OWNED_TEMPLATE" ]; then
   fi
 
   # …and it DOES carry the project-agnostic convention set it exists for.
+  # Only the every-turn rules stay resident (loom-cu1y). The rest moved
+  # to the reference skill and is pinned in the section below.
   missing=""
   for tok in 'Files:' 'RED:' 'AUTOFAN-EXCLUDE:' \
              'Background dispatch' 'Worker-dispatch' \
-             'Gate, don' 'explore' 'Splitting heuristic' \
+             'Gate, don' \
              'AgentTool' \
              '--limit 0'; do
     # `--` is load-bearing: one of the tokens is itself a flag-shaped
@@ -441,13 +452,13 @@ if [ -f "$LOOM_ROOT/$OWNED_TEMPLATE" ]; then
     fail "owned template exempts invocations bounded by construction"
   fi
 
-  # The notice-dies-in-the-pipe mechanism is the non-obvious half — a
-  # reader who does not know it will assume a visible warning protects
-  # them.
-  if grep -qiE 'stderr|stdout' "$LOOM_ROOT/$OWNED_TEMPLATE"; then
-    pass "owned template explains why the truncation notice is invisible"
+  # The notice-dies-in-the-pipe mechanism is the non-obvious half. The
+  # resident file says the notice doesn't survive a pipe. The stdout and
+  # stderr detail moved to the reference skill (loom-cu1y).
+  if grep -qiE 'stderr|stdout' "$LOOM_ROOT/$REF_SKILL"; then
+    pass "reference skill explains why the truncation notice is invisible"
   else
-    fail "owned template explains why the truncation notice is invisible"
+    fail "reference skill explains why the truncation notice is invisible"
   fi
 
   # The harness ships an anti-dispatch line that lands AFTER project
@@ -486,6 +497,84 @@ if [ -f "$LOOM_ROOT/$OWNED_TEMPLATE" ]; then
   else
     fail "owned template keeps the two-option cap"
   fi
+fi
+
+# ======================================================================
+echo "==> loom-cu1y: the resident file is small and points at its skill"
+# ======================================================================
+
+# The resident file costs its bytes once per session and again per
+# dispatched worker. Reference material belongs behind a skill.
+if [ -f "$LOOM_ROOT/$OWNED_TEMPLATE" ]; then
+  size="$(wc -c < "$LOOM_ROOT/$OWNED_TEMPLATE" | tr -d ' ')"
+  if [ "$size" -le "$RESIDENT_BUDGET" ]; then
+    pass "owned template fits the resident budget ($size <= $RESIDENT_BUDGET bytes)"
+  else
+    fail "owned template fits the resident budget" \
+      "$size bytes, budget $RESIDENT_BUDGET"
+  fi
+
+  # A rule that moved must stay reachable, so the resident file names the
+  # skill an agent reads to get it.
+  if grep -qF -- "$REF_SKILL_NAME" "$LOOM_ROOT/$OWNED_TEMPLATE"; then
+    pass "owned template names the $REF_SKILL_NAME skill"
+  else
+    fail "owned template names the $REF_SKILL_NAME skill"
+  fi
+fi
+
+if [ -f "$LOOM_ROOT/$REF_SKILL" ]; then
+  pass "$REF_SKILL ships in the plugin"
+
+  if grep -qx 'name: conventions' "$LOOM_ROOT/$REF_SKILL"; then
+    pass "reference skill declares name: conventions"
+  else
+    fail "reference skill declares name: conventions"
+  fi
+  if grep -q '^description: ' "$LOOM_ROOT/$REF_SKILL"; then
+    pass "reference skill has a description"
+  else
+    fail "reference skill has a description"
+  fi
+
+  # The skill ships to every adopted repo, so it meets the same
+  # project-agnostic bar as the owned template.
+  leaked=""
+  # shellcheck disable=SC2088  # literal tokens, see the leak check above
+  for tok in 'loom/decisions' 'hundred_acre_woods' '~/repos/loom' \
+             'lib/tests/' 'shellcheck' 'frank/' 'install.sh' \
+             'bd-unbounded-ok'; do
+    if grep -qF -- "$tok" "$LOOM_ROOT/$REF_SKILL"; then
+      leaked="$leaked $tok"
+    fi
+  done
+  if [ -z "$leaked" ]; then
+    pass "reference skill carries no loom-specific tokens"
+  else
+    fail "reference skill carries no loom-specific tokens" "leaked:$leaked"
+  fi
+
+  # Every section that left the resident file lands here.
+  missing=""
+  for tok in 'Dispatch path discipline' 'Cross-repo dispatch is unsupported' \
+             'Claim provenance' 'Context depth is a quality variable' \
+             'Compact early' 'Splitting heuristic' \
+             'file the drawer BEFORE dispatching' \
+             'explore → design → build' 'Peer-reviewed literature' \
+             'project constitution' 'smoke battery' \
+             'A removed gate becomes an announcement' \
+             'A priority question comes before the options exist'; do
+    if ! grep -qF -- "$tok" "$LOOM_ROOT/$REF_SKILL"; then
+      missing="$missing '$tok'"
+    fi
+  done
+  if [ -z "$missing" ]; then
+    pass "reference skill carries every moved section"
+  else
+    fail "reference skill carries every moved section" "missing:$missing"
+  fi
+else
+  fail "$REF_SKILL ships in the plugin" "missing"
 fi
 
 echo
