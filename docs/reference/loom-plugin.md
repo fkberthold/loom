@@ -370,6 +370,10 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # priority: 60
 ```
 
+### claim-provenance
+
+`plugin/checks/35-claim-provenance.py` reads the main transcript at session start through `plugin/guards/provenance.py` (standard library only, a port of `scripts/loom-claim-provenance --central`). On resume, compact and clear it prints one `Provenance:` line for each command a final reply cited that no tool call ran, up to five. It never blocks and prints nothing when the transcript is missing. It can't see claims made from memory, where no command was run.
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
