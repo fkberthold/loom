@@ -145,18 +145,19 @@ def _cache_path(path):
 def load_profile(path):
     """The profile for a constitution file, or None when it can't be read.
 
-    The profile is cached per path and keyed on the file's mtime, so yq runs
-    once per change. A cache that can't be read or written is ignored.
+    The profile is cached per path and keyed on the file's mtime, size and
+    inode, so yq runs once per change. A cache that can't be read or written is ignored.
     """
     try:
-        mtime = os.stat(path).st_mtime_ns
+        st = os.stat(path)
     except OSError:
         return None
+    stamp = [st.st_mtime_ns, st.st_size, st.st_ino]
     cache = _cache_path(path)
     try:
         with open(cache) as f:
             rec = json.load(f)
-        if isinstance(rec, dict) and rec.get("mtime_ns") == mtime \
+        if isinstance(rec, dict) and rec.get("stamp") == stamp \
                 and isinstance(rec.get("profile"), dict):
             return rec["profile"]
     except (OSError, ValueError):
@@ -165,13 +166,21 @@ def load_profile(path):
     if data is None:
         return None
     prof = profile_of(data)
+    tmp = None
     try:
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(cache), prefix=".loom-cache-")
         with os.fdopen(fd, "w") as f:
-            json.dump({"mtime_ns": mtime, "profile": prof}, f)
+            json.dump({"stamp": stamp, "profile": prof}, f)
         os.replace(tmp, cache)
+        tmp = None
     except OSError:
         pass
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
     return prof
 
 

@@ -354,11 +354,12 @@ slash commands.
   runtime), `test: bash lib/tests/*.test.sh`, `lint: shellcheck
   hooks/*.sh lib/*.sh scripts/*`, and `bypass_patterns:` the
   `python3 -c` / `python3 -m json.tool` diagnostics loom's own hooks
-  invoke. The `hooks/constitution-enforce.sh` PreToolUse hook reads
-  it to BLOCK forbidden Bash invocations (fail-open on every path it
-  can't prove a violation) and emits a one-time-per-session,
-  non-blocking staleness nudge when the file's mtime trails the
-  newest tooling manifest by > 7 days (loom-1lj). Author/evolve via
+  invoke. The `plugin/checks/12-constitution-enforce.py` PreToolUse spine
+  check reads it to BLOCK forbidden Bash invocations (fail-open on every
+  path it can't prove a violation). The SessionStart check
+  `plugin/checks/60-constitution-health.py` adds a non-blocking note when
+  the file's mtime trails the newest tooling manifest by > 7 days
+  (loom-1lj) or when `yq` can't read it. Author/evolve via
   `/audit-project --check=constitution` (one-field-at-a-time
   confirm, prose body left as a `[HUMAN AUTHOR]` stub, diff-not-
   overwrite on re-run). See the how-to

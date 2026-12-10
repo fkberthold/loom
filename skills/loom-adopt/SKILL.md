@@ -132,7 +132,7 @@ probe against the loom checkout (`<loom>`):
 - **P4 history-mine** — `~/.claude/scripts/loom-mine-history` AND
   `<loom>/skills/loom-mine-history/SKILL.md` exist.
 - **P5 constitution** — `<loom>/plugin/checks/12-constitution-enforce.py` exists
-  (the **loom-8jz** enforce check) — the signal that the constitution
+  (the **loom-8jz** enforce check), the signal that the constitution
   surface is actually wired, not just schematized. The schema/template
   alone (`templates/project-constitution.md`, loom-vin) is **not
   sufficient**; without the enforcement + surfacing half (loom-8jz/ld4)

@@ -14,7 +14,7 @@ a bare runtime without the shell run_prefix) and against Bash-scoped
 invariants. Edit, Write and MultiEdit are checked against invariants only.
 
 It denies only on a positive match. With no constitution, no yq, front-matter
-yq can't read, or any error, it allows the call."""
+yq can't read or any error, it allows the call."""
 import os
 import sys
 
@@ -51,8 +51,8 @@ def body():
         if msg and msg[-1] not in ".!?":
             msg += "."
         label = " (%s)" % iv["id"] if iv.get("id") else ""
-        common.deny("This %s call violates a project invariant%s. %s Source: %s"
-                    % (tool, label, msg, path))
+        common.deny("This %s call violates a project invariant%s. %sSource: %s"
+                    % (tool, label, msg + " " if msg else "", path))
     if tool != "Bash":
         return
     why = constitution.tooling_violation(cmd, profile)

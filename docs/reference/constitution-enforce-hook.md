@@ -34,7 +34,7 @@ For each Bash, Edit, Write or MultiEdit call:
 
 1. It takes the cwd from the payload and falls back to `os.getcwd()`. It walks up from there for `.claude/project-constitution.md`. With none, the call passes and nothing prints.
 2. With no `yq` on PATH, the call passes. The [constitution-health](#constitution-health-session-start-check) check says so at session start.
-3. It reads the YAML front-matter (the lines between the first two `---` fences) with one `yq -o=json .` call. A parse error, an empty block or a non-map document passes the call.
+3. It reads the YAML front-matter (the lines between the first two `---` fences) with one `yq -o=json .` call. A parse error, an empty block or a non-map document passes the call. A `yq` that isn't mikefarah v4 fails the same way, and the health check says so.
 4. It tests each invariant whose `applies_to` names the tool. The first `deny_pattern` that matches denies. See [project invariants](project-invariants.md).
 5. For Edit, Write and MultiEdit it stops there. For Bash it goes on to the tooling rules.
 6. A match denies with exit 2 and one stderr line. No match passes.
@@ -73,11 +73,11 @@ The check denies only on a positive match against an explicit rule. Every uncert
 | unbalanced quotes in the command | exit 0 |
 | any exception, or an unreadable payload | exit 0 |
 
-Stderr is dropped on exit 0, so the old hook's per-call warnings have no place to go. The yq warning moved to the health check.
+Stderr is dropped on exit 0, so the old hook's per-call warnings have no place to go. The yq and malformed-front-matter warnings moved to the health check.
 
 ## Cache
 
-The check keeps the parsed profile in `$XDG_RUNTIME_DIR/loom-constitution-profile-<sha256-of-path>.json`, with `$TMPDIR` or `/tmp` as the fallback. The cache key is the constitution's mtime in nanoseconds. The first call after a change runs `yq`. Later calls against the unchanged file read the cache and skip `yq`. A cache that can't be read or written is ignored.
+The check keeps the parsed profile in `$XDG_RUNTIME_DIR/loom-constitution-profile-<sha256-of-path>.json`, with `$TMPDIR` or `/tmp` as the fallback. The cache key is the constitution's mtime in nanoseconds, its size and its inode. The first call after a change runs `yq`. Later calls against the unchanged file read the cache and skip `yq`. A cache that can't be read or written is ignored.
 
 ## No bypass variable
 
@@ -103,6 +103,7 @@ Loom check constitution-enforce blocked this. This Write call violates a project
 
 - **Age skew (loom-1lj).** The constitution's mtime trails the newest tooling manifest (`devbox.json`, a `*.lock` file, `.tool-versions` or `flake.nix`) by more than 7 days. The note names the manifest and suggests `/audit-project --check=constitution`.
 - **yq missing.** `yq` isn't on PATH, so the constitution can't be read and the enforce check allows every call.
+- **yq can't read it.** `yq` exists but fails on the front matter. The cause is a `yq` that isn't mikefarah v4 (python-yq rejects `-o=json`) or malformed YAML. The note says enforcement is off.
 
 SessionStart fires once per start, so the check keeps no sentinel file. The old hook wrote one under `$XDG_RUNTIME_DIR` to nudge once per session (loom-5sfb). That mechanism is gone.
 

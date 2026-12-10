@@ -47,16 +47,15 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 XDG_RUNTIME_DIR=$(mktemp -d)
 export XDG_RUNTIME_DIR
 
-STUB_BIN=""
+# Built once here. yq_path runs inside $(...), so a lazy build would leak a
+# temp dir per call.
+STUB_BIN=$(mktemp -d)
+cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
+chmod +x "$STUB_BIN/yq"
 yq_path() {
   if [ -z "${LOOM_TEST_FORCE_YQ_STUB:-}" ] && command -v yq >/dev/null 2>&1; then
     echo "$PATH"
   else
-    if [ -z "$STUB_BIN" ]; then
-      STUB_BIN=$(mktemp -d)
-      cp "$STUB_SRC" "$STUB_BIN/yq"
-      chmod +x "$STUB_BIN/yq"
-    fi
     echo "$STUB_BIN:$PATH"
   fi
 }
@@ -332,11 +331,51 @@ src=$(command -v python3 2>/dev/null) && ln -sf "$src" "$SCRUB/python3"
 payload=$(bash_payload "$P" "npm install lodash")
 out=$( cd "$P" && env -i HOME="$HOME" PATH="$SCRUB" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
 if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
-  pass "yq missing -> exit 0 and silent (the health check warns at session start)"
+  pass "yq missing -> exit 0 and silent"
 else
   fail "yq-missing not silent-allow. rc=$rc" "$out"
 fi
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1]}))' "$P")
+out=$( cd "$P" && env -i HOME="$HOME" PATH="$SCRUB" python3 -I "$HEALTH" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q 'isn.t on PATH' && echo "$out" | grep -q 'enforce it'; then
+  pass "yq missing -> the health check says yq isn't on PATH and enforcement is off"
+else
+  fail "yq-missing health line absent. rc=$rc" "$out"
+fi
 rm -rf "$SCRUB" "$P"
+
+# =====================================================================
+echo "==> fail-open: a yq that rejects -o=json (python-yq) -> allow, and the health check says so"
+P=$(mk_devbox_pnpm_project)
+FAKE=$(mktemp -d)
+printf '#!/usr/bin/env bash\necho "yq: unknown option -o=json" >&2\nexit 2\n' >"$FAKE/yq"
+chmod +x "$FAKE/yq"
+payload=$(bash_payload "$P" "npm install lodash")
+out=$( cd "$P" && env XDG_RUNTIME_DIR="$(mktemp -d)" PATH="$FAKE:$PATH" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "yq that rejects -o=json: exit 0 and silent"
+else
+  fail "python-yq case not silent-allow. rc=$rc" "$out"
+fi
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1]}))' "$P")
+out=$( cd "$P" && env PATH="$FAKE:$PATH" python3 -I "$HEALTH" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q "couldn't read the front matter" && echo "$out" | grep -q 'mikefarah yq v4'; then
+  pass "yq that rejects -o=json: the health check names mikefarah yq v4 and says enforcement is off"
+else
+  fail "health check missed the unreadable front matter. rc=$rc" "$out"
+fi
+# A healthy yq on the same file prints nothing.
+out=$(run_health "$P"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "a working yq on the same file: health prints nothing"
+else
+  fail "health printed with a working yq. rc=$rc" "$out"
+fi
+rm -rf "$FAKE" "$P"
 
 # =====================================================================
 echo "==> tools outside the match list, and an empty command -> no-op"
@@ -594,7 +633,7 @@ fi
 rm -rf "$T" "$REPO" "$OFF"
 
 # =====================================================================
-[ -n "$STUB_BIN" ] && rm -rf "$STUB_BIN"
+rm -rf "$STUB_BIN"
 rm -rf "$XDG_RUNTIME_DIR"
 echo ""
 echo "Tests: $passed passed, $failed failed"

@@ -337,13 +337,13 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 
 ### constitution-health
 
-`plugin/checks/60-constitution-health.py` prints plain-text context at session start when a constitution exists and either `yq` is missing or the constitution trails the newest tooling manifest by more than 7 days. It prints nothing otherwise and never blocks. See [constitution-enforce](constitution-enforce-hook.md#constitution-health-session-start-check). Its header:
+`plugin/checks/60-constitution-health.py` prints plain-text context at session start when a constitution exists and `yq` is missing or can't read its front matter, or the constitution trails the newest tooling manifest by more than 7 days. It prints nothing otherwise and never blocks. See [constitution-enforce](constitution-enforce-hook.md#constitution-health-session-start-check). Its header:
 
 ```
 # check: constitution-health
 # event: SessionStart
 # fail: open
-# reason: A session learns when the constitution can't be enforced because yq is missing, or has drifted from the project's tooling.
+# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, or has drifted from the project's tooling.
 # added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
 # priority: 60
 ```

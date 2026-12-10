@@ -40,16 +40,15 @@ export XDG_RUNTIME_DIR
 # The stub (lib/tests/fixtures/yq-json-stub.py) prints `yq -o=json .` output
 # for the constitution shape, including the `invariants:` sequence of maps.
 # Set LOOM_TEST_FORCE_YQ_STUB=1 to use it even where a real yq exists.
-STUB_BIN=""
+# Built once here. yq_path runs inside $(...), so a lazy build would leak a
+# temp dir per call.
+STUB_BIN=$(mktemp -d)
+cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
+chmod +x "$STUB_BIN/yq"
 yq_path() {
   if [ -z "${LOOM_TEST_FORCE_YQ_STUB:-}" ] && command -v yq >/dev/null 2>&1; then
     echo "$PATH"
   else
-    if [ -z "$STUB_BIN" ]; then
-      STUB_BIN=$(mktemp -d)
-      cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
-      chmod +x "$STUB_BIN/yq"
-    fi
     echo "$STUB_BIN:$PATH"
   fi
 }
@@ -352,7 +351,37 @@ fi
 rm -rf "$P" "$NC"
 
 # =====================================================================
-[ -n "$STUB_BIN" ] && rm -rf "$STUB_BIN"
+echo "==> an invariant with no id and no message, and a restored mtime"
+P=$(mk_invariant_project)
+cat >"$P/.claude/project-constitution.md" <<'EOF'
+---
+invariants:
+  - applies_to:
+      - Bash
+    deny_pattern: "rm -rf"
+---
+EOF
+payload=$(bash_payload "rm -rf /tmp/x")
+err=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 >/dev/null ); rc=$?
+if [ "$rc" -eq 2 ] && echo "$err" | grep -q 'violates a project invariant\. Source: ' && ! echo "$err" | grep -q '  '; then
+  pass "no id and no message: denies on the pattern, one space before Source"
+else
+  fail "id-less invariant misbehaved. rc=$rc" "$err"
+fi
+# Rewrite the file with the same size and a restored mtime. The cache must not hide it.
+stamp=$(stat -c %Y "$P/.claude/project-constitution.md")
+sed -i 's/rm -rf/rm -xx/' "$P/.claude/project-constitution.md"
+touch -d "@$stamp" "$P/.claude/project-constitution.md"
+out=$(run_tool "$P" "$(bash_payload "rm -rf /tmp/x")"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "a same-size edit with a restored mtime still invalidates the cache"
+else
+  fail "stale cache survived a same-size edit. rc=$rc" "$out"
+fi
+rm -rf "$P"
+
+# =====================================================================
+rm -rf "$STUB_BIN"
 rm -rf "$XDG_RUNTIME_DIR"
 echo "====================================="
 echo "RESULTS: $passed passed, $failed failed"

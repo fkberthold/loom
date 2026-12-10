@@ -22,7 +22,7 @@ context7-plugin@context7-marketplace     # docs lookup for libraries
 The tree below is a **representative subset** — it shows the
 structure and one or two entries per directory, not the full
 inventory. At the commit these docs were last edited, loom ships
-**14 skills, 15 commands, 14 hooks, 4 subagents, and 14 scripts**
+**14 skills, 15 commands, 14 hooks, 4 subagents and 14 scripts**
 plus the `templates/` tree. For the live, complete list at any
 commit, see the auto-generated catalogue pages
 ([Skills](skills/index.md), [Slash commands](slash-commands/index.md),
