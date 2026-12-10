@@ -8,33 +8,22 @@
 """Nudge about unsourced command citations in central's earlier replies.
 
 It runs at session start. On resume, compact and clear the payload names the
-main transcript, and scripts/loom-claim-provenance --central reads central's
-final replies in it. Each cited command with no matching tool call becomes one
-"Provenance:" line of session context. It never blocks and prints nothing when
-the transcript is missing, the script is absent or every citation checks out.
-The script lives in the loom repo, so a plugin install without it stays silent."""
+main transcript, and plugin/guards/provenance.py reads central's final replies
+in it. Each cited command with no matching tool call becomes one "Provenance:"
+line of session context, up to five. It never blocks and prints nothing when
+the transcript is missing or every citation checks out. It uses only the
+standard library and nothing outside plugin/. scripts/loom-claim-provenance
+--central does the same reading by hand, and a test keeps the two in step."""
 import os
-import subprocess
 import sys
 
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
-    from guards import common
+    from guards import common, provenance
 except BaseException:
     sys.exit(0)
 
 MAX_LINES = 5
-TIMEOUT_S = 10
-
-
-def script_path():
-    here = os.path.dirname(os.path.realpath(__file__))
-    for root in (os.environ.get("CLAUDE_PLUGIN_ROOT"), os.path.join(here, "..")):
-        if root:
-            p = os.path.realpath(os.path.join(root, "..", "scripts", "loom-claim-provenance"))
-            if os.access(p, os.X_OK):
-                return p
-    return None
 
 
 def body():
@@ -42,18 +31,12 @@ def body():
     transcript = payload.get("transcript_path")
     if not isinstance(transcript, str) or not os.path.isfile(transcript):
         return
-    script = script_path()
-    if not script:
-        return
-    r = subprocess.run([script, "--central", transcript], capture_output=True,
-                       text=True, timeout=TIMEOUT_S)
-    lines = [ln for ln in r.stdout.splitlines() if ln.startswith("Provenance:")]
+    lines = provenance.nudge_lines(transcript)
     if not lines:
         return
-    extra = len(lines) - MAX_LINES
     out = lines[:MAX_LINES]
-    if extra > 0:
-        out.append("Provenance: %d more not shown." % extra)
+    if len(lines) > MAX_LINES:
+        out.append("Provenance: %d more not shown." % (len(lines) - MAX_LINES))
     print("\n".join(out))
 
 

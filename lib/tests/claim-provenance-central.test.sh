@@ -82,6 +82,39 @@ check "check fails open on a bad payload" "[ $rc -eq 0 ] && [ -z \"\$out\" ]"
 check "check header validates" \
   "python3 -I $LOOM_ROOT/plugin/spine/registry.py validate $LOOM_ROOT/plugin/checks >/dev/null 2>&1"
 
+echo "== check and script agree"
+RICH="$TMP/rich.jsonl"
+{
+  rec_user "go"
+  rec_tool "bash lib/tests/a.test.sh 2>&1 | tail -3"
+  rec_tool "grep -c ' -> ' agents/x.md"
+  rec_text "$(printf '%s\n' \
+    '# Heading [make lint -> ok]' \
+    'Tests pass [bash lib/tests/a.test.sh → 3 passed]. Lint is clean [make lint -> ok] and `[pytest -q -> 9 passed]`.' \
+    'Quoted arrow ran [grep -c '"' -> '"' agents/x.md -> 0]. Elided one [grep -c '"' → '"' <same three>].' \
+    'The file says so [plugin/spine/dispatch.py:12]. Unsure [INFERRED]. Hedged [INFERRED because I skimmed -> maybe].' \
+    '`[go vet ./... -> clean]`' \
+    '```' \
+    'fenced [rm -rf nothing -> ok]' \
+    '```' \
+    '1. `a` → `b` → `c`' \
+    '   valid_from: 2026-12-09' \
+    '   evidence: cargo test -> 4 passed' \
+    '   *Why*: because')"
+} > "$RICH"
+s_out="$("$SCRIPT" --central "$RICH" 2>/dev/null)"
+c_out="$(run_check "$RICH")"
+check "fixture produces nudge lines" "[ -n \"\$s_out\" ] && [ \$(printf '%s\n' \"\$s_out\" | wc -l) -ge 4 ]"
+check "check output equals script output" "[ \"\$s_out\" = \"\$c_out\" ]"
+
+echo "== check runs with only plugin/ present"
+mkdir -p "$TMP/only/plugin"
+cp -r "$LOOM_ROOT/plugin/checks" "$LOOM_ROOT/plugin/guards" "$TMP/only/plugin/"
+o_out="$(printf '{"transcript_path":"%s"}' "$BAD" | CLAUDE_PLUGIN_ROOT="$TMP/only/plugin" python3 -I "$TMP/only/plugin/checks/35-claim-provenance.py")"
+check "check works without scripts/ beside it" "printf '%s' \"\$o_out\" | grep -q 'go test -run TestScan'"
+check "check imports nothing outside plugin" \
+  "! grep -nE 'import subprocess|\"(scripts|hooks|lib)\"' $LOOM_ROOT/plugin/checks/35-claim-provenance.py $LOOM_ROOT/plugin/guards/provenance.py"
+
 echo
 echo "RESULTS: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
