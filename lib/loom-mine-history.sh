@@ -994,7 +994,9 @@ EOF
       # file-read loop) but keeps the idiom consistent so a future nesting
       # can't reintroduce the survivors-stream leak. (rnxp)
       arc_reply=$(claude -p "Synthesize a narrative arc from these related decisions (theme: ${key}). Return JSON {\"arc_title\":...,\"narrative\":...}:
-${prompt_units}" --model "$model" --output-format json </dev/null 2>/dev/null)
+${prompt_units}" --model "$model" --output-format text </dev/null 2>/dev/null)
+      # Text mode, like the draft path (loom-bzl). The json envelope hides
+      # the reply under "result", so arc_title never parsed (loom-6zd8).
       # Real JSON decoder, same as the draft path. The old sed `[^"]*`
       # stopped at an escaped quote and kept raw escapes (loom-6iwz).
       arc_title=$(printf '%s' "$arc_reply" | _lmh_reply_field arc_title)

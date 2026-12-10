@@ -23,13 +23,12 @@
 #
 # claude-stub invocation shape (the contract this lib commits to):
 #   claude -p "<prompt with survivor source text>" \
-#          --model "<MODEL>" --output-format json
+#          --model "<MODEL>" --output-format text
 #   The stub reads CLAUDE_REPLY_FILE for the JSON body to emit on
 #   stdout, and appends one line per call to CLAUDE_CALLS_FILE.
-#   `claude --output-format json` normally wraps the model reply in
-#   an envelope ({"result": "..."}); to keep the stub simple we have
-#   the lib tolerate EITHER a bare salience JSON or an enveloped one
-#   — the stub emits a bare object and the lib parses it directly.
+#   Real `claude --output-format json` wraps the model reply in an
+#   envelope ({"result": "..."}), so the lib asks for text. The stub
+#   mimics that: it envelopes the reply only when argv says json.
 #
 # Run:  bash lib/tests/loom-mine-history.test.sh
 
@@ -112,11 +111,22 @@ fi
 # tier-2 synthesis prompts carry the marker "narrative arc"; route them
 # to CLAUDE_ARC_REPLY_FILE when set so a single canned reply can serve
 # tier-1 salience AND tier-2 arc narration in the same run. (bn7.2)
+# Like real claude, `--output-format json` wraps the reply in an envelope
+# whose "result" holds the model text as an escaped string (loom-6zd8).
+# `--output-format text` emits the model text bare.
+reply_out() {
+  case " $* " in
+    *" --output-format json "*)
+      python3 -I -c 'import sys,json; print(json.dumps({"type":"result","subtype":"success","is_error":False,"result":sys.stdin.read()}))'
+      ;;
+    *) cat ;;
+  esac
+}
 if printf '%s' "$*" | grep -qi 'narrative arc' \
    && [ -n "${CLAUDE_ARC_REPLY_FILE:-}" ] && [ -f "$CLAUDE_ARC_REPLY_FILE" ]; then
-  cat "$CLAUDE_ARC_REPLY_FILE"
+  reply_out "$@" < "$CLAUDE_ARC_REPLY_FILE"
 elif [ -n "${CLAUDE_REPLY_FILE:-}" ] && [ -f "$CLAUDE_REPLY_FILE" ]; then
-  cat "$CLAUDE_REPLY_FILE"
+  reply_out "$@" < "$CLAUDE_REPLY_FILE"
 else
   echo '{"salient":false}'
 fi
