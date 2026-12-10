@@ -31,15 +31,15 @@ trap 'rm -rf "$TMP"' EXIT
 # Flatten wrapped lines first, then pin a phrase only the M6 step 5
 # instruction carries (the bare heading phrase appears elsewhere).
 flat="$(tr '\n' ' ' <"$SKILL" | tr -s ' ')"
-if printf '%s' "$flat" | grep -q 'delete the row of the Auto-discovered primitives table'; then
+if grep -q 'delete the row of the Auto-discovered primitives table' <<<"$flat"; then
   pass "SKILL.md M6 step 5 tells the scaffold to delete the table row"
 else
   fail "SKILL.md M6 step 5 lost its row-deletion instruction"
 fi
 
 # loom-x489: a non-default --target gets its own rewrite step in M6.
-if printf '%s' "$flat" | grep -qF 'rewrite the `docs/**` workflow path filter' \
-   && printf '%s' "$flat" | grep -qF 'set `edit_uri` to `edit/main/<dir>/`'; then
+if grep -qF 'rewrite the `docs/**` workflow path filter' <<<"$flat" \
+   && grep -qF 'set `edit_uri` to `edit/main/<dir>/`' <<<"$flat"; then
   pass "SKILL.md M6 has a non-default target rewrite step"
 else
   fail "SKILL.md M6 has no step rewriting edit_uri and docs/** for a non-default target"

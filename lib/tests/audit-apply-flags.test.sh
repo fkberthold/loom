@@ -1341,7 +1341,9 @@ fi
 # =====================================================================
 echo "--apply-drift wording (loom-u9am)"
 flat_skill="$(tr '\n' ' ' < "$SKILL_FILE" | tr -s ' ')"
-if printf '%s' "$flat_skill" | grep -qE 'queue it for \*\*per-item human review\*\*|Never batch-applies'; then
+# Here-string, not a pipe: the flattened SKILL is over 64KB, so a piped
+# grep -q would SIGPIPE the producer and flip this negative check (loom-9qlw).
+if grep -qE 'queue it for \*\*per-item human review\*\*|Never batch-applies' <<<"$flat_skill"; then
   fail "SKILL --apply-drift blurb no longer promises per-item review"
 else
   pass "SKILL --apply-drift blurb no longer promises per-item review"
