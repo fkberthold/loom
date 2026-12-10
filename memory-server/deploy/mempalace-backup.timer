@@ -1,0 +1,13 @@
+# memory-server/deploy/mempalace-backup.timer, daily trigger for
+# mempalace-backup.service. This file is NOT auto-installed. See
+# memory-server/docs/upstream-hub.md for the install step.
+
+[Unit]
+Description=Daily MemPalace palace backup
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

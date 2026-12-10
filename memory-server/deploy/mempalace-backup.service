@@ -1,0 +1,12 @@
+# memory-server/deploy/mempalace-backup.service, systemd user-service unit
+# that snapshots the upstream MemPalace palace. Run daily by
+# mempalace-backup.timer. This file is NOT auto-installed. See
+# memory-server/docs/upstream-hub.md for the install step.
+
+[Unit]
+Description=Back up the upstream MemPalace palace
+Documentation=file:///home/fkberthold/repos/loom/memory-server/docs/upstream-hub.md
+
+[Service]
+Type=oneshot
+ExecStart=/home/fkberthold/repos/loom/memory-server/deploy/mempalace-backup.sh
