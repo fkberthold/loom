@@ -219,8 +219,10 @@ constitution. For the project at `LOOM_REPO_ROOT` (or the payload's cwd):
    compares each template's bytes with the project's live copy. An
    absent or different file prints the **owned-file** note.
 
-SessionStart fires once per start, so there's no sentinel file. Each
-note is one plain-text line in the session context. Only the stale note
+The note shows once per session id, and only when the session starts or
+resumes. A clear or a compact stays quiet. A marker under
+`~/.loom/state/<repo key>/drift-note/` records that a session saw it.
+Each note is one plain-text line in the session context. Only the stale note
 prints hashes and only the owned-file note prints a path, so a reader
 can tell which one tripped:
 

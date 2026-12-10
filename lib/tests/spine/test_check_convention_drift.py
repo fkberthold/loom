@@ -62,12 +62,16 @@ class DriftTest(unittest.TestCase):
                 text = f.read()
         self.write(self.proj, OWNED_DST, text)
 
-    def run_check(self, **extra):
+    def run_check(self, source="startup", session=None, **extra):
         env = {"HOME": self.tmp, "PATH": os.environ.get("PATH", ""),
-               "LOOM_STATE": "adopted", "LOOM_REPO_ROOT": self.proj}
+               "LOOM_STATE": "adopted", "LOOM_REPO_ROOT": self.proj,
+               "LOOM_REPO_KEY": "key"}
         env.update(extra)
+        self.runs = getattr(self, "runs", 0) + 1
+        payload = {"cwd": self.proj, "source": source,
+                   "session_id": session or "s%d" % self.runs}
         r = subprocess.run([self.check], capture_output=True, env=env,
-                           input=json.dumps({"cwd": self.proj}).encode(),
+                           input=json.dumps(payload).encode(),
                            timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.decode()
@@ -137,6 +141,28 @@ class DriftTest(unittest.TestCase):
         self.assertEqual(self.run_check(LOOM_DRIFT_NUDGE_SKIP="1"), "")
         for v in ("yes", "true", "0", ""):
             self.assertIn("never synced", self.run_check(LOOM_DRIFT_NUDGE_SKIP=v))
+
+    def test_once_per_session(self):
+        self.managed()
+        self.assertIn("never synced", self.run_check(session="a"))
+        self.assertEqual(self.run_check(source="resume", session="a"), "")
+        self.assertIn("never synced", self.run_check(session="b"))
+        marker_dir = os.path.join(self.tmp, ".loom", "state", "key")
+        self.assertTrue(os.path.isdir(marker_dir))
+
+    def test_resume_shows_it_for_a_new_session(self):
+        self.managed()
+        self.assertIn("never synced", self.run_check(source="resume"))
+
+    def test_clear_and_compact_stay_quiet(self):
+        self.managed()
+        for source in ("clear", "compact"):
+            self.assertEqual(self.run_check(source=source), "", source)
+
+    def test_quiet_sources_do_not_use_up_the_session(self):
+        self.managed()
+        self.assertEqual(self.run_check(source="compact", session="c"), "")
+        self.assertIn("never synced", self.run_check(source="resume", session="c"))
 
     def test_drift_note_does_not_need_a_constitution(self):
         self.assertFalse(os.path.exists(

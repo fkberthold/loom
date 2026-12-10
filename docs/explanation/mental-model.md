@@ -120,7 +120,7 @@ remember it. That is what makes the discipline reliable.
 **Blocking hooks vs nudging hooks.** Not every primitive enforces with
 the same force. Some checks **block**: the memory-close spine check refuses
 `bd close` until the task saved to MemPalace or declined, so the
-action does not proceed. Others only **nudge**: the context-budget
+action doesn't proceed. Others only **nudge**: the context-budget
 check and the design phase's soundness gate *surface a reminder* but never refuse the
 action. The distinction is deliberate — blocking is reserved for steps
 whose omission silently loses information (an uncaptured decision is

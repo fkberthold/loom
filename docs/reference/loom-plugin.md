@@ -365,7 +365,7 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # check: constitution-health
 # event: SessionStart
 # fail: open
-# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, has drifted from the project's tooling, or when the project trails Loom's conventions.
+# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, or has drifted from the project's tooling. It also learns when the project trails Loom's conventions.
 # added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
 # priority: 60
 ```

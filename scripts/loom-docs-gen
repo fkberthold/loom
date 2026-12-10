@@ -17,7 +17,7 @@
 # WHAT IT DOES.
 #   default → for each shipped primitive, ensure a nav page exists. If a
 #     CURATED rich page is registered (7 today: 6 skill/command + 1 hook
-#     page), use it verbatim and NEVER overwrite it; else GENERATE a thin
+#     page), use it verbatim and NEVER overwrite it. Else GENERATE a thin
 #     include-wrapper page at docs/reference/<navdir>/<name>.md. Orphan
 #     generated wrappers (primitive removed or newly curated) are pruned.
 #     Then rewrite the LOOM-DOCS-GEN sentinel nav block in mkdocs.yml,

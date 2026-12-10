@@ -2,7 +2,7 @@
 # check: constitution-health
 # event: SessionStart
 # fail: open
-# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, has drifted from the project's tooling, or when the project trails Loom's conventions.
+# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, or has drifted from the project's tooling. It also learns when the project trails Loom's conventions.
 # added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
 # priority: 60
 """Report the health of the project constitution and conventions at session start.
@@ -26,7 +26,10 @@ hook. The
 hash and owned-file compares need the Loom checkout around plugin/, so a
 plugin installed without templates/ skips them.
 
-SessionStart fires once per start, so no sentinel file is needed."""
+The conventions note shows once per session id, and only when the session
+starts or resumes, never on clear or compact. A marker under
+~/.loom/state/<repo key>/drift-note/ records that a session saw it. The
+constitution notes still print on every SessionStart."""
 import hashlib
 import locale
 import os
@@ -182,12 +185,40 @@ def constitution_notes(cwd):
     return notes
 
 
+def _drift_marker(payload):
+    """The once-per-session marker path, or None without a session id."""
+    sid = payload.get("session_id")
+    if not isinstance(sid, str) or not sid:
+        return None
+    home = os.environ.get("HOME") or os.path.expanduser("~")
+    key = os.environ.get("LOOM_REPO_KEY") or "_unknown"
+    tag = hashlib.sha256(sid.encode("utf-8", "replace")).hexdigest()[:24]
+    return os.path.join(home, ".loom", "state", key, "drift-note", tag)
+
+
+def session_drift_note(payload, root):
+    """The drift note, shown once per session and only on startup or resume."""
+    if payload.get("source") not in (None, "startup", "resume"):
+        return None
+    marker = _drift_marker(payload)
+    if marker and os.path.exists(marker):
+        return None
+    note = drift_note(root)
+    if note and marker:
+        try:
+            os.makedirs(os.path.dirname(marker), exist_ok=True)
+            open(marker, "w").close()
+        except OSError:
+            pass
+    return note
+
+
 def body():
     payload = common.read_payload() or {}
     cwd = common.effective_cwd(payload)
     notes = constitution_notes(cwd)
     try:
-        note = drift_note(os.environ.get("LOOM_REPO_ROOT") or cwd)
+        note = session_drift_note(payload, os.environ.get("LOOM_REPO_ROOT") or cwd)
     except Exception:
         note = None
     if note:

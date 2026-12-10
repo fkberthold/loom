@@ -365,6 +365,8 @@ import json, os, re, sys
 hooks_path, checks_dir = sys.argv[1], sys.argv[2]
 REQUIRED = ("PreToolUse", "PostToolUse", "SessionStart")
 TOOL_EVENTS = ("PreToolUse", "PostToolUse")
+DISPATCH = "${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py"
+SOURCES = {"startup", "resume", "clear", "compact"}
 try:
     hooks = json.load(open(hooks_path)).get("hooks") or {}
 except (OSError, ValueError) as e:
@@ -376,16 +378,28 @@ for event, groups in hooks.items():
             cmd = h.get("command") or ""
             if "spine/dispatch.py" not in cmd:
                 continue
+            if h.get("type") != "command":
+                problems.append("%s: type is %r, not \"command\"" % (event, h.get("type")))
+                continue
+            if DISPATCH not in cmd:
+                problems.append("%s: command %r doesn'"'"'t run %s" % (event, cmd, DISPATCH))
+                continue
             if cmd.split()[-1] != event:
                 problems.append("%s: dispatch.py gets %r, not the event name" % (event, cmd.split()[-1]))
                 continue
             if event in TOOL_EVENTS and g.get("matcher") != "*":
                 problems.append("%s: matcher is %r, not \"*\"" % (event, g.get("matcher")))
                 continue
+            if event == "SessionStart":
+                got = set((g.get("matcher") or "").split("|"))
+                if not SOURCES <= got:
+                    problems.append("SessionStart: matcher %r misses %s" % (
+                        g.get("matcher"), "|".join(sorted(SOURCES - got))))
+                    continue
             registered.add(event)
 for event in REQUIRED:
     if event not in registered:
-        problems.append("MISSING: %s does not reach plugin/spine/dispatch.py" % event)
+        problems.append("MISSING: %s doesn'"'"'t reach plugin/spine/dispatch.py" % event)
 for name in sorted(os.listdir(checks_dir)):
     try:
         head = open(os.path.join(checks_dir, name), errors="replace").read(4000)
@@ -393,7 +407,7 @@ for name in sorted(os.listdir(checks_dir)):
         continue
     m = re.search(r"^# event: *(\S+)", head, re.M)
     if m and m.group(1) not in registered:
-        problems.append("DARK: %s listens on %s, which hooks.json does not register" % (name, m.group(1)))
+        problems.append("DARK: %s listens on %s, which hooks.json doesn'"'"'t register" % (name, m.group(1)))
 print("\n".join(problems) or "ok")
 sys.exit(1 if problems else 0)
 ' "$1" "$2" 2>&1)
@@ -411,12 +425,8 @@ fi
 echo "==> The plugin-hooks gate has teeth"
 fix=$(mktemp -d)
 mkdir -p "$fix/checks"
-python3 -I -c '
-import json, sys
-d = json.load(open(sys.argv[1]))
-del d["hooks"]["PostToolUse"]
-json.dump(d, open(sys.argv[2], "w"))
-' "$PLUGIN_HOOKS" "$fix/no-post.json"
+MUTATE="$LOOM_ROOT/lib/tests/fixtures/mutate-plugin-hooks.py"
+python3 -I "$MUTATE" "$PLUGIN_HOOKS" "$fix/no-post.json" no-post
 check_plugin_hooks "$fix/no-post.json" "$fix/checks"
 if [ "$RC" != "0" ] && echo "$OUT" | grep -q "MISSING: PostToolUse"; then
   pass "a hooks.json without PostToolUse fails, naming the event"
@@ -430,6 +440,22 @@ if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on Stop"; t
 else
   fail "a check on an unregistered event fails, naming the check" "(rc=$RC out=$OUT)"
 fi
+rm -f "$fix/checks/99-zz.py"
+# brk|expected text in the gate's output
+for row in \
+  "nonexistent|doesn't run \${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py" \
+  "no-root|doesn't run \${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py" \
+  "narrow-matcher|SessionStart: matcher 'startup' misses clear|compact|resume" \
+  "prompt-type|SessionStart: type is 'prompt', not \"command\""; do
+  brk="${row%%|*}"; want="${row#*|}"
+  python3 -I "$MUTATE" "$PLUGIN_HOOKS" "$fix/$brk.json" "$brk"
+  check_plugin_hooks "$fix/$brk.json" "$fix/checks"
+  if [ "$RC" != "0" ] && echo "$OUT" | grep -qF "$want" && echo "$OUT" | grep -q "MISSING: SessionStart"; then
+    pass "a hooks.json with break '$brk' fails, naming it"
+  else
+    fail "a hooks.json with break '$brk' fails, naming it" "(rc=$RC want=$want out=$OUT)"
+  fi
+done
 rm -rf "$fix"
 
 # ----------------------------------------------------------------------
