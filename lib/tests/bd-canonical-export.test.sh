@@ -21,6 +21,11 @@
 #   bd export is byte-stable across repeated runs on unchanged state
 #   (the diff of two consecutive canonicalized exports is empty).
 #
+# Section 6 runs the real bd export 3 times, not 9 (loom-jw6j). Each
+# real export is slow and the suite had outgrown the 10-minute Bash cap.
+# Three runs still prove the canonical export is byte-stable. Frank
+# agreed the cut on 2026-12-09. The test design is otherwise unchanged.
+#
 # Run:  bash lib/tests/bd-canonical-export.test.sh
 
 set -uo pipefail
@@ -219,14 +224,14 @@ if loom_test_require bd; then
     echo "  SKIP: real bd export unavailable in this context (rc=$rc)"
   else
     real_stable=1
-    for _ in $(seq 1 8); do
+    for _ in $(seq 1 2); do
       eN=$(bash "$CANON" 2>/dev/null)
       [ "$eN" = "$e1" ] || { real_stable=0; break; }
     done
     if [ "$real_stable" -eq 1 ]; then
-      pass "real bd: canonical export byte-stable across 9 runs"
+      pass "real bd: canonical export byte-stable across 3 runs"
     else
-      fail "real bd: canonical export byte-stable across 9 runs" \
+      fail "real bd: canonical export byte-stable across 3 runs" \
            "a live canonical export diverged from the first"
     fi
   fi
