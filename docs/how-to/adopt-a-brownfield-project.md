@@ -61,7 +61,7 @@ orchestrator is for the full treatment, not a single step.
 
    Optionally pin the wing the mine + constitution phases use with the
    skill argument `--wing my-project` (it defaults to the basename of
-   the root, used verbatim).
+   the root, lowercased, with `-` turned to `_`).
 
 4. **Watch the dynamic phase enumeration.** Before the run, the
    orchestrator probes which primitives are installed in your loom

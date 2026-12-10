@@ -135,11 +135,11 @@ for fn in loom_wing_resolve loom_wing_resolve_kv loom_wing_from_mempalace_yaml \
 done
 
 # =====================================================================
-# 1. RUNG 4 — basename, lowercased, with - turned to _ (loom-rnoh).
+# 1. RUNG 4: basename, lowercased, with - turned to _ (loom-rnoh).
 #    The live palace was checked 2026-12-09 and follows this rule, the
 #    same one plugin/rules/sections/16-memory.md states.
 # =====================================================================
-echo "==> 1. rung 4 — basename, lowercased, - to _"
+echo "==> 1. rung 4: basename, lowercased, - to _"
 
 PROJ=$(mk_root golden-path - - -)
 out=$(res --root "$PROJ")
@@ -511,7 +511,7 @@ fi
 cleanup_root "$PROJ"
 
 # Regression guard: a project declaring nothing still resolves to the
-# basename, verbatim.
+# basename, lowercased, with - turned to _.
 PROJ=$(mk_root golden-path - - -)
 out=$("$AUDIT" --root "$PROJ" 2>&1)
 if [ "$(val "$out" wing)" = "golden_path" ]; then

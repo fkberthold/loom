@@ -123,7 +123,7 @@ watermark.
 | Argument | Effect |
 |---|---|
 | `--root <path>` | Project root to adopt (default: cwd's git root, or cwd). Forwarded verbatim to every delegated primitive so the whole pass targets the same root. |
-| `--wing <name>` | MemPalace wing for the history-mine + constitution + tunnel phases (default: basename of `--root`, used verbatim). |
+| `--wing <name>` | MemPalace wing for the history-mine + constitution + tunnel phases (default: basename of `--root`, lowercased, with `-` turned to `_`). |
 | `--resume` | Resume an interrupted run from the unfinished phase recorded in the run state. |
 | `--from <Pn>` | Start at phase `Pn` (e.g. `--from P3`), reporting earlier phases as `skipped (--from)`. Useful when the earlier phases were already done by hand. |
 
