@@ -228,7 +228,7 @@ def _blind_line(text):
     return None
 
 
-DOC_EXT = (".md", ".txt", ".json", ".jsonl", ".csv", ".log")
+DOC_EXT = (".md", ".txt", ".csv", ".log")
 # Files that steer the agent or the tools, so they never count as plain docs.
 STEERING = ("claude.md", "agents.md", ".mcp.json", "settings.json", "settings.local.json")
 # The whole call, as one data heredoc: cat > FILE or tee FILE, quoted marker.
@@ -236,7 +236,7 @@ DATA_CALL = re.compile(
     r"""(?:cat\s*>\s*|tee\s+)([^\s'"`$;&|<>()*?\[\]~\\]+)\s*<<\s*(?:'[^'\s]+'|"[^"\s]+")""")
 
 
-def _data_heredoc(line, rest, ndocs):
+def _data_heredoc(line, rest, ndocs, command):
     """True when the whole call is one cat or tee feeding a quoted heredoc.
 
     Nothing else may share the call: no second command, separator, pipe or
@@ -244,7 +244,9 @@ def _data_heredoc(line, rest, ndocs):
     `~`, `$` or glob, nothing under .git or .claude, and a name that isn't
     one of the files that steer the agent. An unquoted marker is never data,
     since bash runs `$(...)` and backticks in that body."""
-    if ndocs != 1 or rest.strip() != line.strip():
+    # Bash keeps a \r in a quoted marker, so a CRLF call ends its body somewhere
+    # the reader doesn't. Refuse any call that holds one.
+    if "\r" in command or ndocs != 1 or rest.strip() != line.strip():
         return False
     m = DATA_CALL.fullmatch(line.strip())
     if not m:
@@ -264,7 +266,7 @@ def bash_line(command, depth=0):
     # A heredoc body gets the quote-blind scan, which reads every quote as a
     # literal, the way bash does there. A body that only feeds cat or tee is
     # data, so it isn't scanned.
-    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest, len(docs))):
+    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest, len(docs), command)):
         return BASH_DENY
     # A command the reader can't parse is refused. That covers an unbalanced
     # quote, nesting past the reader's limit, and a `$((` that bash would read

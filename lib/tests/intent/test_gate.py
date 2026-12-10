@@ -740,6 +740,19 @@ class GateTest(unittest.TestCase):
                     "cat > n.md <<'EOF' ; sh n.md\n" + F + "\nEOF"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_data_heredoc_extensions_and_crlf(self):
+        F = ".claude/requirements.yaml"
+        for ext in ("md", "txt", "csv", "log"):
+            ok = "cat > notes." + ext + " <<'EOF'\nsee " + F + "\nEOF"
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for ext in ("json", "jsonl"):
+            bad = "cat > hooks." + ext + " <<'EOF'\nsee " + F + "\nEOF"
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        # Bash keeps the \r in a quoted marker, so X\r ends the body for bash
+        # but not for the reader, and the next command runs unscanned.
+        crlf = "cat > n.md <<'X'\r\nhi\r\nX\r\nrm " + F + ";\r\n"
+        self.assertEqual(gate.bash_line(crlf), BASH_DENY)
+
     def test_bash_line_word_containing_the_path(self):
         # loom-luvy final review, I3. A word that holds the path names the
         # record, and commands that can't write a file they name pass.
