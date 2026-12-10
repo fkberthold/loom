@@ -67,6 +67,27 @@ check "bd hooks installed after init" 'grep -q "^hooks install" "$TMP/bd-calls.l
 check "core.hooksPath points at .beads/hooks" '[ "$(git config core.hooksPath)" = "$R/.beads/hooks" ] || [ "$(git config core.hooksPath)" = ".beads/hooks" ]'
 check "bd pre-commit hook exists" '[ -x .beads/hooks/pre-commit ]'
 
+echo "==> loom_and_bd_hooks_coexist (loom-atwe)"
+check "adopt prints no 'aren't installed' warning" '! grep -q "git hooks aren.t installed" "$TMP/out.log"'
+check "adopt exits 0" '[ $RC -eq 0 ]'
+check "pre-commit is Loom's shim" 'grep -q "loom-shim v1" .beads/hooks/pre-commit'
+check "bd's own hook is chained behind it" 'grep -q "BEGIN BEADS INTEGRATION" .beads/hooks/pre-commit.loom-chained'
+: > "$TMP/bd-calls.log"
+git config user.name t
+git config user.email t@example.com
+echo x > f.txt
+git add f.txt
+timeout 60 git commit -q -m probe > "$TMP/commit.log" 2>&1 < /dev/null
+check "commit succeeds" '[ $? -eq 0 ] && git log -1 --format=%s | grep -qx probe'
+check "bd's hook fired on commit" 'grep -q "^hooks run pre-commit" "$TMP/bd-calls.log"'
+# A broken record is only refused by Loom's own pre-commit step.
+mkdir -p .claude
+printf 'not: [valid\n' > .claude/requirements.yaml
+git add .claude/requirements.yaml
+timeout 60 git commit -q -m bad > "$TMP/bad.log" 2>&1 < /dev/null
+BADRC=$?
+check "Loom's hook fired and refused a broken record" '[ $BADRC -eq 1 ] && [ -s "$TMP/bad.log" ]'
+
 echo ""
 echo "Passed: $PASS  Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -61,11 +61,25 @@ _githooks_realpath() {
   printf '%s\n' "$out"
 }
 
+# _githooks_is_bd_dir DIR succeeds when DIR is this work tree's own
+# .beads/hooks, the folder bd points core.hooksPath at (loom-atwe). It is
+# the one hooks folder outside the git dir that Loom writes into, and only
+# for an Adopted repo. The shim goes in front, bd's script moves to
+# NAME.loom-chained and runs first, so both fire. Guest mode never gets
+# here, since a Guest repo's hooks folder must stay out of the work tree.
+_githooks_is_bd_dir() {
+  local top want got
+  top="$(git rev-parse --show-toplevel 2> /dev/null)" || return 1
+  want="$(_githooks_realpath "$top/.beads/hooks")" || return 1
+  got="$(_githooks_realpath "$1")" || return 1
+  [ "$want" = "$got" ]
+}
+
 githooks_install() {
   local state="$1" bin="$2" dir name want hook common
   shift 2
   dir="$(githooks_dir)" || return 1
-  if _githooks_outside_common "$dir"; then
+  if _githooks_outside_common "$dir" && ! { [ "$state" = adopted ] && _githooks_is_bd_dir "$dir"; }; then
     echo "The hooks folder $dir is outside this repo's own git dir, so Loom won't write into it. The guards stay missing here." >&2
     return 1
   fi
