@@ -83,7 +83,6 @@ the one intentional case it would otherwise block:
 |---|---|
 | dispatch-nudge (inline without a recorded reason) | `LOOM_DISPATCH_NUDGE_SKIP=1` |
 | edit-after-failure-guard (editing after a failing run) | `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1` |
-| bd-worktree-preseed (first write-class `bd` call in a worktree) | `LOOM_BD_WORKTREE_PRESEED_SKIP=1` |
 
 The skip must be the literal string `1` — `=yes`/`=true`/`=0`/empty
 are all rejected.

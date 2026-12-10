@@ -36,12 +36,11 @@
 #     (one object per line), the driver exits non-zero. Same
 #     rationale.
 #
-# Composes with bd-worktree-preseed (loom-x4m): the preseed hook
-# populates the worktree's dolt from .beads/issues.jsonl on the first
-# write-class bd call. That ensures `bd export` in the worktree
-# returns the full state, not just the worktree's local edits. The
-# preseed fires on bd Bash tool-calls; this driver fires on
-# `git merge`. They are orthogonal and don't share state.
+# Composes with the post-rewrite hook (loom-yjo): that hook fires on
+# rebase and amend, this driver fires on `git merge`. They are
+# orthogonal and don't share state. In a linked worktree `bd export`
+# reads the main checkout's database (bd 1.3.0), so the export is the
+# full state.
 
 set -uo pipefail
 

@@ -3,8 +3,8 @@
 # git of a repo loom does NOT manage, via the per-clone .git/info/exclude
 # (never committed). The "auto" counterpart to explicit guest mode
 # (loom-e5ys). ADD-ONLY by design — it never removes a block, so it can
-# never clobber the # BEGIN LOOM block that guest mode or
-# bd-worktree-preseed (.beads/issues.jsonl) may have written.
+# never clobber the # BEGIN LOOM block that guest mode
+# may have written.
 #
 # API under test:
 #   loom_auto_exclude_sync [--start-dir=PATH]

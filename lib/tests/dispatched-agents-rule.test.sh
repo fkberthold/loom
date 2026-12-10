@@ -8,11 +8,11 @@
 #   2. Import  — python3 -c 'import <pkg>; print(<pkg>.__file__)' must
 #                resolve to a worktree path (Mode 5 — landed in loom-rsk)
 #   3. bd state — bd list -n 1 returns at least one issue, not empty
-#                (Mode 3 — bd-state-empty fresh worktree, loom-x4m)
+#                (retired Mode 3, loom-x4m; now checks bd resolves to a populated db)
 #
 # Companion to loom-rsk's "## Python import resolution" section in the
-# same file. g5k adds adjacent "## Pwd verification" and "## bd state
-# preseed" sections so the three sections together form a single
+# same file. g5k adds adjacent "## Pwd verification" and "## bd state"
+# sections so the three sections together form a single
 # pre-flight battery.
 #
 # The rule file is prose, not code. These tests are doc-presence guards:
@@ -82,7 +82,7 @@ echo "==> Four pre-flight sections form one battery"
 assert_contains "section: Pwd verification" '^## Pwd verification'
 assert_contains "section: Python import resolution (loom-rsk)" \
   '^## Python import resolution'
-assert_contains "section: bd state preseed" '^## bd state preseed'
+assert_contains "section: bd state" '^## bd state$'
 assert_contains "section: Base-freshness check (loom-6zi)" \
   '^## Base[- ]freshness check'
 
@@ -116,16 +116,20 @@ assert_contains "python mechanical-fix wrapper name" \
 assert_contains "python section cites loom-rsk" 'loom-rsk'
 
 # =====================================================================
-# 4. bd state preseed section (Mode 3 / loom-x4m)
+# 4. bd state section (retired Mode 3 / loom-x4m, retired in loom-27ft.5)
 # =====================================================================
 
-echo "==> bd state preseed section — risk + smoke + mechanical fix"
-assert_contains "bd state risk cites Mode 3 / fresh-worktree empty dolt" \
-  'Mode 3|empty dolt|fresh worktree|embedded.?dolt'
+echo "==> bd state section — retired risk + smoke"
+assert_contains "bd state names the retired empty-dolt risk" \
+  'empty bd dolt|empty dolt|embedded.?dolt'
 assert_contains "bd state smoke uses bd list -n 1" \
   'bd list -n 1'
-assert_contains "bd state section points at loom-x4m preseed hook" \
-  'loom-x4m|bd-worktree-preseed'
+assert_contains "bd state section records the preseed hook retirement" \
+  'loom-x4m.*loom-27ft\.5|bd-worktree-preseed'
+assert_contains "bd state section says bd shares the main database" \
+  'bd 1\.3\.0.*main checkout|main checkout.s\s+database'
+assert_contains "battery step 4 checks bd resolves to a non-empty database" \
+  'bd must resolve to a non-empty database'
 
 # =====================================================================
 # 5. Battery steps are DISCRETE, independently-runnable commands
@@ -232,7 +236,7 @@ echo "==> Bead-lineage citations present"
 assert_contains "cites loom-g5k (this bead)" 'loom-g5k'
 assert_contains "cites loom-rsk (Python sibling)" 'loom-rsk'
 assert_contains "cites loom-ymc (pwd-guard mechanical fix)" 'loom-ymc'
-assert_contains "cites loom-x4m (bd-worktree-preseed mechanical fix)" \
+assert_contains "cites loom-x4m (retired bd-worktree-preseed hook)" \
   'loom-x4m'
 assert_contains "cites loom-6zi (base-freshness check origin)" 'loom-6zi'
 assert_contains "cites loom-b1l (worker that surfaced the empty-branch no-op)" \

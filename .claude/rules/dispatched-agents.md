@@ -83,10 +83,10 @@ toplevel** — if it points at MAIN, the shadow is active.
 python3 -c 'import <project_name>; print(<project_name>.__file__)'
 ```
 
-**Step 4 — bd state.** The worktree's bd dolt must be non-empty. An
-error or an empty listing means the next write-class `bd` call will
-wipe `issues.jsonl` on merge — stop and escalate. Read the id prefix
-too — it is step 1's corroborating identity signal.
+**Step 4 — bd state.** bd must resolve to a non-empty database. An
+error or an empty listing means bd isn't reading the main checkout's
+database, so stop and escalate. Read the id prefix too. It is step 1's
+corroborating identity signal.
 
 ```bash
 bd list -n 1
@@ -431,17 +431,16 @@ shadow is a property of the hooks themselves, so it is settled once,
 in the repo, by the gate. A worker inherits the fix by running the
 suite.
 
-## bd state preseed
+## bd state
 
-**Risk (Mode 3 — bd-state-empty fresh worktree).** Git worktrees
-created via `git worktree add` get a copy of the repo tree
-including `.beads/`, but the bd embedded-dolt DB under
-`.beads/embeddeddolt/` is local-not-checked-in. The fresh worktree
-inherits an empty dolt. The first write-class `bd` call inside the
-worktree (`bd update --claim`, `bd close`, etc.) writes one-issue
-state to the empty dolt AND auto-exports `.beads/issues.jsonl`,
-overwriting the worktree's full checked-in copy. On merge to main,
-**all other issues in issues.jsonl are silently lost**.
+**Retired risk (loom-x4m, retired in loom-27ft.5).** A fresh git
+worktree used to inherit an empty bd dolt, and the first write-class
+`bd` call could overwrite `.beads/issues.jsonl` and lose every other
+issue on merge. A `bd-worktree-preseed` hook seeded the dolt to stop
+that. bd 1.3.0 resolves a linked worktree to the main checkout's
+database through the git common dir, so the failure can't happen and
+the hook is gone. Its `bd import` step would now push a stale worktree
+`issues.jsonl` into main's shared database.
 
 **Pre-flight smoke test** (battery step 4):
 
@@ -449,30 +448,11 @@ overwriting the worktree's full checked-in copy. On merge to main,
 bd list -n 1
 ```
 
-An error, or an empty result, means the embedded dolt is
-empty and the next write-class bd call will wipe issues.jsonl on
-merge. Stop and escalate. (The bare command replaces the old
-`>/dev/null 2>&1 || exit 1` guard — the worker reads the listing
-directly, and suppressing the output would have hidden the very
-thing being checked.)
-
-**Mechanical fix.** The `hooks/bd-worktree-preseed.sh` PreToolUse
-hook (loom-x4m) pre-seeds the worktree's bd dolt on the first
-write-class `bd` call inside a worktree. It runs `bd import
-.beads/issues.jsonl`, sets `export.git-add=false`, and adds
-`.beads/issues.jsonl` to the worktree's `.git/info/exclude`. The
-sentinel `.beads/.loom-preseeded` memoizes the seed; self-heals if
-the dolt is later wiped. Bypass with
-`LOOM_BD_WORKTREE_PRESEED_SKIP=1`. See
-[`docs/reference/bd-worktree-preseed.md`](../../docs/reference/bd-worktree-preseed.md).
-
-**Sentinel absence at smoke-time is expected.** The preseed hook
-fires on the first *write-class* bd call; the smoke battery's
-`bd list -n 1` is read-class and does NOT trigger it. A fresh
-worktree will not yet carry `.beads/.loom-preseeded` when smoke
-runs — that's correct behavior, not a regression. The smoke check's
-job is verifying dolt non-empty, not sentinel presence. See the
-"Sentinel timing" section of the reference page.
+An error or an empty result means bd isn't reading a populated
+database. Stop and escalate. (The bare command replaces the old
+`>/dev/null 2>&1 || exit 1` guard. The worker reads the listing
+directly, and suppressing the output would hide the very thing being
+checked.)
 
 ## Base-freshness check
 

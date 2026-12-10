@@ -142,7 +142,7 @@ fi
 rm -rf "$(dirname "$MAIN")"
 
 # -------------------------------------------------------------------
-# 4. Skips .beads/embeddeddolt/ (handled by bd-worktree-preseed hook).
+# 4. Skips .beads/embeddeddolt/ (bd shares the main database).
 # -------------------------------------------------------------------
 
 echo "==> 4. Skips .beads/embeddeddolt/ (8vc territory)"

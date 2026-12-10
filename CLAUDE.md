@@ -244,8 +244,7 @@ slash commands.
   on every merge, and `install.sh` wires the driver into the loom
   repo's `.git/config`. Downstream projects adopting loom run a
   similar `git config merge.bd-export.driver` step (handled by
-  `/audit-project` on first run). Composes orthogonally with the
-  bd-worktree-preseed hook (loom-x4m).
+  `/audit-project` on first run).
 - **Design-cycle KG predicate set — SOFT recommendation, not a
   locked schema (loom-tdua).** A design cycle's L1 spine (the
   queryable knowledge-graph layer of the layered design substrate)
@@ -442,14 +441,12 @@ covers how hook registrations from the four config layers merge.
   (`.worktrees/<bead>/`). The bd pre-commit hook in worktree mode
   has been observed exporting `issues.jsonl` to the worktree root
   instead of (or in addition to) `.beads/issues.jsonl` (loom-22h).
-  `/issues.jsonl` is gitignored as a defense. The
-  `hooks/bd-worktree-preseed.sh` PreToolUse hook (loom-x4m) now
-  pre-seeds the worktree's bd dolt + applies
-  `export.git-add=false` + adds `.beads/issues.jsonl` to the
-  worktree's `.git/info/exclude` on first write-class bd call —
-  so dispatched workers no longer wipe main's bd state. Even with
-  that fix, the recommended workflow is still: do the bead's work
-  in the worktree, then `cd ~/repos/loom && git merge --no-ff
+  `/issues.jsonl` is gitignored as a defense (the root-export bug
+  itself is loom-rvzi). bd 1.3.0 shares the main checkout's database
+  with every worktree, so a worktree no longer starts with an empty
+  dolt. The preseed hook that once covered that (loom-x4m) is
+  retired. The recommended workflow stands: do the bead's work in
+  the worktree, then `cd ~/repos/loom && git merge --no-ff
   frank/<bead>` from main.
 
 

@@ -24,7 +24,6 @@ behaviour, and block strategy.
 | `bd-claim-research.sh` | PreToolUse | `Bash` cmd matches `bd update.*--claim` | Non-blocking (exit 0); advisory | Mode `light`/`off` silences |
 | `bd-preflight-docs-strict.sh` | PreToolUse | `Bash` cmd starts with `bd close` or `bd preflight`, cwd has `mkdocs.yml`, branch diff touches docs-relevant paths | Blocks (exit 2) in mode `full` with first WARNING/ERROR + hint; `light` → exit 0 with WARN | `LOOM_BD_PRECLOSE_STRICT_SKIP=1`; no `mkdocs.yml`; mode `off`; mkdocs absent |
 | `bd-remember-guest-guard.sh` | PreToolUse | `Bash` cmd matches `bd remember` | Blocks (exit 2) when guest mode + host bd | `loom guest off` |
-| `bd-worktree-preseed.sh` | PreToolUse | `Bash` cmd matches write-class `bd` in a linked worktree | Non-blocking (exit 0); pre-seeds dolt + applies info/exclude defense | `LOOM_BD_WORKTREE_PRESEED_SKIP=1`, sentinel `.beads/.loom-preseeded` |
 | `constitution-enforce.sh` | PreToolUse | `Bash` (any cmd) when `.claude/project-constitution.md` exists in the cwd ancestry | Blocks (exit 2) on a positive `forbidden:` / competing-package-manager match with a suggestion; exit 0 on no constitution, missing `yq`, parse error, or no match | `LOOM_CONSTITUTION_SKIP=1` (literal "1"); the constitution's `bypass_patterns:` allow-list (checked first) |
 | `context-budget-sensor.sh` | PreToolUse | `Bash` (any cmd) | Non-blocking (always exit 0); classifies context high-water into green/yellow/red → writes `context_pressure` (statusline `CTX:Y`/`CTX:R`) + one-shot wrap-up nudge on tier escalation | `LOOM_CONTEXT_BUDGET_SENSOR_SKIP=1`; `jq` absent / no live transcript → silent exit 0 |
 | `dispatch-nudge.sh` | PreToolUse | `Edit\|Write\|MultiEdit` on a NUDGE-ELIGIBLE source/test file while a bead is in_progress and `workflow-state get dispatch` is empty | Non-blocking (always exit 0); emits `additionalContext` pointing at `/dispatch-middle`; memoized once-per-bead | `LOOM_DISPATCH_NUDGE_SKIP=1` |
@@ -43,9 +42,8 @@ behaviour, and block strategy.
 > `.beads/issues.jsonl merge=bd-export`, wired by `install.sh`), not
 > a `hooks/*.sh` script. It regenerates `.beads/issues.jsonl` from
 > the authoritative dolt store on every `git merge` (loom-4um). It
-> composes with `post-rewrite.sh` (rebase/amend path) and
-> `bd-worktree-preseed.sh` (worktree path) — dolt is the source of
-> truth across all three. See [bd-state integrity](../bd-state-integrity.md).
+> composes with `post-rewrite.sh` (rebase/amend path). Dolt is the
+> source of truth for both. See [bd-state integrity](../bd-state-integrity.md).
 
 All hooks are mode-aware. Mode resolution is documented in
 [Installed files](../installed-files.md).

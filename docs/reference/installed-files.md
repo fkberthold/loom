@@ -77,7 +77,6 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── workflow-mode-onboarding.sh
 │   ├── dispatch-nudge.sh
 │   ├── edit-after-failure-guard.sh
-│   ├── bd-worktree-preseed.sh
 │   ├── bd-preflight-docs-strict.sh
 │   ├── pre-push-mkdocs-strict.sh
 │   ├── post-rewrite.sh
