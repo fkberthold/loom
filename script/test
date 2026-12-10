@@ -35,7 +35,9 @@ failed_files=()
 for f in "$dir"/*.test.sh; do
   [ -e "$f" ] || continue          # no matches → glob stays literal; skip
   ran=$((ran + 1))
-  if ! bash "$f"; then
+  # </dev/null (loom-6kot): a hook test that never feeds its hook stdin
+  # would block forever on `cat` when the caller's stdin is an open pipe.
+  if ! bash "$f" </dev/null; then
     fail=1
     failed_files+=("$f")
     echo "FAILED: $f" >&2           # kept verbatim — existing parsers rely on it

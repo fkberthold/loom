@@ -115,6 +115,27 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+echo "==> functional: a test file that reads stdin does not hang on an open pipe (loom-6kot)"
+# Hook tests that run a hook without feeding it stdin block forever on
+# `cat` when the caller's stdin is an open pipe. script/test must close
+# stdin for every file. The fixture file reads stdin. The open pipe is
+# a sleep that outlives the timeout.
+mkdir -p "$FIX/stdin_reader"
+printf '#!/usr/bin/env bash\ncat >/dev/null\nexit 0\n' > "$FIX/stdin_reader/reader.test.sh"
+if [ -x "$SCRIPT_TEST" ]; then
+  sleep 15 | LOOM_TEST_DIR="$FIX/stdin_reader" timeout 8 "$SCRIPT_TEST" >/dev/null 2>&1
+  rc=${PIPESTATUS[1]}
+  if [ "$rc" -eq 0 ]; then
+    pass "stdin-reading file finishes with stdin as an open pipe"
+  else
+    fail "stdin-reading file finishes with stdin as an open pipe" \
+      "(exit was $rc, 124 means it hung until the timeout)"
+  fi
+else
+  fail "stdin-reading file finishes with stdin as an open pipe" "(no executable script/test)"
+fi
+
+# ---------------------------------------------------------------------------
 echo ""
 echo "==================================="
 echo "RESULTS: $passed passed, $failed failed"
