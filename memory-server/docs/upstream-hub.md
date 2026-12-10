@@ -210,3 +210,35 @@ if they matter.
 Do not delete `~/.mempalace` itself, the old palace data inside it, or
 `~/.loom-memory-server` until Frank says so. Do not retire
 `loom-memory-server.service` until the hub has run real sessions for a while.
+
+## 5. Bottom line: daily palace backup
+
+A systemd user timer snapshots the live palace once a day and keeps 7
+copies. Frank installs it. A worker never does.
+
+The script `memory-server/deploy/mempalace-backup.sh` uses python3's
+stdlib `sqlite3` backup call on each `*.sqlite3` and `*.sqlite` file in
+`~/.mempalace/loom/palace`. It opens each source read-only with a 10
+second timeout. The sqlite3 CLI isn't needed. It writes to
+`~/memory-archive/palace-<date>.tmp`, then renames that to
+`palace-<date>` on success. It then removes the oldest
+`palace-YYYY-MM-DD` dirs past 7. Set `KEEP` to change the count. It must
+be an integer of 1 or more, or the script exits 2 before doing anything.
+Other dirs in `~/memory-archive` stay alone, including the 2026-11-26
+archive. A failed run removes its `.tmp` dir, exits nonzero and skips
+rotation. A same-day rerun that fails leaves the good snapshot in place.
+
+The script doesn't copy non-sqlite files in the palace, such as
+`replica.json`, `-wal` and `-shm` files and other sidecars. Copying them
+beside a live database would give an inconsistent set.
+
+Install:
+
+1. `systemctl --user link /home/fkberthold/repos/loom/memory-server/deploy/mempalace-backup.service`
+2. `systemctl --user link /home/fkberthold/repos/loom/memory-server/deploy/mempalace-backup.timer`
+3. `systemctl --user enable --now mempalace-backup.timer`
+4. `systemctl --user start mempalace-backup.service`
+5. `ls ~/memory-archive/palace-*`
+
+Check the next run with `systemctl --user list-timers mempalace-backup.timer`.
+The test is `bash lib/tests/mempalace-backup.test.sh`.
