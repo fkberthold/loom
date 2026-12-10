@@ -74,6 +74,22 @@ realpath .
 git rev-parse --show-toplevel
 ```
 
+**Step 2b (linked worktree, loom-fl2f).** Step 2 only proves the cwd is
+a repo root. It passes in the main checkout too. Read the two git-dir
+paths. In a linked worktree they differ. In the main checkout they match.
+
+```bash
+git rev-parse --git-dir
+```
+
+```bash
+git rev-parse --git-common-dir
+```
+
+If the two outputs are identical, you are in the main checkout and the
+dispatch gave you no worktree. ABORT before you write anything, then
+follow "Linked-worktree check" below.
+
 **Step 3 — import.** The project's Python (if any) must resolve inside
 the worktree. Substitute `<project_name>`; skip entirely if the
 project has no Python. **The printed path must start with the step-2
@@ -321,6 +337,53 @@ worktree and denies any target that resolves outside the worktree root.
 No env var bypasses it. A worker reports the block to the main session,
 and the owner's `loom allow edit-write-pwd-guard` is the escape. See
 [`docs/reference/edit-write-pwd-guard.md`](../../docs/reference/edit-write-pwd-guard.md).
+
+## Linked-worktree check (loom-fl2f)
+
+**Risk (Mode 8, no worktree at all).** On 2026-09-03 central dispatched
+ten workers on the loom-42cw wave. Every brief opened "in an isolated
+git worktree of the loom repo" and none passed an isolation flag.
+The harness gave none of them a worktree, correctly, because none was
+asked for. The dispatch did not request isolation. Step 2 passed for all ten, since `realpath .` and
+`git rev-parse --show-toplevel` both return the repo root in the main
+checkout. The property the isolation rules rest on is a LINKED
+worktree, and nothing read it.
+
+**The signal.** `git rev-parse --git-dir` and
+`git rev-parse --git-common-dir` return the same path in the main
+checkout and different paths in a linked worktree. `git branch
+--show-current` returning the default branch instead of
+`frank/<bead-id>` agrees with it. Step 2b reads the first two.
+
+**The cwd reset makes it a leak.** An agent thread's cwd resets to the session root between Bash calls.
+So a `cd` in one call does not hold for the next. A worker that makes its own worktree, runs one `cd` and
+assumes it stuck writes every later edit into main. One of the ten did
+that and left 36 insertions across two files in the shared tree.
+After you create a worktree, prefix every Bash call with
+`cd <worktree> && ` and give every Edit and Write an absolute path under
+the worktree.
+
+**The pwd guard can't help.** The `edit-write-pwd-guard` check is inert
+when there is no worktree. It refuses writes that resolve outside the
+worktree root, and with no worktree there is no root to be outside of.
+
+**Prescribed response: recover, don't abort.** When the repo is right
+and only the isolation is missing, create your own worktree on
+`frank/<bead-id>` and continue in it. That is the
+opposite of the wrong-repo response under "Repo identity", which is ABORT. Wrong repo
+means the brief and the checkout disagree about what the work is. Missing
+isolation means they agree and only the sandbox is absent. Say in your
+report that you made the worktree yourself. Nine of ten workers guessed
+this right and the tenth didn't, so the file says it.
+
+**Brief authors.** A brief may only assert isolation the dispatch actually requested.
+This parallels the loom-stdi rule to state the repo from
+`git rev-parse --show-toplevel`. Both fail the same way, by
+asserting an environment fact nothing checked. If you didn't pass
+`isolation: "worktree"`, don't write "in an isolated worktree".
+
+This is per-dispatch, so like repo identity it earns a battery step
+instead of a gate.
 
 ## Python import resolution
 

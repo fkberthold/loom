@@ -610,6 +610,42 @@ assert_file_contains "owned template states the remote-vs-local ref distinction"
   '[Rr]emote-tracking ref|tip is the remote|remote.s tip'
 
 # =====================================================================
+# 13. Linked-worktree battery step (loom-fl2f)
+# =====================================================================
+#
+# INVARIANT: the pre-flight battery contains a step that FAILS when the
+# worker's cwd is the main checkout rather than a linked worktree.
+# Step 2 only proves the cwd is a repo root. In the main checkout
+# `git rev-parse --git-dir` and `--git-common-dir` match, in a linked
+# worktree they differ, so the step reads both and aborts on a match.
+
+echo "==> Linked-worktree battery step (loom-fl2f)"
+assert_contains "section: Linked-worktree check" '^## Linked-worktree check'
+assert_contains "battery carries a linked-worktree step" \
+  '\*\*Step 2b'
+assert_contains "linked-worktree step reads git rev-parse --git-dir" \
+  '^git rev-parse --git-dir$'
+assert_contains "linked-worktree step reads git rev-parse --git-common-dir" \
+  '^git rev-parse --git-common-dir$'
+assert_contains "linked-worktree step aborts when the two paths match" \
+  '[Ii]f the two (outputs|paths) (are )?(identical|match|agree).*(ABORT|abort|main checkout)'
+assert_contains "rule names the main-checkout failure mode (no isolation requested)" \
+  'no isolation flag|never requested isolation|did not request isolation'
+assert_contains "rule records that the agent cwd resets between Bash calls" \
+  'cwd (resets|reset)[^.]*between Bash calls'
+assert_contains "rule records the cd-prefix mitigation" \
+  'cd <worktree>[^.]*&&|prefix every'
+assert_contains "rule says the pwd guard is inert with no worktree" \
+  'edit-write-pwd-guard[^.]*inert|inert[^.]*no worktree'
+assert_contains "rule prescribes self-recovery when only isolation is missing" \
+  'create your own worktree'
+assert_contains "self-recovery is contrasted with the wrong-repo ABORT" \
+  'opposite of the wrong-repo'
+assert_contains "brief authors may only claim isolation the dispatch requested" \
+  'only assert isolation (that )?the dispatch (actually )?requested'
+assert_contains "cites loom-fl2f" 'loom-fl2f'
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo
