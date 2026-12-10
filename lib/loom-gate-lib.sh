@@ -19,7 +19,7 @@
 # behind `[ -x scripts/... ]`, nothing scaffolds them downstream), so the
 # bare repo-relative form is correct for them.
 
-GLOBAL_ONLY="loom-fanout-detect loom-stage-spend loom-preflight loom-guest loom-mine-history loom-audit-resolve loom-rebase-worktree loom-worktree-python loom-seam-scan loom-retro-prescan loom-doctor loom-docs-serving-check loom-print-deploy-hint loom-claim-provenance"
+GLOBAL_ONLY="loom-fanout-detect loom-stage-spend loom-preflight loom-guest loom-mine-history loom-audit-resolve loom-rebase-worktree loom-worktree-python loom-seam-scan loom-retro-prescan loom-doctor loom-docs-serving-check loom-print-deploy-hint loom-claim-provenance loom-drift-resolve"
 
 GLOBAL_ALT="$(echo "$GLOBAL_ONLY" | tr ' ' '|')"
 

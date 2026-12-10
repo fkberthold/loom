@@ -169,7 +169,7 @@ No downstream project needs to do anything — its next
   a check event.
 - `/audit-project` **Step 3.5 `--apply-drift`** is the only place a
   **sync** is ever recorded, and only when
-  `scripts/loom-drift-resolve` reports `N >= 1` applied. Zero applied
+  `~/.claude/scripts/loom-drift-resolve` reports `N >= 1` applied. Zero applied
   — including an `--apply-drift` where the user skipped every item —
   is a check, not a sync: *a run that leaves the project
   byte-identical leaves the nudge state byte-identical.*
@@ -316,7 +316,7 @@ in the loom checkout to enumerate exactly which `templates/<relpath>`
 files changed.
 
 `/audit-project --apply-drift` (implies `--check=drift`) drives each
-drifted file through `scripts/loom-drift-resolve`, a per-item
+drifted file through `~/.claude/scripts/loom-drift-resolve`, a per-item
 human-reviewed apply engine, mirroring the shape `--apply-onboarding`
 already uses for its `[AUTOFIX:...]` recipes.
 
@@ -441,7 +441,7 @@ runs this check too, so the property holds unattended and not only when
 someone remembers to invoke `/audit-project` — see
 [Two signals](#two-signals-hash-and-bytes).
 
-### `scripts/loom-drift-resolve` — the apply engine
+### `~/.claude/scripts/loom-drift-resolve` — the apply engine
 
 ```bash
 loom-drift-resolve --items <items-file> [--decisions <decisions-file>]
@@ -582,7 +582,7 @@ section for what this means in practice for a downstream user.
 - `scripts/loom-convention-manifest` — manifest hash + `--list`
 - `scripts/loom-sync-stamp` — `loom_write_sync_stamp` unit, CLI + sourced
 - `hooks/loom-drift-nudge.sh` — SessionStart nudge
-- `scripts/loom-drift-resolve` — per-item apply engine
+- `loom/scripts/loom-drift-resolve` — per-item apply engine
 - `skills/audit-project/SKILL.md` — Step 1c-pre, Step 1c, Step 3.3
   (`--check=drift`), Step 3.5 (`--apply-drift`)
 - `lib/tests/convention-drift-gates.test.sh` — Gate 1 + Gate 2 + Gate 3
