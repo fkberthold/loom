@@ -122,7 +122,7 @@ loom/
 │   └── audit-project.md
 ├── hooks/                     # PreToolUse + SessionStart hooks
 │   ├── bd-claim-research.sh
-│   └── workflow-mode-onboarding.sh
+│   └── post-rewrite.sh
 ├── lib/                       # Sourceable bash helpers
 │   ├── workflow-mode.sh
 │   ├── workflow-state.sh

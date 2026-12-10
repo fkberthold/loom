@@ -45,8 +45,7 @@ follow these steps.
    AND adds no new test** (pure docs/config/prose edits qualify).
    Record the choice in the state file — `dispatch=worker` for the
    default, or `dispatch=inline:<reason>` for a justified exception.
-   The dispatch-nudge hook prompts if a RED→GREEN bead is about to be
-   worked inline without a recorded reason. See
+   No hook checks the field, so the record is yours to keep. See
    [Run the dispatch-middle pipeline](./run-dispatch-middle.md).
 
 6. **Run the variable middle.** Unless the inline exception applies,

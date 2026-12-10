@@ -452,9 +452,8 @@ log "Linking hooks..."
 # `command -v bd || exit 0` guard on the PURELY-bd subset
 # (post-rewrite,
 # loom-svcj) is shipped as part of the source file, not templated here.
-# Hooks that also do non-bd work (pre-push-mkdocs-strict,
-# bd-preflight-docs-strict, edit-after-failure-guard)
-# deliberately do NOT carry that guard.
+# A hook that also does non-bd work (pre-push-mkdocs-strict)
+# deliberately does NOT carry that guard.
 for f in "$LOOM_ROOT"/hooks/*.sh; do
   name=$(basename "$f")
   install_link "hooks/$name" "hooks/$name"

@@ -154,18 +154,12 @@ nav:
       - Hooks:
           - reference/hooks/index.md
           - bd-claim-research: reference/hooks/bd-claim-research.md
-          - bd-preflight-docs-strict: reference/hooks/bd-preflight-docs-strict.md
           - bd-remember-guest-guard: reference/bd-remember-guest-guard.md
           - context-budget-sensor: reference/hooks/context-budget-sensor.md
-          - dispatch-nudge: reference/hooks/dispatch-nudge.md
-          - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
           - loom-drift-nudge: reference/hooks/loom-drift-nudge.md
           - post-rewrite: reference/hooks/post-rewrite.md
           - pre-push-mkdocs-strict: reference/hooks/pre-push-mkdocs-strict.md
           - pytest-tempdir-prune: reference/pytest-tempdir-prune.md
-          - skill-redirect: reference/hooks/skill-redirect.md
-          - workflow-mode-onboarding: reference/hooks/workflow-mode-onboarding.md
-          - worktree-bg-inventory: reference/hooks/worktree-bg-inventory.md
           - All hooks (verbatim): reference/hooks/all-hooks.md
       # LOOM-DOCS-GEN:END
       - Spine guard checks:
@@ -180,7 +174,6 @@ nav:
           - loom-claim-provenance: reference/loom-claim-provenance.md
           - loom-print-deploy-hint: reference/loom-print-deploy-hint.md
           - loom-rebase-worktree: reference/loom-rebase-worktree.md
-          - loom-subagent-lean: reference/loom-subagent-lean.md
           - loom-worktree-python: reference/loom-worktree-python.md
       - Templates & conventions:
           - Design-doc template: reference/design-doc-template.md

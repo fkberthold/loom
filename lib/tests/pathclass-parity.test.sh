@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Parity test for the source/test path classifier (loom-27ft.3).
 #
-# lib/loom-hook-helpers.sh keeps loom_path_class because dispatch-nudge.sh
-# still uses it. plugin/guards/pathclass.py is the copy the main-checkout-edit-guard
+# lib/loom-hook-helpers.sh keeps loom_path_class as this test's oracle. No
+# hook calls it since loom-ltnw retired dispatch-nudge.sh.
+# plugin/guards/pathclass.py is the copy the main-checkout-edit-guard
 # check uses, since a marketplace install carries only plugin/. This test runs both
 # on every row of lib/tests/fixtures/pathclass.tsv and checks both against the
 # row's expected class. Bash is the oracle. The Python reader asks yq for the
-# front matter the same way bash does, so the two agree on every row. Drop this
-# test when dispatch-nudge is ported or retired (loom-ltnw).
+# front matter the same way bash does, so the two agree on every row.
 #
 # Row format, tab separated, lines starting with # are comments:
 #   runtime  path  expected-class

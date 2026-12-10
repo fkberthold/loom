@@ -55,14 +55,11 @@ prompt cursor blinks.*
 `/home/frank/Working/hundred-acre-woods/.claude/workflow-state.json`,
 mode resolved from `workflow.json`).*
 
-**[v1.5]** *If this were the first cold-start in a beads workspace
-that has no `.claude/workflow.json`, the SessionStart hook
-`workflow-mode-onboarding.sh` would fire and inject an
-`additionalContext` block — Claude would then ask you to pick `full`,
-`light`, or `off` before doing anything else, and write the answer to
-`workflow.json`. Once written, future sessions skip the prompt
-(ask-once-and-remember). HAW already has `workflow.json` set to
-`full`, so the prompt doesn't fire here.*
+**[v1.5]** *In v1.5 a first cold-start in a beads workspace with no
+`.claude/workflow.json` fired the `workflow-mode-onboarding.sh`
+SessionStart hook, which asked you to pick `full`, `light` or `off`.
+loom-ltnw retired that hook. HAW already has `workflow.json` set to
+`full` anyway.*
 
 ### 1. Cold start — session prime
 

@@ -3,8 +3,9 @@
 This is the Python copy of loom_path_class in lib/loom-hook-helpers.sh. A
 marketplace install carries only plugin/, so a check can't source the bash
 one. lib/tests/pathclass-parity.test.sh runs both over the rows of
-lib/tests/fixtures/pathclass.tsv and fails on any difference. Remove the
-bash copy and that test when dispatch-nudge is ported or retired (loom-ltnw).
+lib/tests/fixtures/pathclass.tsv and fails on any difference. loom-ltnw
+retired dispatch-nudge, the last bash caller. The bash copy stays as the
+test's oracle until a Python-only test replaces it.
 
 A path classifies as "source", "test" or "other". Docs, markdown and JSON are
 always "other". A test pattern wins over a source pattern, so foo.test.sh is

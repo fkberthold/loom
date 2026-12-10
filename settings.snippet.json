@@ -38,29 +38,13 @@
         "matcher": "Bash",
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/bd-preflight-docs-strict.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/worktree-bg-inventory.sh"}
-        ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/edit-after-failure-guard.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/dispatch-nudge.sh"}
-        ]
-      },
-      {
-        "matcher": "Skill",
-        "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/skill-redirect.sh"}
+          {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"}
         ]
       }
     ],
     "SessionStart": [
       {
         "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/workflow-mode-onboarding.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/pytest-tempdir-prune.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/loom-drift-nudge.sh"}
         ]

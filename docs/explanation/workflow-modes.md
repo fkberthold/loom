@@ -131,16 +131,13 @@ still a bugfix; the M4 review-against-code step in docs-a-bead is
 still non-negotiable in `light`. Modes affect ceremony around the
 recipe, not the recipe's central inversion.
 
-A related case worth pinning down: the **`dispatch-nudge` hook** (which
-pressures toward `/dispatch-middle`) and the design phase's **two-tier
-soundness gate** are *nudges*, not blocks. A nudge never refuses an action, so it behaves *identically* in
+A related case worth pinning down: the **context-budget check** and the
+design phase's **two-tier soundness gate** are *nudges*, not blocks. A nudge never refuses an action, so it behaves *identically* in
 `full` and `light`. There is nothing for `light` to relax, because the
-nudge already can't block. Only `off` mode silences these nudges
-entirely. The mode triad's "what's relaxed in `light`" story is about
-mode-aware blocking hooks. Those hooks are dark today, since no
-settings layer registers them. Epics loom-27ft and loom-ltnw port or
-retire them. No live check varies by mode: the memory-close spine
-check behaves the same in every mode.
+nudge already can't block. The mode triad's "what's relaxed in `light`"
+story was about mode-aware blocking hooks. Epics loom-27ft and
+loom-ltnw ported or retired every one of them. No live check varies by
+mode: the memory-close spine check behaves the same in every mode.
 
 For the exact semantics of each mode (what each hook does in each
 mode, what `light` actually relaxes), see

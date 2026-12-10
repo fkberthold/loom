@@ -19,8 +19,9 @@ off one shared disk. (See "Why each agent gets its own worktree"
 below — this is the v2 correction to the original shared-worktree
 design.)
 
-It is the *pull* half of loom's dispatch posture. The `dispatch-nudge`
-hook (loom-yb5) is the *push* — it pressures central toward dispatch.
+It is the *pull* half of loom's dispatch posture. The *push* is the
+dispatch-default convention. (The `dispatch-nudge` hook, loom-yb5, did
+the pushing until loom-ltnw retired it.)
 The push alone wasn't enough because dispatching used to mean
 write-a-brief + wait + verify + merge (high friction), so central
 kept defaulting to inline. `/dispatch-middle` inverts that: one
@@ -135,8 +136,7 @@ is too large to relay comfortably.
 
 The two compose orthogonally: the fan-out detector proposes a wave of
 N file-disjoint beads; each bead in the wave runs its middle through
-`/dispatch-middle`. The `dispatch-nudge` hook (push) now points at
-`/dispatch-middle` (pull) — push + pull compose.
+`/dispatch-middle`.
 
 Before merging a parallel wave, central runs
 `~/.claude/scripts/loom-fanout-detect --check-actual <branches>`. It exits 1 if two

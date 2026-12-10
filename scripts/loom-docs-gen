@@ -92,8 +92,6 @@ curated_page() {
     skills:upstream-a-bead|commands:upstream-a-bead)     echo "upstream-a-bead.md" ;;
     hooks:bd-remember-guest-guard)  echo "bd-remember-guest-guard.md" ;;
     hooks:pytest-tempdir-prune)     echo "pytest-tempdir-prune.md" ;;
-    hooks:edit-after-failure-guard) echo "hooks/edit-after-failure-guard.md" ;;
-    hooks:bd-preflight-docs-strict) echo "hooks/bd-preflight-docs-strict.md" ;;
     *) echo "" ;;
   esac
 }

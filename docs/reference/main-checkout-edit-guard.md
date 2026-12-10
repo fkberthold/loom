@@ -39,7 +39,7 @@ The first two never overlap. When cwd is a linked worktree this check returns at
 
 This is a gate under gate-don't-advise (loom-wj26.1). The work either belongs in a worktree or it doesn't. That's a correctness invariant, so no human weighs in on it per call. See [gate-dont-advise](../explanation/gate-dont-advise.md).
 
-The `dispatch=inline:<reason>` field in `workflow-state` doesn't suppress this check. That field records the dispatch-versus-inline call, which is `dispatch-nudge.sh`'s job. It says nothing about which tree the inline work happens in.
+The `dispatch=inline:<reason>` field in `workflow-state` doesn't suppress this check. That field records the dispatch-versus-inline call. It says nothing about which tree the inline work happens in.
 
 ## What the check does
 
@@ -103,7 +103,7 @@ Not matched on purpose: `Read` (read-only), `NotebookEdit` (a different `tool_in
 - Check: `plugin/checks/08-main-checkout-edit-guard.py`
 - Path classifier: `plugin/guards/pathclass.py`
 - Shared helpers: `plugin/guards/common.py`
-- Bash classifier, kept for `dispatch-nudge.sh`: `lib/loom-hook-helpers.sh` (`loom_is_source_or_test`, `loom_path_class`)
+- Bash classifier, kept as the parity test's oracle: `lib/loom-hook-helpers.sh` (`loom_is_source_or_test`, `loom_path_class`)
 - Tests: `lib/tests/main-checkout-edit-guard.test.sh`, `lib/tests/pathclass-parity.test.sh`
 
 ## Lineage

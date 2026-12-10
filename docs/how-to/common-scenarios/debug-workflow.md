@@ -49,18 +49,6 @@ When a tool call is refused unexpectedly, identify which guard fired
 from its stderr message — each guard names itself and prints its
 bypass. Common ones:
 
-- **dispatch-nudge** — prompts when a RED→GREEN bead is about to be
-  worked inline without a recorded `dispatch=inline:<reason>`. Either
-  record the reason (`~/.claude/scripts/workflow-state set
-  dispatch=inline:<reason>`) or switch to `/dispatch-middle`. Bypass:
-  `LOOM_DISPATCH_NUDGE_SKIP=1`.
-- **edit-after-failure-guard** — blocks an Edit/Write that follows a
-  failing test run. It now ignores **zero-count GREEN summaries**
-  (a `0 failed` / `0 failures` line no longer trips it), so a passing
-  run does not falsely block the next edit. With no `transcript_path`
-  in the event it **fails open** (passes through — it cannot tell).
-  Bypass: `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1`, or the in-session
-  marker `touch .claude/no-edit-after-failure-guard`.
 - **cwd-drift-guard** — symptom is a `git merge` / `git push` /
   `bd close` / `bd update` refused with a message naming a
   `.claude/worktrees/agent-*/` worktree root. It fires when central's

@@ -22,7 +22,7 @@ context7-plugin@context7-marketplace     # docs lookup for libraries
 The tree below is a **representative subset** — it shows the
 structure and one or two entries per directory, not the full
 inventory. At the commit these docs were last edited, loom ships
-**14 skills, 15 commands, 13 hooks, 4 subagents and 14 scripts**
+**14 skills, 15 commands, 7 hooks, 4 subagents and 14 scripts**
 plus the `templates/` tree. For the live, complete list at any
 commit, see the auto-generated catalogue pages
 ([Skills](skills/index.md), [Slash commands](slash-commands/index.md),
@@ -72,16 +72,12 @@ are generated from the filesystem at build time, so they never drift.
 │   ├── audit-project.md
 │   ├── lineage.md
 │   └── wrap-up.md
-├── hooks/                        # 13 hooks
+├── hooks/                        # 7 hooks
 │   ├── bd-claim-research.sh
-│   ├── workflow-mode-onboarding.sh
-│   ├── dispatch-nudge.sh
-│   ├── edit-after-failure-guard.sh
-│   ├── bd-preflight-docs-strict.sh
 │   ├── pre-push-mkdocs-strict.sh
 │   ├── post-rewrite.sh
-│   ├── skill-redirect.sh
-│   └── … (bd-remember-guest-guard)
+│   └── … (bd-remember-guest-guard, context-budget-sensor,
+│           loom-drift-nudge, pytest-tempdir-prune)
 └── templates/                    # scaffold sources (copied, not symlinked)
     ├── design-doc/               # L2 design-doc drawer scaffold
     │   └── DESIGN-DOC.md.template

@@ -1,11 +1,10 @@
 ---
-description: "List + prune orphan agent worktrees (stale .claude/worktrees/agent-* whose dispatching process is dead) and leftover background bash processes left behind by finished/crashed dispatches. Surfaced by the worktree-bg-inventory sensor (WT/BG:N in the statusline)."
+description: "List + prune orphan agent worktrees (stale .claude/worktrees/agent-* whose dispatching process is dead) and leftover background bash processes left behind by finished/crashed dispatches."
 disable-model-invocation: true
 ---
 
 Orphan-cleanup ritual. The user invoked `/cleanup-orphans` (often
-after the `worktree-bg-inventory` sensor surfaced a `WT/BG:N` chip in
-the statusline, or after a mid-dispatch crash). The job: enumerate the
+after a mid-dispatch crash). The job: enumerate the
 stale agent worktrees + leftover background processes, prune the ones
 that meet the orphan test, and report what went. This closes the gap
 `finishing-a-development-branch` leaves — it closes+merges a bead but
@@ -139,17 +138,11 @@ Name the branches every time. Pruning a worktree is the one action here
 the user might have wanted pointed somewhere else, and the branch name
 is what they need to go get it.
 
-## 6. Re-inventory + clear the chip
+## 6. Re-inventory
 
-After pruning, re-run step 1's snippet to confirm the orphans are gone,
-then refresh the sensor's count so the statusline chip clears:
-
-```bash
-~/.claude/scripts/workflow-state set orphan_pressure=0
-```
-
-The next `worktree-bg-inventory` PreToolUse fire will re-measure
-anyway; this just clears the chip immediately for the user.
+After pruning, re-run step 1's snippet to confirm the orphans are gone.
+(loom-ltnw retired the `worktree-bg-inventory` sensor that used to set
+the statusline's `WT/BG:N` chip, so there's no count to clear.)
 
 ## What to skip
 

@@ -174,8 +174,9 @@ an *artifact* and not a shared mind, the code can only be shaped to
 satisfy the public test, not a private intent. The independence is
 mechanical, not a matter of discipline.
 
-`/dispatch-middle` is the **pull** half of loom's dispatch posture; the
-`dispatch-nudge` hook is the **push**. The push alone wasn't enough:
+`/dispatch-middle` is the **pull** half of loom's dispatch posture. The
+dispatch-default convention is the **push** (a `dispatch-nudge` hook did
+the pushing until loom-ltnw retired it). The push alone wasn't enough:
 dispatching used to mean write-a-brief + wait + verify + merge — high
 friction — so central kept defaulting to inline. The pull inverts that
 friction: one cheap command runs the whole middle. Make the right
