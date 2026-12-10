@@ -54,7 +54,7 @@ def _read_header(path):
         with open(path, "r", errors="replace") as f:
             return _header_fields(path, f)
     except OSError as e:
-        raise HeaderError(path, "cannot read: %s" % e.strerror)
+        raise HeaderError(path, "can't read: %s" % (e.strerror or e))
 
 
 def _header_fields(path, f):

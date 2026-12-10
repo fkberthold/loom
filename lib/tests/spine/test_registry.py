@@ -271,7 +271,16 @@ class RegistryTest(unittest.TestCase):
                 os.chmod(p, 0o755)
             self.assertEqual([c.name for c in checks], ["y"])
             self.assertEqual(len(errors), 1)
-            self.assertIn("cannot read", errors[0].message)
+            self.assertIn("can't read", errors[0].message)
+
+    def test_read_error_without_strerror(self):
+        def boom(*a, **k):
+            raise OSError("odd failure")
+        registry.open = boom
+        self.addCleanup(delattr, registry, "open")
+        with self.assertRaises(registry.HeaderError) as cm:
+            registry._read_header("/x/10-x.sh")
+        self.assertEqual(cm.exception.message, "can't read: odd failure")
 
     def test_checks_dir_is_shared(self):
         import dispatch
