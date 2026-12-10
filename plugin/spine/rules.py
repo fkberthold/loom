@@ -30,7 +30,7 @@ def assemble(sections_dir=DEFAULT_SECTIONS):
     for name in sorted(os.listdir(sections_dir)):
         if not name.endswith(".md"):
             continue
-        with open(os.path.join(sections_dir, name)) as f:
+        with open(os.path.join(sections_dir, name), encoding="utf-8") as f:
             body = f.read().strip("\n")
         if body:
             parts.append(body)
@@ -60,6 +60,9 @@ def main(argv):
     root, sections = DEFAULT_PLUGIN_ROOT, DEFAULT_SECTIONS
     if "--plugin-root" in args:
         i = args.index("--plugin-root")
+        if i + 1 >= len(args):
+            print("usage: rules.py [--plugin-root R] assemble|check", file=sys.stderr)
+            return 2
         root = args[i + 1]
         sections = os.path.join(root, "rules", "sections")
         del args[i:i + 2]
