@@ -37,8 +37,7 @@
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"}
+          {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"}
         ]
       }
     ],

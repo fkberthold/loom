@@ -471,10 +471,10 @@ if grep -q 'constitution-enforce' "$SNIP"; then
 else
   pass "snippet has no constitution-enforce entry"
 fi
-if grep -q 'context-budget-sensor.sh' "$SNIP"; then
-  pass "snippet keeps the context-budget-sensor sibling"
+if grep -q '"Bash(bd:\*)"' "$SNIP"; then
+  pass "snippet keeps its permissions"
 else
-  fail "snippet lost context-budget-sensor.sh"
+  fail "snippet lost its Bash(bd:*) permission"
 fi
 if [ -e "$LOOM_ROOT/hooks/constitution-enforce.sh" ]; then
   fail "hooks/constitution-enforce.sh still exists"
