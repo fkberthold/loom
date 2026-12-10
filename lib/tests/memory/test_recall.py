@@ -326,6 +326,77 @@ class RecallTest(unittest.TestCase):
             recall.search, recall.replaced_by = old
         self.assertEqual(seen, [None])
 
+    def _run_dated(self, query, wing=""):
+        calls = []
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0,
+                        since=None, before=None):
+            calls.append({"since": since, "before": before, "wing": wing})
+            if since:
+                return [entry("dated", "the right day")]
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            out = recall.recall(Status("ok", ""), query, "x", wing=wing)
+        finally:
+            recall.search, recall.replaced_by = old
+        return out, calls
+
+    def test_query_dates_finds_iso_dates_and_skips_bad_ones(self):
+        self.assertEqual(recall.query_dates("handoff 2026-10-17 evening"),
+                         ["2026-10-17"])
+        self.assertEqual(recall.query_dates("from 2026-10-14 to 2026-10-12"),
+                         ["2026-10-12", "2026-10-14"])
+        self.assertEqual(recall.query_dates("no date, 2026-13-45 or 12026-10-17"), [])
+
+    def test_date_window_pads_a_day_before_and_two_after(self):
+        self.assertEqual(recall.date_window(["2026-10-17"]),
+                         ("2026-10-16", "2026-10-19"))
+        self.assertEqual(recall.date_window(["2026-10-12", "2026-10-14"]),
+                         ("2026-10-11", "2026-10-16"))
+
+    def test_a_dated_query_adds_a_window_pass_that_leads(self):
+        out, calls = self._run_dated("handoff 2026-10-17 evening")
+        self.assertEqual(calls[1]["since"], "2026-10-16")
+        self.assertEqual(calls[1]["before"], "2026-10-19")
+        self.assertEqual(out.split("\n")[1].split(" ")[1], "drawer_dated")
+
+    def test_an_undated_query_adds_no_window_pass(self):
+        _, calls = self._run_dated("handoff last night")
+        self.assertEqual(len(calls), 1)
+        self.assertIsNone(calls[0]["since"])
+
+    def test_a_failed_window_pass_keeps_the_global_results(self):
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0,
+                        since=None, before=None):
+            if since:
+                raise HubError("slow")
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            out = recall.recall(Status("ok", ""), "handoff 2026-10-17", "x", wing="")
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(len(out.split("\n")) - 1, 5)
+
+    def test_the_window_pass_is_skipped_without_time_left(self):
+        t = [0.0]
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0,
+                        since=None, before=None):
+            t[0] += 3.0
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            recall.recall(Status("ok", ""), "handoff 2026-10-17", "x", wing="",
+                          deadline_s=4.0, clock=lambda: t[0])
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(t[0], 3.0)
+
 
 if __name__ == "__main__":
     unittest.main()
