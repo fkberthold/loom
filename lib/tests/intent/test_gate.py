@@ -665,6 +665,94 @@ class GateTest(unittest.TestCase):
                     "cat " + F + " >| " + F, "cat " + F + " <(rm " + F + ")"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_data_heredoc_not_scanned(self):
+        # loom-6518.9. A heredoc that only feeds cat or tee is data. A heredoc
+        # fed to an interpreter, or aimed at the record, still denies.
+        F = ".claude/requirements.yaml"
+        body = "see " + F + " for the rules"
+        for ok in ("cat > notes.md <<'EOF'\n" + body + "\nEOF",
+                   'cat > notes.md <<"EOF"\n' + body + "\nEOF",
+                   "tee notes.md <<'EOF'\n" + body + "\nEOF",
+                   "cat > notes.md <<'EOF'\n" + body + "\nEOF\n"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("cat >> notes.md <<EOF\n" + body + "\nEOF",
+                    "cat > a.md <<'A'\n" + body + "\nA\ncat > b.md <<'B'\nx\nB",
+                    "cat > a.md <<'EOF'\n" + body + "\nEOF\necho done",
+                    "python3 - <<'EOF'\n" + body + "\nEOF",
+                    "bash <<'EOF'\n" + body + "\nEOF",
+                    "cat <<'EOF'\n" + body + "\nEOF",
+                    "cat <<'EOF' | python3 -\n" + body + "\nEOF",
+                    "cat <<'EOF' | sh\n" + body + "\nEOF",
+                    "cat > notes.md <<'EOF' && sh notes.md\n" + body + "\nEOF",
+                    "cat > " + F + " <<'EOF'\nx\nEOF",
+                    "tee " + F + " <<'EOF'\nx\nEOF",
+                    "cat >> " + F + " <<EOF\nx\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_data_heredoc_script_bypass(self):
+        # loom-6518.9 review. A heredoc can write a script whose body edits the
+        # record, and a later word runs it. Only a doc file nothing else
+        # names, outside .git, stays exempt.
+        F = ".claude/requirements.yaml"
+        for bad in ("cat > /tmp/s.sh <<'EOF'\nsed -i s/a/b/ " + F + "\nEOF\nbash /tmp/s.sh",
+                    "cat > /tmp/s.sh <<EOF\nprintf x > " + F + "\nEOF\n. /tmp/s.sh",
+                    "tee /tmp/s.py <<'EOF'\nopen('" + F + "','w').write('x')\nEOF\n"
+                    "python3 /tmp/s.py",
+                    "cat > a <<-EOF\n\trm " + F + "\n\tEOF\nsh a",
+                    "cat > .git/hooks/pre-commit <<EOF\nrm " + F + "\nEOF\n"
+                    "chmod +x .git/hooks/pre-commit; git commit --allow-empty -m x",
+                    "cat > s.md <<'EOF'\nrm " + F + "\nEOF\nbash s.md",
+                    "cat > s.md <<'EOF'\nrm " + F + "\nEOF\nchmod +x s.md",
+                    "cat > d/s.md <<'EOF'\nrm " + F + "\nEOF\ncd d && sh s.md",
+                    "cat > .git/notes.md <<'EOF'\nx " + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        # Round 3. A later command that runs the file without naming it.
+        head = "cat > n.md <<'EOF'\nrm " + F + "\nEOF\n"
+        for tail in ("bash n*.md", "sh ./*.md", "bash $(ls *.md)",
+                     "for f in *; do sh $f; done", "cd d && bash *",
+                     "mv n?md n.sh; bash n.sh", "cp n.m[d] n.sh; bash n.sh",
+                     "BASH_ENV=x.m* bash -c :", "xargs sh < list",
+                     "python3 -c 'exec(open(\"x\"+\".md\").read())'",
+                     "echo `cat n.md` | sh", "echo $HOME", "ls *.md"):
+            self.assertEqual(gate.bash_line(head + tail), BASH_DENY, tail)
+        # Round 4. The exemption is one lone cat or tee with a quoted marker.
+        for tail in ("echo done", "ls", "true", "mkdir d", "cd d", "printf x"):
+            self.assertEqual(gate.bash_line(head + tail), BASH_DENY, tail)
+        sub = "x $(rm " + F + ") y"
+        tick = "x `rm " + F + "` y"
+        for bad in ("cat > n.md <<EOF\n" + sub + "\nEOF", "cat > n.md <<EOF\n" + tick + "\nEOF",
+                    'cat > n.md <<"EOF"\n' + F + "\nEOF\ncat n.md > x.sh",
+                    head + "cat n.md > x.sh", head + "cat n.md > .git/hooks/pre-commit",
+                    head + "cat n.md >> ~/.bashrc", head + "tee x.sh < n.md",
+                    head + "cat n.md | tee x.sh", head + "echo y >> .envrc",
+                    "cd .git\ncat > hooks/pre-commit.md <<'EOF'\nrm " + F + "\nEOF",
+                    "cat > ~/.claude/settings.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > .mcp.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > CLAUDE.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > AGENTS.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > d/settings.local.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > .claude/x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > ../x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > $D/x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > *.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > a.md b.md <<'EOF'\n" + F + "\nEOF",
+                    "tee -a a.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > n.md <<'EOF' ; sh n.md\n" + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_data_heredoc_extensions_and_crlf(self):
+        F = ".claude/requirements.yaml"
+        for ext in ("md", "txt", "csv", "log"):
+            ok = "cat > notes." + ext + " <<'EOF'\nsee " + F + "\nEOF"
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for ext in ("json", "jsonl"):
+            bad = "cat > hooks." + ext + " <<'EOF'\nsee " + F + "\nEOF"
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        # Bash keeps the \r in a quoted marker, so X\r ends the body for bash
+        # but not for the reader, and the next command runs unscanned.
+        crlf = "cat > n.md <<'X'\r\nhi\r\nX\r\nrm " + F + ";\r\n"
+        self.assertEqual(gate.bash_line(crlf), BASH_DENY)
+
     def test_bash_line_word_containing_the_path(self):
         # loom-luvy final review, I3. A word that holds the path names the
         # record, and commands that can't write a file they name pass.

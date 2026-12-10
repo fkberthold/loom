@@ -187,7 +187,7 @@ A payload the check can't read is allowed, since a crash here would deny every c
 `plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml`. It runs on Edit, Write and MultiEdit of the requirements record, and on Bash that names it. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
 
 1. A worker's change is denied. A worker's read-only Bash passes.
-2. Bash that names the record is denied unless it only reads it or stages it. The deny line says to use Edit or Write.
+2. Bash that names the record is denied unless it only reads it or stages it. The deny line says to use Edit or Write. A call that is exactly one `cat > FILE <<'DELIM'` or `tee FILE <<'DELIM'` (or the double-quoted marker) is data, so its body isn't scanned. The marker must be quoted, since bash runs `$(...)` and backticks in an unquoted body. There is one target. It ends in `.md`, `.txt`, `.csv` or `.log`. A `.json` file can steer the agent, so it stays scanned. A call that holds a carriage return stays scanned too. Its path has no `..`, `~`, `$` or glob and nothing under `.git/` or `.claude/`. Its name isn't `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `settings.json` or `settings.local.json`. Any other command, separator, pipe or second heredoc in the call keeps the body scanned. The gate sees one Bash call at a time, so a later separate call that runs the doc file isn't linked to the write, and the exemption is for doc files only. A heredoc fed to an interpreter such as `python3` or `bash`, or aimed at the record, is still denied.
 3. An Edit, Write or MultiEdit is rebuilt and compared with the record now. Each binding change needs a new history entry and an owner reply the transcript backs.
 
 A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
@@ -354,7 +354,7 @@ Requests live in `~/.loom/state/<repo-key>/exceptions.jsonl`.
 
 Every outcome goes to `~/.loom/logs/<repo-key>/hooks.jsonl`, one JSON line each. A line records the time, the session, main session or worker, the check and the outcome: allow, deny, context, exception or error. Denies also record the command or path, shortened. Logs live outside the repo in every state, so Guest stays clean. `hooks.jsonl` rotates to `hooks.jsonl.1` at 2 MB, keeping one old file.
 
-`loom-hook-report` summarizes each check: fires, denies, exceptions, errors, noted and dodges. A `noted` count is the number of allowed calls the check logged a `note` record for. A dodge is a deny followed within 3 calls by a switch to another tool.
+`loom-hook-report` summarizes each check: fires, denies, exceptions, errors, noted and dodges. A `noted` count is the number of allowed calls the check logged a `note` record for. A dodge is a deny followed within 3 calls by a switch to another tool. A passing retry with the same tool ends the count. Switching to a tool the deny line names isn't a dodge, so the apply gate's Bash deny doesn't count a move to Edit, Write, MultiEdit or Read. A denied Edit that retries as Write still counts. The log can't tell a fair retry from a reworded variant, so a passing same-tool retry that slipped past the gate isn't counted. Those names live in `DENY_FIXES` in `plugin/spine/report.py`, since the log doesn't keep the deny text.
 
 ```
 loom-hook-report [--repo-key KEY] [--since DATE] [--json]
