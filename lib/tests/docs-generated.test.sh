@@ -22,6 +22,7 @@ DETECTOR="$LOOM_ROOT/lib/docs-generated.sh"
 # file, so a developer's own ignore rules could flip a verdict
 # (loom-x489).
 ISO_HOME="$(mktemp -d)"
+trap 'rm -rf "$ISO_HOME"' EXIT
 export HOME="$ISO_HOME"
 unset XDG_CONFIG_HOME
 export GIT_CONFIG_GLOBAL="$ISO_HOME/gitconfig"
@@ -443,12 +444,24 @@ else
 fi
 
 # loom-x489: the generated-tree refusal names the target dir, not docs/.
-refusal="$(sed -n '/\[SCAFFOLD SKIP\]\[GENERATED\]/p' "$LOOM_ROOT/skills/docs-scaffold/SKILL.md")"
-case "$refusal" in
-  *'<root>/<dir>/'*) pass "x489: generated refusal names <root>/<dir>/" ;;
-  *) fail "x489: generated refusal still names <root>/docs/" "$refusal" ;;
-esac
+# Every blockquote line of the M3 case 1 and case 2 messages (opt-out
+# and generated refusals) must be free of a hardcoded `docs/`.
+msgs="$(sed -n '/^1\. \*\*`<root>\/<dir>\/\.no-diataxis`/,/^3\. \*\*`<root>/p' "$LOOM_ROOT/skills/docs-scaffold/SKILL.md" | grep '^ *>')"
+if [ -z "$msgs" ]; then
+  fail "x489: could not extract the M3 refusal messages"
+elif printf '%s\n' "$msgs" | grep -q '`docs/'; then
+  fail "x489: an M3 refusal message still names docs/" "$(printf '%s\n' "$msgs" | grep '`docs/')"
+else
+  pass "x489: M3 refusal messages name <dir>, not docs/"
+fi
+if printf '%s\n' "$msgs" | grep -q '<root>/<dir>/` is generated' \
+   && printf '%s\n' "$msgs" | grep -q 'rm -rf <dir>/' \
+   && printf '%s\n' "$msgs" | grep -q '<dir>/.no-diataxis'; then
+  pass "x489: M3 messages carry the <dir> forms"
+else
+  fail "x489: M3 messages lost a <dir> form"
+fi
 
-rm -rf "$TMP_TARGET" "$ISO_HOME"
+rm -rf "$TMP_TARGET"
 echo "Tests: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]
