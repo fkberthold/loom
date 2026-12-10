@@ -94,7 +94,7 @@ The apply gate checks every new item, and every item whose `anchor` or `source` 
 
 The anchor's `where` can name the session the quote came from, as `session <id>`. Without one, the gate reads the current session's transcript. A session from an earlier day or an earlier task needs that name, since the current transcript won't hold the words.
 
-On activation, the anchor's owner message must come before the item's text was last shown. The owner's yes/no reply can't be its own anchor. This order check skips an anchor from another session, with one exception. An anchor equal to the activation's `reply.text` is always refused, whatever session it names. The comparison folds case and whitespace.
+On an activation, a reinstatement or an update that moves the anchor, the anchor's owner message must come before the change was last shown. The owner's yes/no reply can't be its own anchor. This order check skips an anchor from another session, with one exception. An anchor equal to the change's `reply.text` is always refused, whatever session it names. The comparison folds case and whitespace and trims punctuation at either end, so `Accept all` matches a reply of `Accept all.`. An anchor whose quote changes only in whitespace or case hasn't moved, so it isn't checked again.
 
 ## Capture
 
@@ -136,7 +136,7 @@ It runs these steps in order, and the first failure denies.
 8. **A missing or mismatched history entry.** The entry is the item's last history entry. It must be new, its `change` must match the move, and on an item its `rev` must equal the item's new rev.
 9. **A reply the transcript doesn't back.** See [How it checks a reply](#how-it-checks-a-reply).
 10. **An anchor the owner didn't type.** A new item, or one whose `anchor` or `source` changed, needs an anchor quoting the owner. See [Where items come from](#where-items-come-from).
-11. **An activation whose anchor is its own reply.** The anchor's owner message must come before the item's text was last shown, and it can't equal the reply. See [Where items come from](#where-items-come-from).
+11. **A change whose anchor is its own reply.** That covers an activation, a reinstatement and an update that moves the anchor. The anchor's owner message must come before the change was last shown, and it can't equal the reply. See [Where items come from](#where-items-come-from).
 
 ### How it finds binding changes
 
@@ -171,41 +171,51 @@ The newest showing counts, so a reply from before the text last changed doesn't.
 
 ### Bash commands
 
-A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts.
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts. Case doesn't matter, so `.claude/REQUIREMENTS.yaml` counts too.
+
+A glob or brace that could expand to the record names it too. `.claude/req*.yaml`, `.claude/{requirements,x}.yaml` and `.claude/*` all count. The gate judges a relative glob from the call's folder and from every folder a `cd` earlier in the call leads to. So `cd .claude && cat <<EOF > r*.yaml` counts. A `cd` it can't resolve, like `cd $D`, makes any glob whose last part could match count.
+
+The gate runs on any Bash command that holds `requirements` or `.claude` in any case, or a `*`, `?`, `[`, `{`, `$` or backtick, or a quote or backslash inside a word. Other commands never start it.
+
+When the command names the record, it's refused if it also sets `GIT_EXTERNAL_DIFF`, `GIT_PAGER`, `PAGER`, a `LESS` or `GIT_CONFIG` variable or `PATH`, or runs `git config`. A `GIT_PAGER=cat` prefix on `git` still passes.
 
 Simple commands that can feed each other form a chain. A chain ends at `;`, `&`, `&&`, `||` or a newline. These keep a chain together:
 
 - A pipeline is one chain, and a newline after its `|` or `|&` doesn't end it. A backslash at the end of a line joins the next line.
 - A `$(...)`, backtick or `<(...)` belongs to the chain of the command that uses it. Everything inside it joins that chain.
-- A subshell `( ... )`, a `{ ...; }` group, or an `if`, `while`, `until`, `for` or `select` block splits into its own chains when it stands alone. Once it's piped, everything in it joins the pipeline.
+- A subshell `( ... )`, a `{ ...; }` group, or an `if`, `while` or `until` block splits into its own chains when it stands alone. Once it's piped, everything in it joins the pipeline.
+- A `for`, `select` or `case` block is always one chain, and its opener counts as a command. A loop variable or a case pattern could hide a writer, so any such block that names the record is refused.
 
-Redirects to `/dev/null`, and descriptor copies like `2>&1`, `<&0` or `<&-`, drop out. A `NAME=` before `$(...)` is an assignment, not a command. A `$((...))` that closes with `))` is arithmetic. One whose first `)` stands alone, like `$((ls .claude/requirements.yaml) | xargs rm)`, is a command substitution to bash, so the gate refuses it, as it does any command nested more than 50 deep. When any command in a chain names the record, every command in that chain must pass both of these:
+Redirects to `/dev/null`, and descriptor copies like `2>&1`, `>&2`, `<&0` or `<&-`, drop out. A command made only of `NAME=value` words is an assignment, and it passes. `printf -v` counts as one too, and so does a `${x:=...}` or `${x=...}` in any word. Once a chain names the record, a `$_` or `${_}` in a later chain names it too, since it holds the last word of the command before. The variable can carry the record's path to a later command. So when a chain that names the record sets one, every command in the whole call must pass, and any word that expands a variable counts as naming the record. A `$((...))` that closes with `))` is arithmetic. One whose first `)` stands alone, like `$((ls .claude/requirements.yaml) | xargs rm)`, is a command substitution to bash, so the gate refuses it, as it does any command nested more than 50 deep. When any command in a chain names the record, every command in that chain must pass both of these:
 
-- It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
+- It has no `>` except a descriptor copy like `2>&1` or `>&2`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.
 
-That's what stops a reader from handing the record to a writer. `cat .claude/requirements.yaml | sh`, `echo .claude/requirements.yaml | xargs rm` and `rm $(ls .claude/requirements.yaml)` are all refused. `cat .claude/requirements.yaml | head -5`, `(cd /tmp && cat .claude/requirements.yaml)` and `n=$(grep -c active .claude/requirements.yaml)` pass.
+That's what stops a reader from handing the record to a writer. `cat .claude/requirements.yaml | sh`, `echo .claude/requirements.yaml | xargs rm` and `rm $(ls .claude/requirements.yaml)` are all refused. `cat .claude/requirements.yaml | head -5`, `(cd /tmp && cat .claude/requirements.yaml)` and `n="$(grep -c active .claude/requirements.yaml)"` pass. `n=.claude/requirements.yaml; rm $n` is refused.
 
 The allowed commands:
 
 | Command | Condition |
 |---|---|
-| `cat`, `grep`, `head`, `tail`, `wc`, `ls`, `test`, `stat`, `diff`, `cmp` | none |
+| `cat`, `grep`, `head`, `tail`, `wc`, `ls`, `test`, `stat`, `diff`, `cmp`, `cut`, `tr`, `nl`, `jq` | none |
+| `sort` | No `-o`, `--output` or `--compress-program`. They write a file or run a program. |
+| `uniq` | One file at most, since a second one is its output. |
+| `sed` | The script prints a line or a range, like `1,5p` or `$p`, and the only flags are `-n`, `-E`, `-r`, `--quiet` or `--silent`. sed's `w` and `e` write and run. |
 | `echo`, `printf`, `bd` | A word that names the record must also hold whitespace, as prose in a quoted argument does. A bare path word is refused, since it could be a file argument. |
 | `bd` | Also, no file flag may take the record as its value. That's `-o`, `--output`, `--db`, `--file`, `--path`, `--mem-profile`, `--agents-file`, and any other flag ending in `-file`, `-path` or `profile`. bd writes the file some of these name. |
 | `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
-| `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
+| `git` | After any `--no-pager`, `-P` or `-C <dir>`, the next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output` or an abbreviation of it like `--outp`. A `GIT_PAGER=cat` or `PAGER=cat` prefix may come first. |
 
-So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. So are `awk`, which can run a program, and `less`, which runs whatever `LESSOPEN` or a lesskey file set in an earlier call names. `cat` does the same job. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 
 Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A quoted operator is a word too, so `grep ';'` passes. Three more rules keep the scan closed:
 
-- A `$(...)` or backtick inside double quotes still runs, so what's inside it gets the same check. The prose around it is part of the word, so `git commit -m "Record has $(grep -c id .claude/requirements.yaml) items"` passes.
+- A `$(...)` or backtick inside double quotes still runs, so what's inside it gets the same check. The prose around it is part of the word, so `git commit -m "Record has $(grep -c id .claude/requirements.yaml) items"` passes. In a pipeline that names the record, it reads the pipe, so every command inside it must pass. `ls .claude/requirements.yaml | echo "$(xargs rm)"` is refused.
 - A command with an unbalanced quote is refused.
 - Heredoc bodies get a stricter scan that reads every quote as a literal. It links commands within a body line the same way, and a line ending in `|`, `|&`, `&&`, `||` or a backslash joins the next.
 
-The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A `<<` inside quotes or a comment doesn't start a heredoc.
+The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A body that names the record feeds it to the command that opened the heredoc. So every command in the call must pass, along with each substitution in the body. `xargs rm` reading a body of `$(ls .claude/requirements.yaml)` is refused. A `<<` inside quotes or a comment doesn't start a heredoc.
 
 ### Deny lines
 
@@ -220,7 +230,7 @@ Each deny line names the next step. The dispatcher wraps it with the exception s
 | `<key> is gone from .claude/requirements.yaml.` | Retire the item or term instead. |
 | `<key> appears twice` | Keep one entry per key. |
 | `<key> can't leave active except by retiring.` | Retire it with a `retire` entry. |
-| `<key> changed a binding field, so its rev must go up by one` | Bump `rev` by one and give the new entry that rev. |
+| `<key> changed a binding field` or `<key> is reinstated`, then `so its rev must go up by one` | Bump `rev` by one and give the new entry that rev. |
 | `<key> needs a new '<change>' history entry` | Add that entry at the end of the history. |
 | `<key> rev <n> was never shown` | Show the owner the change, then record their reply word for word. |
 | `<key> rev <n> has no owner reply` | Same. Check that `reply.date` is the local date they typed it. |
@@ -228,6 +238,7 @@ Each deny line names the next step. The dispatcher wraps it with the exception s
 | `<ID>'s anchor quote "<quote>" isn't in anything the owner typed on <date> in session <session>.` | Quote the owner's words exactly, or ask the owner to state the intent. |
 | `<ID>'s anchor names session <session>, and Loom can't find its transcript in this project.` | Name a session from this project, or quote the owner from this one. |
 | `<ID>'s anchor comes from a message typed after its text was last shown` | Anchor it to what the owner said before. |
+| `<ID>'s anchor matches the owner's reply to this change` | Same. An earlier reply in the same words, like a previous batch's "Accept all.", counts as the reply. |
 | `<ID>'s anchor quote isn't in this session's transcript.` | Name the session it came from in `anchor.where`, as `session <id>`. |
 | `Loom can't read this transcript's format` | Ask the owner. Loom's transcript reading needs updating. |
 
@@ -241,7 +252,11 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Only this session counts.** A batch answered in a session that ended gets shown again.
 
-**Indirect writes slip past.** A script that writes the record, a `cd` into `.claude` with a bare filename, a glob, or a variable all hide the path from the scan. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
+**It stops accidents, not an adversary.** The gate keeps an agent from editing the record without the owner's reply by mistake. A deliberate bypass can get past it.
+
+**It sees one Bash call at a time.** A variable or a folder set in an earlier call can't be seen. In a repo with a record, a redirect to a `$`-built path, or a writer given one, is refused only when the path points at the record. That's when the word's own text says `requirements` in any case or ends at a `.claude` folder, where a variable could finish the record's path. A variable it uses that got such a value earlier in the same call counts too. So `X=.claude; rm $X/r.yaml` and `echo x > "$D/.claude/$F"` are refused. `rm "$TMP/x"`, `echo x > $OUT` and `rm -rf "$WT/.claude/worktrees/a"` pass, since a path deeper than `.claude` can't be the record. A `$(...)` in that spot counts when the call mentions either word anywhere. The writers are `rm`, `mv`, `cp`, `tee`, `sed`, `truncate` and the like, plus `xargs`. A variable that got the record's path in an earlier call passes. In a repo without a record, the rule is off.
+
+**Indirect writes slip past.** A script that writes the record, or code that builds the path at run time, as in `python3 -c` string sums or a `base64 -d | sh`, hides the path from the scan. An interpreter given a `$`-built path isn't counted as a writer. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

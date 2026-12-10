@@ -185,10 +185,13 @@ INPUT_OPS = ("<", "<<", "<<<", "<&")
 SEQUENCE_OPS = (";", "&", "&&", "||", ";;")
 # Words that open a compound command, and the word that closes it.
 GROUP_WORDS = {"{": "}", "if": "fi", "while": "done", "until": "done", "for": "done",
-               "select": "done"}
+               "select": "done", "case": "esac"}
+# Openers whose block stays one chain, with the opener kept as its first word.
+# A for or select header binds a variable, and a case pattern sits in front of
+# its arm's command, so neither block can be split safely.
+KEPT_WORDS = ("for", "select", "case")
 # Reserved words that can start a command inside a compound one.
 LEAD_WORDS = ("then", "do", "else", "elif", "!")
-ASSIGN_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=$")
 MAX_NEST = 50
 
 
@@ -220,10 +223,10 @@ def _items(marked):
                 glued.add(len(items))
             if (sub == "(" and k == 1 and items and items[-1][0] == "w"
                     and items[-1][1].endswith("$")):
-                # The `$` closes the word before it. A NAME= left over is an
-                # assignment, which isn't a command word.
+                # The `$` closes the word before it. A NAME= left over stays
+                # as a word, so a reader can tell the command is an assignment.
                 word = items.pop()[1][:-1]
-                if word and not ASSIGN_PREFIX.match(word):
+                if word:
                     items.append(("w", word))
                 if k < len(subs) and subs[k] == "(":
                     k += 1
@@ -266,6 +269,8 @@ class _Parser:
                 elif fresh and stop_word is not None and v == stop_word:
                     break
                 elif fresh and v in GROUP_WORDS:
+                    if v in KEPT_WORDS:
+                        cmd.words.append(v)
                     cmd.groups.append(self.parse(stop_word=GROUP_WORDS[v], depth=depth + 1))
                 elif not (fresh and v in LEAD_WORDS):
                     cmd.words.append(v)
@@ -374,9 +379,11 @@ def chains(marked):
     Returns a list of chains, each a list of (words, has_redirect). A
     pipeline is one chain, and a newline after its `|` doesn't end it. A
     `$(...)`, backtick or `<(...)` belongs to the chain of the command that
-    uses it. A subshell or brace group, or an if, while, until, for or select
-    block, that stands alone splits at `;`, `&&` and the rest like the top
-    level. Once it's piped, everything in it joins the pipeline. Redirects to
+    uses it. A subshell or brace group, or an if, while or until block, that
+    stands alone splits at `;`, `&&` and the rest like the top level. Once
+    it's piped, everything in it joins the pipeline. A for, select or case
+    block never splits, and its opener stays as its first word. A `NAME=`
+    before `$(` stays as a word of its own. Redirects to
     /dev/null and descriptor copies like 2>&1 or <&0 drop out. Raises
     ValueError when commands nest too deeply to read, or when a `$((` isn't
     clean arithmetic."""

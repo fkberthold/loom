@@ -34,6 +34,9 @@ ORDER_DENY = ("loom-REQ-1's anchor comes from a message typed after its text was
               "said before.")
 UNNAMED = ("loom-REQ-1's anchor quote isn't in this session's transcript. Name the session "
            "it came from in anchor.where, as `session <id>`.")
+REPLY_DENY = ("loom-REQ-1's anchor matches the owner's reply to this change, so the reply "
+              "would be its own anchor. An earlier reply in the same words counts too. "
+              "Anchor it to what the owner said before.")
 
 
 def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):
@@ -515,7 +518,7 @@ class GateTest(unittest.TestCase):
             self.assertIsNone(gate.verify_all(changes, t), where)
             self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t),
                               where)
-            self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY, where)
+            self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY, where)
 
     def test_anchor_before_showing_passes(self):
         t = self.transcript(human("That feels right.", ts(9, 30)),
@@ -578,7 +581,7 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
         self.assertEqual(gate.verify_anchor_order(after, changes, t),
-                         ORDER_DENY.replace("loom-REQ-1", "loom-REQ-2"))
+                         REPLY_DENY.replace("loom-REQ-1", "loom-REQ-2"))
 
     def test_other_session_reply_as_anchor_denied(self):
         # "Accept." typed in another session can't anchor today's activation
@@ -593,7 +596,7 @@ class GateTest(unittest.TestCase):
         changes = gate.binding_changes(before, after)
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
-        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY)
 
     def test_reply_containing_anchor_passes(self):
         # Equality is the rule, not containment.
@@ -608,6 +611,113 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
         self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
+    def test_trimmed_reply_as_anchor_denied(self):
+        # loom-6518.7. "Accept all" trims the reply "Accept all." and matches
+        # batch 1's identical reply, which came before batch 2 was shown.
+        t = self.transcript(assistant("Batch 1. 1. loom-REQ-2@1: " + TEXT2, ts(10)),
+                            human("Accept all.", ts(10, 5)),
+                            assistant("Batch 2. 1. loom-REQ-1@1: " + TEXT1, ts(11)),
+                            human("Accept all.", ts(11, 5)))
+        done = active(2, text=TEXT2, source="agreed", anchor=anchor("Let's review the batch."))
+        before = record([done, item(1)])
+        for quote in ("Accept all", "ACCEPT ALL", " Accept all. "):
+            after = record([done, item(1, "active", source="agreed", anchor=anchor(quote),
+                                       history=[propose(), entry("activate", reply="Accept all.")])])
+            changes = gate.binding_changes(before, after)
+            self.assertIsNone(gate.verify_all(changes, t))
+            self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+            self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY, quote)
+
+    def anchor_update(self, quote, reply):
+        """The changes for an active item whose update moves its anchor to quote."""
+        base = active(1, source="agreed", anchor=anchor("Let's review the batch."))
+        moved = copy.deepcopy(base)
+        moved.update(rev=2, anchor=anchor(quote))
+        moved["history"].append(entry("update", rev=2, reply=reply))
+        after = record([moved])
+        changes = gate.binding_changes(record([base]), after)
+        self.assertEqual([(c.kind, c.needle) for c in changes], [("update", "loom-REQ-1@2")])
+        return after, changes
+
+    def test_update_anchor_order_checked(self):
+        # loom-6518.7. An update that moves the anchor gets the order check.
+        t = self.transcript(assistant("loom-REQ-1@2 moves its anchor.", ts(10)),
+                            human("Keep it short and plain.", ts(10, 5)),
+                            human("Yes.", ts(10, 6)))
+        after, changes = self.anchor_update("Keep it short and plain.", "Keep it short and plain.")
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY)
+        after, changes = self.anchor_update("Keep it short and plain.", "Yes.")
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+        after, changes = self.anchor_update("Let's review the batch now", "Yes.")
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), UNNAMED)
+
+    def test_update_keeping_anchor_skips_order(self):
+        # A text update keeps an anchor from long ago, which this session needn't hold.
+        base = active(1, source="agreed", anchor=anchor("Words from another day."))
+        moved = copy.deepcopy(base)
+        moved.update(rev=2, text=TEXT2)
+        moved["history"].append(entry("update", rev=2, reply="Yes."))
+        t = self.transcript(assistant("1. " + TEXT2, ts(10)), human("Yes.", ts(10, 5)))
+        changes = gate.binding_changes(record([base]), record([moved]))
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchor_order(record([moved]), changes, t))
+
+    def test_reinstate_order_checked(self):
+        retired = item(1, "retired", source="agreed", anchor=anchor("Let's review the batch."),
+                       history=[propose(), entry("activate"), entry("retire")])
+        t = self.transcript(assistant("Bring back: " + TEXT1, ts(10)),
+                            human("Bring it back.", ts(10, 5)))
+        for quote, want in (("Let's review the batch.", None), ("Bring it back.", REPLY_DENY)):
+            back = copy.deepcopy(retired)
+            back.update(status="active", rev=2, anchor=anchor(quote))
+            back["history"].append(entry("reinstate", rev=2, reply="Bring it back."))
+            changes = gate.binding_changes(record([retired]), record([back]))
+            self.assertEqual([c.kind for c in changes], ["reinstate"])
+            self.assertIsNone(gate.verify_all(changes, t))
+            self.assertEqual(gate.verify_anchor_order(record([back]), changes, t), want, quote)
+
+    def test_rewrapped_anchor_not_rechecked(self):
+        # loom-6518.7. Whitespace or case alone doesn't change an anchor.
+        before = record([item(1, source="owner", anchor=anchor("Log every\n  search."))])
+        for quote in ("Log every search.", "log every SEARCH.", " Log every search. "):
+            after = record([item(1, source="owner", anchor=anchor(quote))])
+            self.assertEqual(gate.anchor_changes(before, after), [], quote)
+        for changed in (anchor("Log each search."), anchor("Log every search.", date="2026-11-28"),
+                        anchor("Log every search.", where="chat, session " + OTHER)):
+            after = record([item(1, source="owner", anchor=changed)])
+            self.assertEqual(gate.anchor_changes(before, after), ["loom-REQ-1"], changed)
+
+    def test_new_item_created_retired(self):
+        # A rejected proposal written straight in as retired never binds, but
+        # its anchor is still checked.
+        self.transcript(human("Log every search.", ts(9, 30)))
+        it = item(1, "retired", source="owner",
+                  history=[propose(), entry("retire", reply=None, reason="rejected")])
+        for quote, want in (("Log every search.", None), ("Never said.", quote_deny("Never said."))):
+            it["anchor"] = anchor(quote)
+            after = record([it])
+            self.assertEqual(gate.binding_changes(record(), after), [])
+            keys = gate.anchor_changes(record(), after)
+            self.assertEqual(keys, ["loom-REQ-1"])
+            self.assertEqual(gate.verify_anchors(after, keys, self.t), want)
+
+    def test_malformed_items(self):
+        self.transcript(human("Log every search.", ts(9, 30)))
+        for bad in (["not", "a", "dict"], {"quote": 5, "date": DAY}, {"quote": "Log every search."},
+                    {"quote": "Log every search.", "date": 20261129}, "Log every search."):
+            after = record(["junk", 7, item(1, source="owner", anchor=bad)])
+            self.assertEqual(gate.binding_changes(record(), after), [])
+            keys = gate.anchor_changes(record(), after)
+            self.assertEqual(keys, ["loom-REQ-1"])
+            self.assertEqual(gate.verify_anchors(after, keys, self.t), NO_ANCHOR, bad)
+        # An activation with no history list needs the entry.
+        after = record([item(1, "active", history="activate")])
+        with self.assertRaises(gate.GateDeny) as cm:
+            gate.binding_changes(record([item(1)]), after)
+        self.assertIn("needs a new 'activate' history entry", cm.exception.line)
 
     def test_after_text_edit_multiedit_write(self):
         cur = "a: 1\nb: 2\nc: 2\n"
@@ -866,6 +976,214 @@ class GateTest(unittest.TestCase):
                     'echo "count: $(rm ' + F + ')"', "cat x $(( $(rm " + F + ") + 1 ))",
                     'git commit -m "x $(cat ' + F + ' | sh) y"'):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_holder_pipe_case_for_and_heredoc_gaps(self):
+        # loom-n56i. A quoted substitution reads its holder's pipe, a case arm
+        # or a for variable hides a writer, and an unquoted heredoc runs a
+        # substitution into its command's stdin.
+        F = ".claude/requirements.yaml"
+        for bad in ("ls " + F + ' | echo "$(xargs rm)"', "ls " + F + ' | echo "`xargs rm`"',
+                    "ls " + F + ' | git commit -m "x $(xargs rm) y"',
+                    "case a in a) true;; cat) cat " + F + ";; esac | sh",
+                    "case a in cat) rm " + F + ";; esac",
+                    "case a in (cat) rm " + F + ";; esac",
+                    "ls " + F + " | case a in a) true;; b) xargs rm;; esac",
+                    "for cat in " + F + "; do rm $cat; done",
+                    "select cat in " + F + "; do rm $cat; done",
+                    "xargs rm <<EOF\n$(ls " + F + ")\nEOF",
+                    "xargs rm <<EOF\n`ls " + F + "`\nEOF",
+                    "xargs rm <<'EOF'\n" + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_quoted_assignment_reads(self):
+        # loom-n56i. A quoted or backtick assignment from a reader passes. Its
+        # variable can carry the path, so a call that assigns from the record
+        # checks every command in it.
+        F = ".claude/requirements.yaml"
+        for ok in ('n="$(grep -c active ' + F + ')"', 'n="`grep -c active ' + F + '`"',
+                   "n=`grep -c active " + F + "`", "n=$(grep -c active " + F + ")",
+                   'n="$(grep -c active ' + F + ')"; echo "count: $n"',
+                   "n=" + F + "; cat $n", 'grep -c "$(date +%Y)" ' + F):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("n=$(ls " + F + "); rm $n", 'n="$(ls ' + F + ')"; rm "$n"',
+                    "n=" + F + "; rm $n", "n=" + F + "\nrm $n", "n=" + F + "; echo x > $n",
+                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out $n",
+                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out=$n",
+                    "n=" + F + "; echo $n | xargs rm", 'n=' + F + '; echo "$(rm $n)"',
+                    "n=" + F + "; (rm $n)", "n=" + F + "; bd export -o $n",
+                    "n=" + F + "; sort -o $n x", "n=" + F + "; echo $n",
+                    "n=" + F + " && cat $n | sh", "export n=" + F + "; rm $n",
+                    "n=" + F + "; xargs rm <<EOF\n$n\nEOF",
+                    'n="$(grep -c active ' + F + ')"; rm x', "n=x$(rm " + F + ")",
+                    "printf -v n '%s' \"$(ls " + F + ")\"; rm $n",
+                    "ls " + F + ' | grep "$(xargs rm)"'):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_default_assignment_and_last_argument(self):
+        # loom-n56i review L1. ${x:=F} sets x, and $_ holds the last word of
+        # the command before. The folder has no record, so the $-built writer
+        # rule is off and only these rules can catch them.
+        F = ".claude/requirements.yaml"
+        for bad in ("cat ${x:=" + F + "}; rm $x", "cat ${x=" + F + "}; rm $x",
+                    'cat "${x:=' + F + '}"; echo $x | xargs rm',
+                    "cat ${x:-y} ${x:=" + F + "}; bash -c \"rm $x\"",
+                    "cat " + F + "; rm $_", "cat " + F + "; rm ${_}",
+                    "cat " + F + " && truncate -s0 \"$_\"",
+                    "ls " + F + "\nrm $_", "cat " + F + "; bash -c 'rm \"$1\"' x \"$_\""):
+            self.assertEqual(gate.bash_line(bad, cwd=self.tmp.name), BASH_DENY, bad)
+        for ok in ("cat ${x:-" + F + "}", "cat " + F + "; echo done", "cat $_ " + F):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.tmp.name), ok)
+
+    def test_bash_line_more_readers(self):
+        # loom-n56i. Readers off the first allowlist. sort -o, uniq's second
+        # file, sed's w and e and sort's compress program all write
+        # or run, so they stay denied. awk always does, and so does less,
+        # since LESSOPEN or a lesskey file set in an earlier call runs a program.
+        F = ".claude/requirements.yaml"
+        for ok in ("cat " + F + " | sort", "sort " + F, "sort -u " + F, "sort -t: -k2 " + F,
+                   "cat " + F + " | uniq", "uniq -c " + F, "cat " + F + " | sort | uniq -c",
+                   "yq -o=json . " + F + " | jq .", "jq -r .requirements " + F,
+                   "cat " + F + " | cut -d: -f1", "cut -c1-20 " + F,
+                   "cat " + F + " | tr a b", "cat " + F + " | nl", "nl " + F,
+                   "cat " + F + " | sed -n 1,5p", "sed -n 3p " + F, "sed -n '$p' " + F):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("cat " + F + " | sort -o " + F, "sort -o " + F + " x", "sort -uo /tmp/x " + F,
+                    "cat " + F + " | sort --output=/tmp/x", "sort --output /tmp/x " + F,
+                    "sort --compress-program=sh " + F, "sort --compress-prog=sh " + F,
+                    "cat " + F + " | uniq - /tmp/x", "uniq " + F + " /tmp/x",
+                    "uniq -c x " + F, "cat " + F + " | sed -n 'w /tmp/x'",
+                    "ls " + F + " | sed -n 's/.*/rm &/e'", "sed -i -n 1p " + F,
+                    "sed -n -i 1p " + F, "sed -ni 1p " + F, "sed " + F,
+                    "sed -n 1p --in-place " + F, "cat " + F + " | sed -n -e 1p -e 'w x'",
+                    "sed -n '1p\n' " + F, "sed '-n\n' 1p " + F,
+                    "cat " + F + " | awk '{print}'", "ls " + F + " | awk '{system(\"rm \" $0)}'",
+                    "cat " + F + " | less -o /tmp/x", "less -O/tmp/x " + F,
+                    "cat " + F + " | less", "less -R " + F, "less " + F,
+                    "cat " + F + " | less --log-file=/tmp/x", "less '+!rm x' " + F,
+                    "cat " + F + " | jq . > /tmp/x", "jq -r . " + F + " | sh",
+                    "cat " + F + " | tr a b | sh", "cut -d: -f1 " + F + " | xargs rm"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_git_global_options_and_fd_copy(self):
+        # loom-n56i. git --no-pager, -P, -C and a GIT_PAGER=cat or PAGER=cat
+        # prefix pass. Any other prefix, git option or subcommand still denies.
+        F = ".claude/requirements.yaml"
+        for ok in ("git --no-pager diff " + F, "git -P log -- " + F, "git -C /tmp/r diff " + F,
+                   "git -C /tmp/r --no-pager log -p -- " + F, "GIT_PAGER=cat git diff " + F,
+                   "PAGER=cat git log -p -- " + F, "GIT_PAGER= git diff " + F,
+                   "cat " + F + " >&2", "grep -c active " + F + " 1>&2",
+                   "cat " + F + " >&2 | head"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("git -c core.pager=sh diff " + F, "git --no-pager checkout -- " + F,
+                    "git -C /tmp checkout " + F, "git -C /tmp/r --no-pager restore " + F,
+                    "git --no-pager diff --output=" + F, "git -P diff --outp=" + F, "git diff --ou " + F, "git log --out=x " + F, "git --exec-path=x diff " + F,
+                    "git --no-pager " + F, "git -C " + F, "git -C /tmp/r -c x=y add " + F,
+                    "GIT_PAGER='rm x' git diff " + F, "GIT_PAGER=sh git log " + F,
+                    "PAGER=less git log " + F, "PAGER=cat rm " + F, "GIT_DIR=x git add " + F,
+                    "LD_PRELOAD=x cat " + F, "GIT_PAGER=cat FOO=1 git diff " + F,
+                    "cat " + F + " >&/tmp/x", "echo x >& " + F, "cat " + F + " >&2 > /tmp/x"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+
+class PathFormsTest(unittest.TestCase):
+    """loom-6518.10. Globs, braces, case, a cd into .claude and $-built paths."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(os.path.join(self.repo, ".git"))
+        os.makedirs(os.path.join(self.repo, ".claude"))
+        with open(os.path.join(self.repo, ".claude", "requirements.yaml"), "w") as f:
+            f.write("project: demo\n")
+        self.bare = os.path.join(self.tmp, "bare")
+        os.makedirs(os.path.join(self.bare, ".git"))
+
+    def test_bead_forms_denied(self):
+        R = self.repo
+        for bad in ("cat <<EOF > .claude/req*.yaml\nx\nEOF",
+                    "cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF",
+                    "cd .claude && cat <<EOF > r*.yaml\nx\nEOF",
+                    "echo x > .claude/REQUIREMENTS.yaml",
+                    "cd .claude && rm requirements.yaml",
+                    "a=.claude/requirements; rm $a.yaml",
+                    "rm .claude/*", "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",
+                    "cd .claude && sed -i s/a/b/ r?quirements.yaml",
+                    "rm .Claude/Requirements.YAML",
+                    "cp x .claude/requirements.yam[l]", "cp x .claude/{a,b,r}*",
+                    "cd /tmp; cd " + R + "/.claude && rm r*", "rm " + R + "/.claude/r*",
+                    "bash -c 'rm .claude/r*.yaml'", "cd .claude/../.claude && rm *",
+                    "cd $D && rm r*.yaml", "cd ~/x && rm r*.yaml", "cd && rm .claude/*",
+                    "truncate -s0 .claude/R*"):
+            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
+        inside = os.path.join(R, ".claude")
+        for bad in ("rm r*.yaml", "rm *", "sed -i s/a/b/ *.yaml", "echo x > R*"):
+            self.assertEqual(gate.bash_line(bad, cwd=inside), BASH_DENY, bad)
+
+    def test_steering_variables_with_the_record_denied(self):
+        F = ".claude/requirements.yaml"
+        for bad in ("export GIT_EXTERNAL_DIFF=x; git diff " + F, "GIT_PAGER=sh; git log " + F,
+                    "export PAGER; cat " + F, "LESSOPEN='|x %s'; cat " + F,
+                    "export LESSKEYIN=k; cat " + F, "GIT_CONFIG_GLOBAL=g; git diff " + F,
+                    "PATH=.:$PATH; cat " + F, "declare -x PATH=.; cat " + F,
+                    "git config diff.external x; git diff " + F,
+                    "git -C . config core.pager sh && git log " + F,
+                    "env GIT_PAGER=sh git log " + F):
+            self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
+        for ok in ("GIT_PAGER=cat git diff " + F, "export PAGER=less; git status",
+                   "git config user.name"):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.repo), ok)
+
+    def test_ordinary_commands_pass(self):
+        R = self.repo
+        for ok in ("cd .claude && ls", "cat .claude/settings.json", "rm -rf build/*",
+                   "rm *.pyc", "ls .claude/*", "cat .claude/req*.yaml",
+                   "cd .claude && cat r*.yaml", "echo $HOME", "git status",
+                   "cd lib && rm *.tmp", "cp a b", "cd .claude && ls *.md",
+                   "sed -i 's/$/x/' notes.txt", "grep 'req.*' notes.txt",
+                   "rm .claude/*.json", "echo hi > out.txt", "[ -f x ] && echo y",
+                   "sed -n '$p' notes.txt", "awk '{print $1}' notes.txt",
+                   "echo $HOME 2>&1 >/dev/null", "cd $D && make", "cat <<EOF\n$HOME\nEOF",
+                   "rm x && echo $(date)", "cat $F > out.txt"):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+
+    def test_dollar_paths_deny_only_when_they_point_at_the_record(self):
+        # The gate stops accidents. A $-built path counts only when its own
+        # words, or a value set earlier in the call, say .claude or requirements.
+        R = self.repo
+        for ok in ('rm "$TMP/x"', "echo x > $OUT", 'cp a "$d/b"', "cat <<EOF >$OUT\nx\nEOF",
+                   'cat <<EOF >"$(echo x)"\nx\nEOF', "rm $(echo x)", "rm `echo x`",
+                   "echo x 2>$LOG", "sed -i 1d $F", "cat x | tee $OUT", "ls $a.yaml | xargs rm",
+                   'rm "${a}.yaml"', "sed -e 's/$/x/' -i $F", "X=build; rm $X/out",
+                   "cat .claude/settings.json; rm $TMP/x",
+                   # A path deeper than .claude can't be the record.
+                   'rm -rf "$WT/.claude/worktrees/a"', 'echo hi > "$D/.claude/rules/x.md"',
+                   "echo x > $D/.claude/x", 'cp a "$d/.Claude/x"',
+                   "export O=.claude/x; echo y > $O",
+                   'rm -rf "$(git rev-parse --show-toplevel)/.claude/worktrees/a"'):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+        for bad in ('rm "$D/requirements.yaml"', 'X=.claude; rm "$X/requirements.yaml"',
+                    'echo x > "$HOME/.claude/requirements.yaml"', "X=.claude; rm $X/r.yaml",
+                    "a=.claude/requirements; rm $a.yaml", 'echo x > "$D/.claude/$F"',
+                    'cp a "$d/.Claude"', "export O=.claude; echo y > $O/r",
+                    "echo x > $(echo .claude)/y", 'P=.claude; Q=$P/r; rm "$Q.yaml"',
+                    "X=.claude; echo y | tee ${X}/z", "X=.CLAUDE; ls $X/z | xargs rm",
+                    'rm "$D/.claude${F}"'):
+            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
+        # In a repo without a record, the $-built rule is off.
+        for ok in ("X=.claude; rm $X/r.yaml", 'echo x > "$D/.claude/$F"'):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
+
+    def test_long_cd_chain_and_deep_braces_stay_fast(self):
+        # loom-6518.10 review F2 and F3. Past 64 folders the cwd is unknown,
+        # and brace nesting too deep to expand counts as naming the record.
+        chain = "cd a && " * 2000 + "rm r*.yaml"
+        start = time.monotonic()
+        self.assertEqual(gate.bash_line(chain, cwd=self.repo), BASH_DENY)
+        self.assertLess(time.monotonic() - start, 2.0)
+        self.assertIsNone(gate.bash_line("cd a && " * 2000 + "ls", cwd=self.repo))
+        deep = "rm " + "{a," * 3000 + "b" + "}" * 3000 + "*"
+        self.assertEqual(gate.bash_line(deep, cwd=self.repo), BASH_DENY)
 
 
 class ArithmeticTest(unittest.TestCase):

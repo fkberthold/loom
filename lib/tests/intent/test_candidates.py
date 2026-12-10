@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -136,14 +137,34 @@ class Message(unittest.TestCase):
 class Check(unittest.TestCase):
     def test_check_silent_without_record(self):
         p = run_check(None)
-        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
 
     def test_check_silent_on_bad_yaml(self):
         p = run_check("a: [unclosed\n  - : :\n")
-        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
         with tempfile.TemporaryDirectory() as empty:
             p = run_check(RECORD, path=empty)
-        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
+
+    def test_check_without_session_id(self):
+        # loom-6518.7. No session id means no session line, only the list.
+        for session in (None, ""):
+            p = run_check(ONE, session=session)
+            self.assertEqual((p.returncode, p.stdout.rstrip("\n"), p.stderr),
+                             (0, WAIT.format("demo-REQ-2"), ""), session)
+        p = run_check(NONE, session=None)
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
+
+    def test_check_silent_when_its_modules_are_missing(self):
+        # loom-6518.7. The imports sit inside the fail-open guard too.
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "checks"))
+            lone = os.path.join(d, "checks", os.path.basename(CHECK))
+            shutil.copy(CHECK, lone)
+            env = dict(os.environ, LOOM_REPO_ROOT=d, LOOM_STATE="adopted")
+            p = subprocess.run([sys.executable, "-I", lone], input="{}",
+                               capture_output=True, text=True, env=env)
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
 
     def test_check_prints_message(self):
         p = run_check(ONE)

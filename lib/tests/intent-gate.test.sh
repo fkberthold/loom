@@ -238,6 +238,48 @@ for cmd in "cat .claude/requirements.yaml | head -5" \
   check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
 done
 
+echo "bash_more_readers_and_git_forms_allowed"
+for cmd in "cat .claude/requirements.yaml | sort | uniq -c" \
+           "cat .claude/requirements.yaml | sed -n 1,5p" \
+           "git --no-pager diff .claude/requirements.yaml" \
+           "GIT_PAGER=cat git log -p -- .claude/requirements.yaml" \
+           "n=\"\$(grep -c active .claude/requirements.yaml)\"" \
+           "cat .claude/requirements.yaml >&2"; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
+echo "bash_holder_pipes_variables_and_case_arms_refused"
+for cmd in "ls .claude/requirements.yaml | echo \"\$(xargs rm)\"" \
+           "n=.claude/requirements.yaml; rm \$n" \
+           "for cat in .claude/requirements.yaml; do rm \$cat; done" \
+           "case a in cat) rm .claude/requirements.yaml;; esac" \
+           $'xargs rm <<EOF\n$(ls .claude/requirements.yaml)\nEOF' \
+           "cat .claude/requirements.yaml | sort -o .claude/requirements.yaml" \
+           "GIT_PAGER=sh git log .claude/requirements.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_globs_braces_case_cd_and_variables_refused"
+for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
+           $'cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF' \
+           $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
+           "echo x > .claude/REQUIREMENTS.yaml" \
+           "X=.claude; rm \$X/r.yaml" \
+           "cd .claude && rm requirements.yaml" \
+           "a=.claude/requirements; rm \$a.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_ordinary_paths_allowed"
+for cmd in "cd .claude && ls" "cat .claude/settings.json" "git status" \
+           "rm \"\$TMP/x\"" "echo x > \$OUT" "cp a \"\$d/b\""; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
 echo "bash_prose_naming_the_record_allowed"
 for cmd in 'bd update loom-x --notes "Batch 2 landed in .claude/requirements.yaml"' \
            'echo "next: edit .claude/requirements.yaml"' \

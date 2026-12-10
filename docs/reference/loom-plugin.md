@@ -118,7 +118,7 @@ A check is one executable file in `plugin/checks/`, named `<NN>-<check>.<ext>`, 
 | `check` | The check's name. Must match the filename without its number prefix and extension. |
 | `event` | `PreToolUse`, `PostToolUse` or `SessionStart`. |
 | `tools` | A regex on the tool name. Required for the two tool events. |
-| `match` | Optional. `path <glob>` or `command <regex>`. |
+| `match` | Optional. `path <glob>`, `command <regex>`, or `path <glob> command <regex>`. With both, a Bash call goes by the regex and every other tool by the glob. |
 | `fail` | `open` or `closed`. What a crash of this check means. |
 | `reason` | One sentence on why the check exists. |
 | `added` | The date and the piece that added it. |
@@ -184,7 +184,7 @@ A payload the check can't read is allowed, since a crash here would deny every c
 
 ### intent-apply-gate
 
-`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml`. It runs on Edit, Write and MultiEdit of the requirements record, and on Bash that names it. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
+`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml` plus a `command` regex for Bash. It runs on Edit, Write and MultiEdit of the requirements record. It runs on Bash that holds `requirements` or `.claude` in any case, a glob or brace character, a `$`, a backtick, or a quote or backslash inside a word. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
 
 1. A worker's change is denied. A worker's read-only Bash passes.
 2. Bash that names the record is denied unless it only reads it or stages it. The deny line says to use Edit or Write. A call that is exactly one `cat > FILE <<'DELIM'` or `tee FILE <<'DELIM'` (or the double-quoted marker) is data, so its body isn't scanned. The marker must be quoted, since bash runs `$(...)` and backticks in an unquoted body. There is one target. It ends in `.md`, `.txt`, `.csv` or `.log`. A `.json` file can steer the agent, so it stays scanned. A call that holds a carriage return stays scanned too. Its path has no `..`, `~`, `$` or glob and nothing under `.git/` or `.claude/`. Its name isn't `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `settings.json` or `settings.local.json`. Any other command, separator, pipe or second heredoc in the call keeps the body scanned. The gate sees one Bash call at a time, so a later separate call that runs the doc file isn't linked to the write, and the exemption is for doc files only. A heredoc fed to an interpreter such as `python3` or `bash`, or aimed at the record, is still denied.
@@ -207,7 +207,16 @@ A crash denies. [The intent record](intent-record.md) has the fields, the full r
 
 ### intent-candidates
 
-`plugin/checks/20-intent-candidates.py` runs on SessionStart. Its header is `# event: SessionStart`, `# fail: open` and `# priority: 50`. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`.
+`plugin/checks/20-intent-candidates.py` runs on SessionStart. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`. Its header:
+
+```
+# check: intent-candidates
+# event: SessionStart
+# fail: open
+# reason: Candidates the owner hasn't answered come back when the next session starts.
+# added: 2026-12-02, intent capture
+# priority: 50
+```
 
 It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adopted`, so a Guest repo never sees it. With no readable record it prints nothing too. Otherwise it prints up to two lines:
 

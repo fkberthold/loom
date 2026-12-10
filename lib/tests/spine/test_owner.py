@@ -287,6 +287,40 @@ class AnchorHelpersTest(unittest.TestCase):
         self.assertEqual(t.owner_said_when("go"), "2026-11-27T10:00:00Z")
         self.assertIsNone(t.owner_said_when("stop"))
 
+    def test_owner_said_when_typed_only_on_date_and_undated(self):
+        # loom-6518.7. A pasted match, another day's match and an undated row
+        # each drop out.
+        early, late = "2026-11-27T10:00:00Z", "2026-11-28T12:00:00Z"
+        write_transcript(self.p, [
+            human("go", ts=None),
+            human('see <pasted_content id="1">go</pasted_content id="1">', ts=early),
+            human("go", ts=late),
+        ])
+        t = owner.Transcript(self.p)
+        self.assertEqual(t.owner_said_when("go"), early)
+        self.assertEqual(t.owner_said_when("go", typed_only=True), late)
+        late_day = owner._local_date(owner.parse_ts(late))
+        early_day = owner._local_date(owner.parse_ts(early))
+        self.assertEqual(t.owner_said_when("go", on_date=late_day), late)
+        self.assertEqual(t.owner_said_when("go", on_date=early_day), early)
+        self.assertIsNone(t.owner_said_when("go", on_date=early_day, typed_only=True))
+        self.assertIsNone(t.owner_said_when("go", on_date="2026-01-01"))
+
+    def test_strip_pasted_two_spans(self):
+        text = ('a <pasted_content id="1">one</pasted_content id="1"> b '
+                '<pasted_content id="2">two</pasted_content id="2"> c')
+        out = owner.strip_pasted(text)
+        self.assertEqual(out, "a \x00 b \x00 c")
+        # Two spans with the same id each close at their own end tag.
+        same = ('<pasted_content id="1">x</pasted_content id="1"> kept '
+                '<pasted_content id="1">y</pasted_content id="1">')
+        self.assertEqual(owner.strip_pasted(same), "\x00 kept \x00")
+        write_transcript(self.p, [human(text)])
+        t = owner.Transcript(self.p)
+        self.assertTrue(t.owner_said("b", None, typed_only=True))
+        self.assertFalse(t.owner_said("two", None, typed_only=True))
+        self.assertFalse(t.owner_said("b c", None, typed_only=True))
+
     def test_session_path_same_folder(self):
         self.assertEqual(owner.session_path("/p/proj/abc.jsonl", "def"),
                          "/p/proj/def.jsonl")

@@ -146,7 +146,15 @@ class TokenTest(unittest.TestCase):
     def test_assignments_and_arithmetic(self):
         def chains(text):
             return sw.chains(sw.marked_tokens(text))
-        self.assertEqual(chains("n=$(grep -c x f)"), [[([], False), (["grep", "-c", "x", "f"], False)]])
+        # The NAME= stays, so a reader can tell the command sets a variable (loom-n56i).
+        self.assertEqual(chains("n=$(grep -c x f)"),
+                         [[(["n="], False), (["grep", "-c", "x", "f"], False)]])
+        # A for, select or case block stays one chain, opener first.
+        self.assertEqual(chains("for c in f; do rm $c; done"),
+                         [[(["for"], False), (["c", "in", "f"], False), (["rm", "$c"], False),
+                           ([], False)]])
+        self.assertEqual(chains("case a in c) rm f;; esac"),
+                         [[(["case"], False), (["a", "in", "c", "rm", "f"], False), ([], False)]])
         self.assertEqual(chains("echo a$(b)"), [[(["echo", "a"], False), (["b"], False)]])
         self.assertEqual(chains("cat f $((1+2))"), [[(["cat", "f"], False), ([], False)]])
         self.assertEqual(chains("cat f $(( $(rm g) + 1 ))"),
