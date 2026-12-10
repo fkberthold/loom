@@ -131,8 +131,8 @@ probe against the loom checkout (`<loom>`):
 - **P3 docs-scaffold** — `<loom>/skills/docs-scaffold/SKILL.md` exists.
 - **P4 history-mine** — `~/.claude/scripts/loom-mine-history` AND
   `<loom>/skills/loom-mine-history/SKILL.md` exist.
-- **P5 constitution** — `<loom>/hooks/constitution-enforce.sh` exists
-  (the **loom-8jz** enforce hook) — the signal that the constitution
+- **P5 constitution** — `<loom>/plugin/checks/12-constitution-enforce.py` exists
+  (the **loom-8jz** enforce check), the signal that the constitution
   surface is actually wired, not just schematized. The schema/template
   alone (`templates/project-constitution.md`, loom-vin) is **not
   sufficient**; without the enforcement + surfacing half (loom-8jz/ld4)
@@ -278,7 +278,7 @@ cross-project connective tissue:
 
 **Delegate** the constitution generation to the constitution surface
 (loom-8jz/ld4) when installed. **If the constitution surface is not
-landed** (no `hooks/constitution-enforce.sh`), **skip P5 with reason
+landed** (no `plugin/checks/12-constitution-enforce.py`), **skip P5 with reason
 `constitution (loom-8jz/ld4) not landed`** and continue to the report.
 The schema/template alone (loom-vin) is not enough to run an onboarding
 flow, so the skip is the correct degradation today.

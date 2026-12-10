@@ -41,7 +41,7 @@ mis-asserted.
 |---|---|---|
 | `SessionStart` | A session begins (fresh start, resume, or clear). | `bd prime`, session-startup priming, active-exploration scan. |
 | `UserPromptSubmit` | The user submits a prompt, before the model sees it. | Context injection / prompt-time nudges. |
-| `PreToolUse` | Immediately **before** a tool call executes; can **block** the call (exit 2). | The guard family: `constitution-enforce`, `context-budget-sensor`. |
+| `PreToolUse` | Immediately **before** a tool call executes; can **block** the call (exit 2). | The guard family: `context-budget-sensor` and the spine checks such as `constitution-enforce`. |
 | `PostToolUse` | Immediately **after** a tool call returns; cannot block (the call already ran). | Post-action capture hooks. |
 | `PreCompact` | Before the harness compacts the transcript. | Pre-compaction checkpointing. |
 | `Stop` | The main agent's turn **finishes responding** (it has nothing more to say). | (Avoided for telemetry — see caveat.) |

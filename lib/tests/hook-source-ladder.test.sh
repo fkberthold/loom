@@ -25,8 +25,7 @@
 #   before `$HOME/.claude/lib` and before the repo-relative fallback; a
 #   gate in `script/test` fails naming any hook that does not.
 #
-# The canonical ladder shape (see hooks/loom-drift-nudge.sh,
-# hooks/constitution-enforce.sh):
+# The canonical ladder shape (see hooks/loom-drift-nudge.sh):
 #
 #   if [ -n "${LOOM_TEST_LIB_DIR:-}" ] && [ -f "$LOOM_TEST_LIB_DIR/<lib>" ]; then
 #     . "$LOOM_TEST_LIB_DIR/<lib>"

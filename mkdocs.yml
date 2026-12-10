@@ -156,7 +156,6 @@ nav:
           - bd-claim-research: reference/hooks/bd-claim-research.md
           - bd-preflight-docs-strict: reference/hooks/bd-preflight-docs-strict.md
           - bd-remember-guest-guard: reference/bd-remember-guest-guard.md
-          - constitution-enforce: reference/constitution-enforce-hook.md
           - context-budget-sensor: reference/hooks/context-budget-sensor.md
           - dispatch-nudge: reference/hooks/dispatch-nudge.md
           - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
@@ -171,6 +170,7 @@ nav:
       # LOOM-DOCS-GEN:END
       - Spine guard checks:
           - askuserquestion-option-cap: reference/askuserquestion-option-cap-hook.md
+          - constitution-enforce: reference/constitution-enforce-hook.md
           - cwd-drift-guard: reference/cwd-drift-guard.md
           - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
           - git-push-bd-sync: reference/hooks/git-push-bd-sync.md

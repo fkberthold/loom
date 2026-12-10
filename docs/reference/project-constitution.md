@@ -20,9 +20,9 @@ Three child beads build on this schema:
 
 - **loom-1iz** — capture flow (extend `/audit-project` to detect
   and offer to fill the constitution).
-- **loom-8jz** — PreToolUse enforcement hook
-  (`hooks/constitution-enforce.sh`) that refuses Bash calls matching
-  `forbidden:` patterns.
+- **loom-8jz**: PreToolUse enforcement check
+  (`plugin/checks/12-constitution-enforce.py`) that refuses Bash calls
+  matching `forbidden:` patterns.
 - **loom-ld4** — surfacing at session start, in subagent dispatch
   briefs, and in debugging recipes.
 

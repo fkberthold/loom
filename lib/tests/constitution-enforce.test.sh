@@ -1,173 +1,73 @@
 #!/usr/bin/env bash
-# Fixture tests for hooks/constitution-enforce.sh.
+# Fixture tests for plugin/checks/12-constitution-enforce.py and
+# plugin/checks/60-constitution-health.py (ported from
+# hooks/constitution-enforce.sh in loom-27ft.4).
 #
-# Closes loom-8jz (feature): the narrow hard-enforcement hook. It is a
-# PreToolUse hook on Bash only that walks up for
-# .claude/project-constitution.md, parses its YAML front-matter via yq,
-# matches the command against the forbidden / package_manager /
-# run_prefix rules, and BLOCKS (exit 2) with a helpful suggestion.
+# Closes loom-8jz (feature): the narrow hard-enforcement check. It is a
+# PreToolUse check on Bash, Edit, Write and MultiEdit. It walks up from the
+# payload's cwd (getcwd() when the payload has none) for
+# .claude/project-constitution.md, reads the YAML front-matter with one
+# `yq -o=json .` call, matches a Bash command against the forbidden /
+# package_manager / run_prefix rules, and denies (exit 2, one stderr line
+# carrying the fix).
 #
-# Distinct from the INFO/nudge hooks (constitution-surfacing,
-# context-budget-sensor): this one HARD-BLOCKS. But it FAILS OPEN on
-# every condition where it cannot prove a violation:
-#   - absent constitution file   → exit 0 silent
-#   - yq missing in PATH          → exit 0 with stderr warn
-#   - malformed YAML              → exit 0 with stderr warn
-#   - LOOM_CONSTITUTION_SKIP=1    → exit 0 (always bypass)
+# It FAILS OPEN on every condition where it cannot prove a violation:
+#   - absent constitution file   -> exit 0 silent
+#   - yq missing in PATH         -> exit 0 silent
+#   - malformed YAML             -> exit 0 silent
+# LOOM_CONSTITUTION_SKIP is ignored. `loom allow` is the escape.
 #
-# Anchored-regex discipline (loom-9ng / loom-oq0s bug class): the hook
+# The yq-missing WARN and the age-skew INFO moved to the SessionStart check
+# 60-constitution-health, which prints plain text and keeps no sentinel.
+#
+# Anchored-regex discipline (loom-9ng / loom-oq0s bug class): the check
 # matches command-SHAPE (argv tokens), not bare substrings. A substring
 # like `tipping.py` must NOT trigger the bare-`python` rule.
 #
-# yq is NOT assumed installed in CI. The yq-present cases install a
-# tiny stub `yq` on PATH (front-matter is well-formed; the stub does a
-# real `yq`-style extraction of the keys the hook reads) so the parse
-# path is exercised deterministically. The yq-missing case scrubs PATH.
+# yq is NOT assumed installed in CI. When the host has none, a stub that
+# prints `-o=json .` output (lib/tests/fixtures/yq-json-stub.py) goes on
+# PATH. Set LOOM_TEST_FORCE_YQ_STUB=1 to use the stub even where a real yq
+# exists. The yq-missing case scrubs PATH.
 #
 # Run:  bash lib/tests/constitution-enforce.test.sh
 
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOOK="$LOOM_ROOT/hooks/constitution-enforce.sh"
+HOOK="$LOOM_ROOT/plugin/checks/12-constitution-enforce.py"
+HEALTH="$LOOM_ROOT/plugin/checks/60-constitution-health.py"
+STUB_SRC="$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py"
 
 passed=0
 failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-# The hook sources lib/loom-hook-helpers.sh; point it at the worktree's lib.
-export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
+# The profile cache lives under XDG_RUNTIME_DIR. Keep it private to this run.
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR
 
-# --- A real yq, if the host has one; else a stub on a temp PATH dir ----
-# When the host has a real yq we just use it (most faithful). When it
-# does not, we install a stub that satisfies the exact invocation shape
-# the hook uses. The hook's contract is "use yq to read front-matter
-# keys"; the stub honours that for our well-formed fixtures.
-STUB_BIN=""
-make_yq_stub() {
-  # Creates a dir with a `yq` that reads the FRONT-MATTER (between the
-  # first two `---` fences) of the file named in its last argument and
-  # answers the dotted-path queries the hook issues. Returns the dir.
-  local d; d=$(mktemp -d)
-  cat >"$d/yq" <<'STUB'
-#!/usr/bin/env bash
-# Minimal yq stub for constitution-enforce tests. Supports:
-#   yq -r '<.dotted.path>' <file>           → scalar
-#   yq -r '<.array[]>' <file>               → newline-joined items
-#   yq e '...' <file> / yq '...' <file>     → same
-# Reads ONLY the YAML front-matter (first --- ... --- block) of <file>.
-set -uo pipefail
-args=("$@")
-file="${args[${#args[@]}-1]}"
-# Collect the expression: the last quoted-ish arg before the file.
-expr=""
-for ((i=0; i<${#args[@]}-1; i++)); do
-  case "${args[$i]}" in
-    -r|-e|e|-o=*|-N) : ;;
-    *) expr="${args[$i]}" ;;
-  esac
-done
-[ -f "$file" ] || { exit 0; }
-# The hook slices the YAML front-matter out of the markdown file BEFORE
-# calling yq, so by the time we're invoked $file is usually a bare,
-# fence-less YAML document. But be robust to a fenced markdown file too:
-# if a `---` fence is present, read only the block after the first one;
-# otherwise treat the whole file as the YAML body.
-if grep -q '^---[[:space:]]*$' "$file"; then
-  fm=$(awk 'BEGIN{n=0} /^---[[:space:]]*$/{n++; next} n==1{print} n>=2{exit}' "$file")
-else
-  fm=$(cat "$file")
-fi
-# Malformed-marker: if the fixture deliberately broke YAML we emit the
-# yq parse error to stderr and exit non-zero (mirrors real yq).
-if printf '%s\n' "$fm" | grep -q '__MALFORMED_YAML__'; then
-  echo "Error: bad YAML" >&2
-  exit 1
-fi
-py() { python3 -c "$@"; }
-FM="$fm" EXPR="$expr" python3 - <<'PY'
-import os, sys, re
-fm = os.environ["FM"]
-expr = os.environ["EXPR"].strip()
-
-# Hand-rolled tiny YAML reader good enough for the constitution shape:
-# top-level scalars, nested one-level maps (shell:, language:,
-# canonical_commands:), and top-level sequences (forbidden:,
-# bypass_patterns:). Quotes stripped.
-def strip_q(v):
-    v = v.strip()
-    if len(v) >= 2 and v[0] in "\"'" and v[-1] == v[0]:
-        return v[1:-1]
-    return v
-
-scalars = {}      # "key" or "parent.key" -> value
-seqs = {}         # "key" -> [items]
-lines = fm.splitlines()
-cur_parent = None
-cur_seq = None
-for raw in lines:
-    if not raw.strip() or raw.lstrip().startswith("#"):
-        continue
-    indent = len(raw) - len(raw.lstrip())
-    line = raw.strip()
-    if line.startswith("- "):
-        if cur_seq is not None:
-            seqs.setdefault(cur_seq, []).append(strip_q(line[2:]))
-        continue
-    # key: value  OR  key:
-    m = re.match(r"^([A-Za-z0-9_]+):\s*(.*)$", line)
-    if not m:
-        continue
-    key, val = m.group(1), m.group(2)
-    if indent == 0:
-        cur_parent = None
-        cur_seq = None
-        if val == "":
-            # could be a map parent or a sequence parent; remember name
-            cur_parent = key
-            cur_seq = key
-            scalars.setdefault(key, "")
-        else:
-            scalars[key] = strip_q(val)
-    else:
-        # nested under cur_parent
-        if cur_parent is not None:
-            scalars[f"{cur_parent}.{key}"] = strip_q(val)
-
-def lookup(path):
-    p = path.lstrip(".")
-    # array form  foo[]
-    if p.endswith("[]"):
-        name = p[:-2]
-        return "\n".join(seqs.get(name, []))
-    return scalars.get(p, "")
-
-print(lookup(expr))
-PY
-STUB
-  chmod +x "$d/yq"
-  echo "$d"
-}
-
-# Resolve a PATH that has a working yq (real or stub) prepended.
+# Built once here. yq_path runs inside $(...), so a lazy build would leak a
+# temp dir per call.
+STUB_BIN=$(mktemp -d)
+cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
+chmod +x "$STUB_BIN/yq"
 yq_path() {
-  if command -v yq >/dev/null 2>&1; then
+  if [ -z "${LOOM_TEST_FORCE_YQ_STUB:-}" ] && command -v yq >/dev/null 2>&1; then
     echo "$PATH"
   else
-    [ -n "$STUB_BIN" ] || STUB_BIN=$(make_yq_stub)
     echo "$STUB_BIN:$PATH"
   fi
 }
 
 # --- Fixture project trees ---------------------------------------------
-# A constitution.md with shell=devbox, pkg=pnpm. The hook should:
-#   block bare `python`     → suggest `devbox run python`
+# A constitution.md with shell=devbox, pkg=pnpm. The check should:
+#   deny bare `python`     -> suggest `devbox run python`
 #   allow `devbox run python`
 #   allow `python --version`  (in bypass_patterns)
-#   block `npm install`     → suggest `pnpm install`
+#   deny `npm install`     -> suggest `pnpm install`
 #   allow `pnpm install`
-#   NOT block `tipping.py`  (anchored-regex discipline)
+#   NOT deny `tipping.py`  (anchored-regex discipline)
 mk_devbox_pnpm_project() {
   local d; d=$(mktemp -d)
   mkdir -p "$d/.claude"
@@ -204,52 +104,16 @@ EOF
 }
 
 # A project whose constitution is STALE relative to a touched tooling
-# manifest. Used by the age-skew check (loom-1lj): the constitution's
-# mtime is set 8 days OLDER than a present devbox.json, so the hook's
-# first-call-per-session age-skew warning should fire. devbox.json is
-# touched to "now"; the constitution is back-dated.
+# manifest (loom-1lj): the constitution's mtime is 8 days OLDER than a
+# present devbox.json.
 mk_stale_constitution_project() {
-  local d; d=$(mktemp -d)
-  mkdir -p "$d/.claude"
-  # A well-formed constitution (reuse the devbox/pnpm shape so the parse
-  # path stays valid — the age-skew warning is orthogonal to enforcement).
-  cat >"$d/.claude/project-constitution.md" <<'EOF'
----
-shell:
-  enter: "devbox shell"
-  run_prefix: "devbox run"
-
-package_manager: pnpm
-
-language:
-  runtime: python
-  version: "3.13"
-
-forbidden:
-  - "npm install"
-
-canonical_commands:
-  build: "devbox run build"
-  test: "devbox run test"
-  lint: ""
-  gen: ""
-  dev: ""
-
-bypass_patterns:
-  - "python --version"
----
-
-# stale fixture constitution
-EOF
-  # A tooling manifest at "now".
+  local d; d=$(mk_devbox_pnpm_project)
   printf '{}\n' >"$d/devbox.json"
   touch "$d/devbox.json"
-  # Back-date the constitution 8 days. `touch -d` is GNU; fall back to a
-  # BSD-style -t stamp computed from `date -v` if -d is unavailable.
+  # Back-date the constitution 8 days. `touch -d` is GNU. BSD takes a -t stamp.
   if touch -d '8 days ago' "$d/.claude/project-constitution.md" 2>/dev/null; then
     :
   else
-    # BSD touch: -t [[CC]YY]MMDDhhmm — compute 8 days ago.
     stamp=$(date -v-8d '+%Y%m%d%H%M' 2>/dev/null) \
       && touch -t "$stamp" "$d/.claude/project-constitution.md"
   fi
@@ -271,32 +135,34 @@ EOF
   echo "$d"
 }
 
-# --- Hook runner -------------------------------------------------------
-#   run_hook <cwd> <command> [extra env assignments...]
-# Returns hook's exit code in $rc; stdout+stderr captured in $out.
-run_hook() {
-  local cwd="$1" cmd="$2"; shift 2
-  local payload
-  payload=$(python3 -c '
+# --- Check runners -----------------------------------------------------
+# bash_payload <cwd> <command>   (cwd "" leaves the key out)
+bash_payload() {
+  python3 -c '
 import json, sys
-print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))
-' "$cmd")
-  ( cd "$cwd" && env "$@" PATH="$(yq_path)" bash "$HOOK" <<<"$payload" 2>&1 )
+p = {"tool_name": "Bash", "tool_input": {"command": sys.argv[2]}}
+if sys.argv[1]:
+    p["cwd"] = sys.argv[1]
+print(json.dumps(p))' "$1" "$2"
 }
 
-# run_hook_sid <cwd> <command> <session_id> [extra env assignments...]
-# Same as run_hook, but the payload carries a session_id. The age-skew
-# sentinel keys on it (loom-5sfb), so a test that varies sessions needs a
-# payload shape the real hook sees and the plain run_hook above omits.
-run_hook_sid() {
-  local cwd="$1" cmd="$2" sid="$3"; shift 3
+# run_hook <cwd> <command> [env assignments...]
+# The payload carries cwd, and so does the process cwd. Output is
+# stdout+stderr, and the exit code is the caller's $?.
+run_hook() {
+  local cwd="$1" cmd="$2"; shift 2
+  local payload; payload=$(bash_payload "$cwd" "$cmd")
+  ( cd "$cwd" && env "$@" PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 )
+}
+
+# run_health <cwd> [env assignments...]
+run_health() {
+  local cwd="$1"; shift
   local payload
   payload=$(python3 -c '
 import json, sys
-print(json.dumps({"session_id": sys.argv[2], "tool_name": "Bash",
-                  "tool_input": {"command": sys.argv[1]}}))
-' "$cmd" "$sid")
-  ( cd "$cwd" && env "$@" PATH="$(yq_path)" bash "$HOOK" <<<"$payload" 2>&1 )
+print(json.dumps({"cwd": sys.argv[1], "hook_event_name": "SessionStart", "session_id": "s1"}))' "$cwd")
+  ( cd "$cwd" && env "$@" PATH="$(yq_path)" python3 -I "$HEALTH" <<<"$payload" 2>&1 )
 }
 
 # =====================================================================
@@ -305,37 +171,45 @@ P=$(mk_devbox_pnpm_project)
 
 out=$(run_hook "$P" "python train.py"); rc=$?
 if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'devbox run python'; then
-  pass "bare python blocked with 'devbox run python' suggestion"
+  pass "bare python denied with 'devbox run python' suggestion"
 else
-  fail "bare python not blocked/suggested. rc=$rc" "$out"
+  fail "bare python not denied/suggested. rc=$rc" "$out"
 fi
 
 out=$(run_hook "$P" "devbox run python train.py"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "devbox run python allowed"
 else
-  fail "devbox run python blocked. rc=$rc" "$out"
+  fail "devbox run python denied. rc=$rc" "$out"
 fi
 
 out=$(run_hook "$P" "python --version"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "python --version allowed via bypass_patterns"
 else
-  fail "python --version blocked despite bypass_patterns. rc=$rc" "$out"
+  fail "python --version denied despite bypass_patterns. rc=$rc" "$out"
 fi
 
 out=$(run_hook "$P" "npm install lodash"); rc=$?
 if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'pnpm install'; then
-  pass "npm install blocked with 'pnpm install' suggestion"
+  pass "npm install denied with 'pnpm install' suggestion"
 else
-  fail "npm install not blocked/suggested. rc=$rc" "$out"
+  fail "npm install not denied/suggested. rc=$rc" "$out"
 fi
 
 out=$(run_hook "$P" "pnpm install"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "pnpm install allowed"
 else
-  fail "pnpm install blocked. rc=$rc" "$out"
+  fail "pnpm install denied. rc=$rc" "$out"
+fi
+
+# A forbidden phrase that no competing-manager rule covers.
+out=$(run_hook "$P" "cd sub && yarn install"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'yarn install'; then
+  pass "forbidden phrase in the second sub-command of a chain is denied"
+else
+  fail "chained forbidden phrase not denied. rc=$rc" "$out"
 fi
 
 # Anchored-regex discipline: a filename ending in .py must NOT match the
@@ -347,101 +221,209 @@ else
   fail "false-positive: tipping.py triggered python rule. rc=$rc" "$out"
 fi
 
-# Anchored: a forbidden phrase appearing inside a quoted argument of a
-# DIFFERENT command must not fire (sibling of the loom-oq0s class).
+# A forbidden phrase inside a quoted argument of a DIFFERENT command must
+# not fire (sibling of the loom-oq0s class).
 out=$(run_hook "$P" "git commit -m 'note: npm install is forbidden here'"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "'npm install' inside a quoted commit message does NOT fire"
 else
-  fail "false-positive: quoted 'npm install' blocked. rc=$rc" "$out"
+  fail "false-positive: quoted 'npm install' denied. rc=$rc" "$out"
+fi
+
+# Unbalanced quotes: the command can't be tokenized, so nothing is proven.
+out=$(run_hook "$P" "npm install 'lodash"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "unbalanced quotes fail open"
+else
+  fail "unbalanced quotes were denied. rc=$rc" "$out"
 fi
 rm -rf "$P"
 
 # =====================================================================
-echo "==> bypass: LOOM_CONSTITUTION_SKIP=1 → exit 0"
+echo "==> deny shape: one stderr line that carries the fix and the source"
+P=$(mk_devbox_pnpm_project)
+payload=$(bash_payload "$P" "npm install lodash")
+err=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 >/dev/null ); rc=$?
+nlines=$(printf '%s\n' "$err" | wc -l)
+if [ "$rc" -eq 2 ] && [ "$nlines" -eq 1 ] \
+   && echo "$err" | grep -q 'Use `pnpm install`' \
+   && echo "$err" | grep -qF "$P/.claude/project-constitution.md"; then
+  pass "deny is one line with the pnpm suggestion and the constitution path"
+else
+  fail "deny line shape wrong. rc=$rc lines=$nlines" "$err"
+fi
+if echo "$err" | grep -qi 'SKIP'; then
+  fail "deny line advises a skip variable" "$err"
+else
+  pass "deny line names no skip variable"
+fi
+rm -rf "$P"
+
+# =====================================================================
+echo "==> cwd: the payload's cwd wins, getcwd() is the fallback"
+P=$(mk_devbox_pnpm_project)
+NC=$(mktemp -d)
+# Process cwd has no constitution, payload cwd is the project.
+payload=$(bash_payload "$P" "npm install lodash")
+out=$( cd "$NC" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'pnpm install'; then
+  pass "payload cwd inside the project denies even when the process cwd is elsewhere"
+else
+  fail "payload cwd not honored. rc=$rc" "$out"
+fi
+# Payload without cwd: fall back to the process cwd.
+payload=$(bash_payload "" "npm install lodash")
+out=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'pnpm install'; then
+  pass "payload with no cwd falls back to the process cwd"
+else
+  fail "getcwd fallback not used. rc=$rc" "$out"
+fi
+# Walk-up: a subfolder of the project still finds the constitution.
+mkdir -p "$P/a/b"
+out=$(run_hook "$P/a/b" "npm install lodash"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "walk-up from a nested folder finds the constitution"
+else
+  fail "walk-up did not find the constitution. rc=$rc" "$out"
+fi
+rm -rf "$P" "$NC"
+
+# =====================================================================
+echo "==> bypass: LOOM_CONSTITUTION_SKIP is ignored"
 P=$(mk_devbox_pnpm_project)
 out=$(run_hook "$P" "npm install lodash" LOOM_CONSTITUTION_SKIP=1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "LOOM_CONSTITUTION_SKIP=1 bypasses an otherwise-blocked command"
-else
-  fail "SKIP=1 did not bypass. rc=$rc" "$out"
-fi
-# Non-literal-1 does NOT bypass (loom-b1l literal-1 convention).
-out=$(run_hook "$P" "npm install lodash" LOOM_CONSTITUTION_SKIP=yes); rc=$?
 if [ "$rc" -eq 2 ]; then
-  pass "LOOM_CONSTITUTION_SKIP=yes does NOT bypass (literal-1 only)"
+  pass "LOOM_CONSTITUTION_SKIP=1 does NOT bypass a denied command"
 else
-  fail "SKIP=yes wrongly bypassed. rc=$rc" "$out"
+  fail "SKIP=1 bypassed the check. rc=$rc" "$out"
 fi
 rm -rf "$P"
 
 # =====================================================================
-echo "==> fail-open: no constitution file → exit 0 silent"
+echo "==> fail-open: no constitution file -> exit 0 silent"
 NC=$(mktemp -d)   # no .claude/project-constitution.md anywhere up-tree
 out=$(run_hook "$NC" "npm install lodash"); rc=$?
 if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
-  pass "no constitution → exit 0 AND silent"
+  pass "no constitution -> exit 0 AND silent"
 else
   fail "no-constitution path not silent-allow. rc=$rc" "$out"
 fi
 rm -rf "$NC"
 
 # =====================================================================
-echo "==> fail-open: malformed YAML → exit 0 with stderr warn"
+echo "==> fail-open: malformed YAML -> exit 0 silent"
 P=$(mk_malformed_project)
 out=$(run_hook "$P" "npm install lodash"); rc=$?
-if [ "$rc" -eq 0 ] && echo "$out" | grep -qi 'constitution'; then
-  pass "malformed YAML → exit 0 with a stderr warning"
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "malformed YAML -> exit 0 and silent"
 else
-  fail "malformed YAML not fail-open-with-warn. rc=$rc" "$out"
+  fail "malformed YAML not silent-allow. rc=$rc" "$out"
 fi
 rm -rf "$P"
 
 # =====================================================================
-echo "==> fail-open: yq missing in PATH → exit 0 with stderr warn"
+echo "==> fail-open: yq missing in PATH -> exit 0 silent"
 P=$(mk_devbox_pnpm_project)
-# Build a PATH that has NO yq: a scratch dir with only the coreutils the
-# hook needs (sh, bash, python3, grep, sed, cat, awk, dirname, basename).
+# A PATH with NO yq: a scratch dir holding only python3.
 SCRUB=$(mktemp -d)
-for b in bash sh python3 grep sed cat awk dirname basename env head tail cut sort tr realpath sha256sum mktemp; do
-  src=$(command -v "$b" 2>/dev/null) && ln -sf "$src" "$SCRUB/$b"
-done
-payload=$(python3 -c '
-import json
-print(json.dumps({"tool_name":"Bash","tool_input":{"command":"npm install lodash"}}))')
-out=$( cd "$P" && env -i HOME="$HOME" LOOM_TEST_LIB_DIR="$LOOM_TEST_LIB_DIR" PATH="$SCRUB" bash "$HOOK" <<<"$payload" 2>&1 ); rc=$?
-if [ "$rc" -eq 0 ] && echo "$out" | grep -qi 'yq'; then
-  pass "yq missing → exit 0 with a stderr warning mentioning yq"
+src=$(command -v python3 2>/dev/null) && ln -sf "$src" "$SCRUB/python3"
+payload=$(bash_payload "$P" "npm install lodash")
+out=$( cd "$P" && env -i HOME="$HOME" PATH="$SCRUB" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "yq missing -> exit 0 and silent"
 else
-  fail "yq-missing not fail-open-with-warn. rc=$rc" "$out"
+  fail "yq-missing not silent-allow. rc=$rc" "$out"
+fi
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1]}))' "$P")
+out=$( cd "$P" && env -i HOME="$HOME" PATH="$SCRUB" python3 -I "$HEALTH" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q 'isn.t on PATH' && echo "$out" | grep -q 'enforce it'; then
+  pass "yq missing -> the health check says yq isn't on PATH and enforcement is off"
+else
+  fail "yq-missing health line absent. rc=$rc" "$out"
 fi
 rm -rf "$SCRUB" "$P"
 
 # =====================================================================
-echo "==> non-Bash tool → no-op"
+echo "==> fail-open: a yq that rejects -o=json (python-yq) -> allow, and the health check says so"
+P=$(mk_devbox_pnpm_project)
+FAKE=$(mktemp -d)
+printf '#!/usr/bin/env bash\necho "yq: unknown option -o=json" >&2\nexit 2\n' >"$FAKE/yq"
+chmod +x "$FAKE/yq"
+payload=$(bash_payload "$P" "npm install lodash")
+out=$( cd "$P" && env XDG_RUNTIME_DIR="$(mktemp -d)" PATH="$FAKE:$PATH" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "yq that rejects -o=json: exit 0 and silent"
+else
+  fail "python-yq case not silent-allow. rc=$rc" "$out"
+fi
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1]}))' "$P")
+out=$( cd "$P" && env PATH="$FAKE:$PATH" python3 -I "$HEALTH" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q "couldn't read the front matter" && echo "$out" | grep -q 'mikefarah yq v4'; then
+  pass "yq that rejects -o=json: the health check names mikefarah yq v4 and says enforcement is off"
+else
+  fail "health check missed the unreadable front matter. rc=$rc" "$out"
+fi
+# A healthy yq on the same file prints nothing.
+out=$(run_health "$P"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "a working yq on the same file: health prints nothing"
+else
+  fail "health printed with a working yq. rc=$rc" "$out"
+fi
+rm -rf "$FAKE" "$P"
+
+# =====================================================================
+echo "==> tools outside the match list, and an empty command -> no-op"
 P=$(mk_devbox_pnpm_project)
 payload=$(python3 -c '
-import json
-print(json.dumps({"tool_name":"Edit","tool_input":{"file_path":"x.py"}}))')
-out=$( cd "$P" && env PATH="$(yq_path)" bash "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Read", "tool_input": {"file_path": "x.py"}}))' "$P")
+out=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
 if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
-  pass "non-Bash tool: silent no-op"
+  pass "Read: silent no-op"
 else
-  fail "non-Bash tool fired. rc=$rc" "$out"
+  fail "Read fired. rc=$rc" "$out"
+fi
+# Edit has no tooling-rules path. A constitution without invariants allows it.
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": "x.py", "new_string": "npm install"}}))' "$P")
+out=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "Edit: tooling rules never apply to a file write"
+else
+  fail "Edit hit the tooling rules. rc=$rc" "$out"
+fi
+out=$(run_hook "$P" ""); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "empty Bash command: silent no-op"
+else
+  fail "empty Bash command fired. rc=$rc" "$out"
+fi
+payload='not json'
+out=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "malformed payload fails open"
+else
+  fail "malformed payload did not fail open. rc=$rc" "$out"
 fi
 rm -rf "$P"
 
 # =====================================================================
 echo "==> cache survives an unchanged file (yq invoked at most once)"
 # Wrap yq so each invocation appends a line to a counter file. Run the
-# hook twice against the SAME unchanged constitution; the second run
+# check twice against the SAME unchanged constitution. The second run
 # must NOT re-invoke yq (mtime-keyed cache hit).
 P=$(mk_devbox_pnpm_project)
 CACHE_DIR=$(mktemp -d)        # private XDG_RUNTIME_DIR for the cache
 COUNT_DIR=$(mktemp -d)
 COUNTER="$COUNT_DIR/yq.count"
 : >"$COUNTER"
-# A counting yq that delegates to the real/stub yq.
 REAL_YQ_PATH=$(yq_path)
 cat >"$COUNT_DIR/yq" <<EOF
 #!/usr/bin/env bash
@@ -450,61 +432,54 @@ PATH="$REAL_YQ_PATH" exec yq "\$@"
 EOF
 chmod +x "$COUNT_DIR/yq"
 
-payload=$(python3 -c '
-import json
-print(json.dumps({"tool_name":"Bash","tool_input":{"command":"pnpm run build"}}))')
-# First run — should parse (≥1 yq call) and cache.
-( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" bash "$HOOK" <<<"$payload" >/dev/null 2>&1 )
+payload=$(bash_payload "$P" "pnpm run build")
+( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" python3 -I "$HOOK" <<<"$payload" >/dev/null 2>&1 )
 after_first=$(wc -l <"$COUNTER")
-# Second run, file unchanged — should hit cache (no new yq calls).
-( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" bash "$HOOK" <<<"$payload" >/dev/null 2>&1 )
+( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" python3 -I "$HOOK" <<<"$payload" >/dev/null 2>&1 )
 after_second=$(wc -l <"$COUNTER")
-if [ "$after_first" -ge 1 ] && [ "$after_second" -eq "$after_first" ]; then
-  pass "cache hit on unchanged file: yq not re-invoked ($after_first → $after_second)"
+if [ "$after_first" -eq 1 ] && [ "$after_second" -eq "$after_first" ]; then
+  pass "one yq call to parse, none on a cache hit ($after_first -> $after_second)"
 else
-  fail "cache did not prevent re-parse ($after_first → $after_second)"
+  fail "cache did not hold yq to one call ($after_first -> $after_second)"
 fi
 
-# Touching the file (mtime bump) must invalidate the cache → re-parse.
-sleep 1; touch "$P/.claude/project-constitution.md"
-( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" bash "$HOOK" <<<"$payload" >/dev/null 2>&1 )
+# Touching the file (mtime bump) must invalidate the cache -> re-parse.
+sleep 0.2; touch "$P/.claude/project-constitution.md"
+( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" python3 -I "$HOOK" <<<"$payload" >/dev/null 2>&1 )
 after_touch=$(wc -l <"$COUNTER")
 if [ "$after_touch" -gt "$after_second" ]; then
-  pass "mtime bump invalidates cache → re-parse ($after_second → $after_touch)"
+  pass "mtime bump invalidates cache -> re-parse ($after_second -> $after_touch)"
 else
-  fail "mtime bump did NOT invalidate cache ($after_second → $after_touch)"
+  fail "mtime bump did NOT invalidate cache ($after_second -> $after_touch)"
+fi
+
+# A cache file that isn't JSON is ignored and rewritten.
+for f in "$CACHE_DIR"/loom-constitution-profile-*.json; do printf 'junk' >"$f"; done
+out=$( cd "$P" && env XDG_RUNTIME_DIR="$CACHE_DIR" PATH="$COUNT_DIR:$REAL_YQ_PATH" python3 -I "$HOOK" <<<"$(bash_payload "$P" "npm install x")" 2>&1 ); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "a corrupt cache file is ignored"
+else
+  fail "corrupt cache broke the check. rc=$rc" "$out"
 fi
 rm -rf "$P" "$CACHE_DIR" "$COUNT_DIR"
 
 # =====================================================================
-echo "==> settings.snippet.json wires the hook into the Bash chain (additive)"
+echo "==> settings.snippet.json no longer wires the retired hook"
 SNIP="$LOOM_ROOT/settings.snippet.json"
-# Assert: constitution-enforce.sh IS in the PreToolUse Bash chain AND a
-# pre-existing sibling (context-budget-sensor.sh) is still present — so
-# the wiring is additive, not a replacement. jq if present; python else.
-chain_has() {
-  local needle="$1"
-  if command -v jq >/dev/null 2>&1; then
-    jq -e --arg n "$needle" '
-      .hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[]
-      | select(.command | test($n))' "$SNIP" >/dev/null 2>&1
-  else
-    SNIP="$SNIP" N="$needle" python3 -c '
-import json, os, sys, re
-s = json.load(open(os.environ["SNIP"]))
-needle = os.environ["N"]
-for m in s["hooks"]["PreToolUse"]:
-    if m.get("matcher") == "Bash":
-        for h in m["hooks"]:
-            if re.search(needle, h.get("command", "")):
-                sys.exit(0)
-sys.exit(1)'
-  fi
-}
-if chain_has "constitution-enforce.sh" && chain_has "context-budget-sensor.sh"; then
-  pass "snippet registers constitution-enforce.sh AND keeps context-budget-sensor.sh (additive)"
+if grep -q 'constitution-enforce' "$SNIP"; then
+  fail "settings.snippet.json still names constitution-enforce"
 else
-  fail "settings.snippet.json missing constitution-enforce.sh in Bash chain (or dropped a sibling)"
+  pass "snippet has no constitution-enforce entry"
+fi
+if grep -q 'context-budget-sensor.sh' "$SNIP"; then
+  pass "snippet keeps the context-budget-sensor sibling"
+else
+  fail "snippet lost context-budget-sensor.sh"
+fi
+if [ -e "$LOOM_ROOT/hooks/constitution-enforce.sh" ]; then
+  fail "hooks/constitution-enforce.sh still exists"
+else
+  pass "hooks/constitution-enforce.sh is gone"
 fi
 
 # =====================================================================
@@ -522,113 +497,144 @@ else
 fi
 
 # =====================================================================
-echo "==> age-skew: stale constitution warns ONCE per session (loom-1lj)"
+echo "==> health check: stale constitution prints the age-skew note (loom-1lj)"
 # The constitution's mtime is 8 days older than a touched devbox.json.
-# On the FIRST Bash call per shell session the hook should emit a
-# one-time stderr nudge suggesting /audit-project --check=constitution;
-# on the SECOND call in the SAME session (same $XDG_RUNTIME_DIR) it must
-# NOT re-emit (one-shot sentinel). The warning is INFO — it never blocks
-# (rc stays 0 for a benign command). We use a benign command (one that
-# the enforcement arm allows) so we isolate the age-skew warning from a
-# block.
+# SessionStart prints plain text and exits 0. It keeps no sentinel, so a
+# second start prints the note again.
 P=$(mk_stale_constitution_project)
-SESSION_DIR=$(mktemp -d)   # the "shell session" — sentinel lives here
-
-# First call: should warn AND not block.
-out=$(run_hook "$P" "pnpm install" XDG_RUNTIME_DIR="$SESSION_DIR"); rc=$?
+SESSION_DIR=$(mktemp -d)
+out=$(run_health "$P" XDG_RUNTIME_DIR="$SESSION_DIR"); rc=$?
 if [ "$rc" -eq 0 ] \
-   && echo "$out" | grep -qi 'stale\|out of date\|older' \
-   && echo "$out" | grep -q '/audit-project --check=constitution'; then
-  pass "stale constitution: first call warns (suggests /audit-project --check=constitution) and does NOT block"
+   && echo "$out" | grep -qi 'older' \
+   && echo "$out" | grep -q '/audit-project --check=constitution' \
+   && echo "$out" | grep -q 'devbox.json'; then
+  pass "stale constitution: prints the note naming devbox.json and /audit-project --check=constitution"
 else
-  fail "stale constitution: first call did not warn-without-blocking. rc=$rc" "$out"
+  fail "stale constitution: no age-skew note. rc=$rc" "$out"
 fi
-
-# Second call, SAME session: must NOT re-emit the age-skew warning.
-out2=$(run_hook "$P" "pnpm install" XDG_RUNTIME_DIR="$SESSION_DIR"); rc2=$?
-if [ "$rc2" -eq 0 ] \
-   && ! echo "$out2" | grep -qi 'stale\|out of date\|older'; then
-  pass "stale constitution: second call same session does NOT re-warn (one-shot sentinel)"
+out2=$(run_health "$P" XDG_RUNTIME_DIR="$SESSION_DIR"); rc2=$?
+if [ "$rc2" -eq 0 ] && echo "$out2" | grep -qi 'older'; then
+  pass "second start prints the note again (no sentinel)"
 else
-  fail "stale constitution: second call re-warned (sentinel did not memoize). rc=$rc2" "$out2"
+  fail "second start was silent. rc=$rc2" "$out2"
+fi
+if ls "$SESSION_DIR"/loom-constitution-ageskew-* >/dev/null 2>&1; then
+  fail "an age-skew sentinel file was written"
+else
+  pass "no sentinel file is written"
 fi
 rm -rf "$P" "$SESSION_DIR"
 
-# A FRESH constitution (newer than its tooling manifest) must NOT warn —
-# the age-skew check fires only when the file is genuinely stale.
-echo "==> age-skew: fresh constitution does NOT warn"
+echo "==> health check: fresh constitution prints nothing"
 P=$(mk_devbox_pnpm_project)
-# Give it a tooling manifest OLDER than the (just-written) constitution.
+# A tooling manifest OLDER than the (just-written) constitution.
 printf '{}\n' >"$P/devbox.json"
 if touch -d '30 days ago' "$P/devbox.json" 2>/dev/null; then :; else
   stamp=$(date -v-30d '+%Y%m%d%H%M' 2>/dev/null) && touch -t "$stamp" "$P/devbox.json"
 fi
-SESSION_DIR=$(mktemp -d)
-out=$(run_hook "$P" "pnpm install" XDG_RUNTIME_DIR="$SESSION_DIR"); rc=$?
-if [ "$rc" -eq 0 ] && ! echo "$out" | grep -qi 'stale\|out of date\|older'; then
-  pass "fresh constitution: no age-skew warning"
+out=$(run_health "$P"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "fresh constitution: nothing printed"
 else
-  fail "fresh constitution wrongly warned. rc=$rc" "$out"
+  fail "fresh constitution wrongly printed. rc=$rc" "$out"
 fi
-rm -rf "$P" "$SESSION_DIR"
+rm -rf "$P"
+
+echo "==> health check: no constitution prints nothing"
+NC=$(mktemp -d)
+out=$(run_health "$NC"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "no constitution: nothing printed"
+else
+  fail "no-constitution health check printed. rc=$rc" "$out"
+fi
+rm -rf "$NC"
+
+echo "==> health check: yq missing prints the warning, even for a fresh constitution"
+P=$(mk_devbox_pnpm_project)
+SCRUB=$(mktemp -d)
+src=$(command -v python3 2>/dev/null) && ln -sf "$src" "$SCRUB/python3"
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1]}))' "$P")
+out=$( cd "$P" && env -i HOME="$HOME" PATH="$SCRUB" python3 -I "$HEALTH" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q 'yq' && echo "$out" | grep -qF "$P/.claude/project-constitution.md"; then
+  pass "yq missing -> exit 0 with a note naming yq and the constitution"
+else
+  fail "yq-missing health note absent. rc=$rc" "$out"
+fi
+rm -rf "$SCRUB" "$P"
 
 # =====================================================================
-# loom-5sfb — the age-skew sentinel is keyed on the SESSION, not on the
-# login. $XDG_RUNTIME_DIR survives for the whole login (systemd keeps
-# /run/user/<uid> until logout), so a sentinel keyed on the constitution's
-# path alone made "once per session" mean "once per login" — the nudge
-# fired on the first session after boot and stayed quiet for days. These
-# cases hold $XDG_RUNTIME_DIR FIXED, which is the condition the old key
-# could not see, and vary only the payload's session_id.
-echo "==> age-skew: different session_id under one \$XDG_RUNTIME_DIR re-warns (loom-5sfb)"
-P=$(mk_stale_constitution_project)
-SESSION_DIR=$(mktemp -d)
-out1=$(run_hook_sid "$P" "pnpm install" "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa" XDG_RUNTIME_DIR="$SESSION_DIR")
-out2=$(run_hook_sid "$P" "pnpm install" "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb" XDG_RUNTIME_DIR="$SESSION_DIR")
-if echo "$out1" | grep -qi 'older' && echo "$out2" | grep -qi 'older'; then
-  pass "two session_ids under one \$XDG_RUNTIME_DIR each get the age-skew warning"
+echo "==> spine dispatch: PreToolUse denies, SessionStart reports"
+# A temp plugin root holds only the two checks and the shared guards. The
+# repo is adopted, since the dispatcher returns at once in an Off repo.
+mk_dispatch_fixture() {  # echoes the plugin root, repo in $REPO
+  T=$(mktemp -d)
+  mkdir -p "$T/home" "$T/plugin/checks"
+  cp "$LOOM_ROOT/plugin/checks/12-constitution-enforce.py" \
+     "$LOOM_ROOT/plugin/checks/60-constitution-health.py" "$T/plugin/checks/"
+  cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+}
+mk_dispatch_fixture
+REPO=$(mk_stale_constitution_project)
+mkdir -p "$REPO/.git"
+echo '{"state":"adopted"}' > "$REPO/.claude/workflow.json"
+dispatch() {  # <event> <payload> -> stdout+stderr, exit code in $?
+  printf '%s' "$2" | env HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" PATH="$(yq_path)" \
+    python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" "$1" 2>&1
+}
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "npm install lodash"}}))' "$REPO")
+out=$(dispatch PreToolUse "$payload"); rc=$?
+first=$(echo "$out" | sed -n 1p)
+if [ "$rc" -eq 2 ] && echo "$first" | grep -q "Loom check constitution-enforce blocked this" \
+   && echo "$first" | grep -q 'Use `pnpm install`'; then
+  pass "dispatch.py denies npm install in an adopted repo, first line carries the fix"
 else
-  fail "second session was silenced by the first session's sentinel" "out1=$out1
-out2=$out2"
+  fail "dispatch.py did not deny with the fix on line 1. rc=$rc" "$out"
 fi
-rm -rf "$P" "$SESSION_DIR"
+if echo "$first" | grep -qi 'SKIP'; then
+  fail "dispatch deny advises a skip variable" "$first"
+else
+  pass "dispatch deny names no skip variable"
+fi
+out=$(printf '%s' "$payload" | env LOOM_CONSTITUTION_SKIP=1 HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" PATH="$(yq_path)" \
+  python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" PreToolUse 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "LOOM_CONSTITUTION_SKIP=1 is ignored through the dispatcher"
+else
+  fail "SKIP=1 bypassed through the dispatcher. rc=$rc" "$out"
+fi
 
-echo "==> age-skew: same session_id, repeated calls → exactly ONE warning"
-P=$(mk_stale_constitution_project)
-SESSION_DIR=$(mktemp -d)
-out1=$(run_hook_sid "$P" "pnpm install" "cccccccc-3333-4333-8333-cccccccccccc" XDG_RUNTIME_DIR="$SESSION_DIR")
-out2=$(run_hook_sid "$P" "pnpm install" "cccccccc-3333-4333-8333-cccccccccccc" XDG_RUNTIME_DIR="$SESSION_DIR")
-out3=$(run_hook_sid "$P" "pnpm install" "cccccccc-3333-4333-8333-cccccccccccc" XDG_RUNTIME_DIR="$SESSION_DIR")
-if echo "$out1" | grep -qi 'older' \
-   && ! echo "$out2" | grep -qi 'older' \
-   && ! echo "$out3" | grep -qi 'older'; then
-  pass "one session_id, three calls → the first warns, the rest are silent"
+sp=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "hook_event_name": "SessionStart", "source": "startup"}))' "$REPO")
+out=$(dispatch SessionStart "$sp"); rc=$?
+if [ "$rc" -eq 0 ] && echo "$out" | grep -q 'audit-project --check=constitution'; then
+  pass "dispatch.py SessionStart carries the age-skew note as context"
 else
-  fail "same-session repeat warned more than once" "out1=$out1
-out2=$out2
-out3=$out3"
+  fail "SessionStart context lacks the age-skew note. rc=$rc" "$out"
 fi
-rm -rf "$P" "$SESSION_DIR"
 
-echo "==> age-skew: no session_id in the payload → path-only fallback, one warning"
-# session_id can be unreadable — an empty payload, malformed JSON, or a
-# host without jq. Degrading to the CURRENT path-only key preserves
-# today's behavior; a per-invocation key would turn the one-shot into a
-# per-turn spammer, which is worse than the bug being fixed.
-P=$(mk_stale_constitution_project)
-SESSION_DIR=$(mktemp -d)
-out1=$(run_hook "$P" "pnpm install" XDG_RUNTIME_DIR="$SESSION_DIR")
-out2=$(run_hook "$P" "pnpm install" XDG_RUNTIME_DIR="$SESSION_DIR")
-if echo "$out1" | grep -qi 'older' && ! echo "$out2" | grep -qi 'older'; then
-  pass "no session_id → path-only sentinel, exactly one warning across repeated calls"
+# An Off repo (no workflow.json): the dispatcher returns before any check.
+OFF=$(mk_devbox_pnpm_project)
+mkdir -p "$OFF/.git"
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s2", "tool_name": "Bash", "tool_input": {"command": "npm install lodash"}}))' "$OFF")
+out=$(dispatch PreToolUse "$payload"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "an Off repo is not enforced (the dispatcher returns at once)"
 else
-  fail "no-session_id fallback did not hold at one warning" "out1=$out1
-out2=$out2"
+  fail "Off repo was enforced. rc=$rc" "$out"
 fi
-rm -rf "$P" "$SESSION_DIR"
+rm -rf "$T" "$REPO" "$OFF"
 
 # =====================================================================
-[ -n "$STUB_BIN" ] && rm -rf "$STUB_BIN"
+rm -rf "$STUB_BIN"
+rm -rf "$XDG_RUNTIME_DIR"
 echo ""
 echo "Tests: $passed passed, $failed failed"
 [ "$failed" -eq 0 ] || exit 1

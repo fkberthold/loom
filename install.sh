@@ -820,7 +820,7 @@ log "Install complete."
 log ""
 # Derive the expected PreToolUse-Bash hook count from the snippet so this
 # hint stays accurate as hooks are added (e.g. loom-z3m.7's
-# worktree-bg-inventory.sh, loom-8jz's constitution-enforce.sh) instead
+# worktree-bg-inventory.sh) instead
 # of drifting against a hardcoded number. The new hook is symlinked by
 # the `hooks/*.sh` loop above and wired into the chain by the
 # settings.snippet.json merge; no per-hook install step is needed.

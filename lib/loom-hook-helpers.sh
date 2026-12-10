@@ -191,8 +191,8 @@ __loom_glob_match() {
 # malformed, or the field is absent/null. Callers treat "" as "no
 # pinned runtime, use the widened built-in list".
 #
-# Reuses the same front-matter reader path hooks/constitution-enforce.sh
-# uses: awk-slice the block between the first two `---` fences, probe it
+# Reuses the same front-matter slicing the constitution-enforce spine
+# check uses: awk-slice the block between the first two `---` fences, probe it
 # with `yq -e '.'`, then read the scalar.
 #
 # Memoized per start_dir for the life of the shell (the walk + yq call

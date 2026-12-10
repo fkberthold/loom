@@ -87,31 +87,31 @@ devbox shell, you settle on a new test command — update the file:
 
 ### The staleness nudge
 
-The enforcement hook
-([`constitution-enforce`](../reference/constitution-enforce-hook.md))
-watches for the case where you *forgot* step 1. On the first Bash
-command of a session, if the constitution's mtime is more than 7 days
-older than your newest tooling manifest (`devbox.json`, a `*.lock` file,
-`.tool-versions`, `flake.nix`), it emits a one-time, non-blocking nudge:
+The `constitution-health` check
+([`constitution-enforce`](../reference/constitution-enforce-hook.md#constitution-health-session-start-check))
+watches for the case where you *forgot* step 1. At session start, if the
+constitution's mtime is more than 7 days older than your newest tooling
+manifest (`devbox.json`, a `*.lock` file, `.tool-versions`, `flake.nix`),
+it adds a non-blocking note to the session context:
 
 ```text
-[constitution-enforce] INFO: .../.claude/project-constitution.md is
-~12 days older than pnpm-lock.yaml — the project's tooling may have
-drifted from the pinned profile. Consider re-running
-`/audit-project --check=constitution` to refresh it.
+Constitution: .../.claude/project-constitution.md is about 12 days older
+than pnpm-lock.yaml. The project's tooling may have drifted from the
+pinned profile. Consider running `/audit-project --check=constitution` to
+refresh it.
 ```
 
-It fires once per session and never blocks anything — it's a reminder to
-run the diff, not a gate. When you see it, run
+It prints once per session start and never blocks anything. It's a
+reminder to run the diff, not a gate. When you see it, run
 `/audit-project --check=constitution`, reconcile any real drift, and
-commit. Touching the constitution (the commit) clears the nudge for
+commit. Touching the constitution (the commit) clears the note for
 future sessions.
 
 ## When to add a bypass pattern
 
 `forbidden:` is a hard wall and `bypass_patterns:` is the only door
-through it (apart from the session-scoped `LOOM_CONSTITUTION_SKIP=1`
-escape hatch for a one-off command). Add a bypass pattern when **a
+through it (apart from the owner's `loom allow constitution-enforce` for
+a one-off call). Add a bypass pattern when **a
 legitimate, recurring command keeps tripping a `forbidden:` rule or the
 package-manager / runtime guard**, and the friction of bypassing it
 by hand every time outweighs the safety the rule buys.
@@ -127,9 +127,9 @@ Good reasons to add one:
 
 Before adding one, prefer the alternatives:
 
-- **A one-off command?** Use `LOOM_CONSTITUTION_SKIP=1 <command>` for
-  that single invocation instead of widening the file's standing
-  blast radius.
+- **A one-off command?** Ask the owner for `loom allow
+  constitution-enforce` for that single call instead of widening the
+  file's standing blast radius.
 - **The rule is just wrong?** Fix `forbidden:` (or the
   `package_manager` / `run_prefix` value) rather than papering over it
   with a bypass.

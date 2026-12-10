@@ -43,7 +43,7 @@ bypass_patterns:
   - "python3 -m json.tool"
 
 # Project-specific ARCHITECTURAL invariants (loom-z3m.14). Enforced by
-# hooks/constitution-enforce.sh across Bash AND the write-class tools
+# plugin/checks/12-constitution-enforce.py across Bash AND the write-class tools
 # (Edit/Write/MultiEdit) — distinct from the Bash-only tooling rules
 # above. Each entry: {id, applies_to:[Bash|Edit|Write|MultiEdit],
 # deny_pattern (regex), message}. The deny_pattern is matched (re.search)

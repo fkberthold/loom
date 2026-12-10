@@ -335,6 +335,32 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, ported from hooks/git-push-bd-sync.sh (loom-27ft.2)
 ```
 
+### constitution-enforce
+
+`plugin/checks/12-constitution-enforce.py` denies a Bash, Edit, Write or MultiEdit call that breaks the tooling profile or a declared invariant in `.claude/project-constitution.md`. It finds the constitution by walking up from the payload's cwd and reads it with one `yq -o=json .` call. It allows the call with no constitution, no `yq` or unreadable front-matter. The deny is one line that carries the fix. See [constitution-enforce](constitution-enforce-hook.md). Its header:
+
+```
+# check: constitution-enforce
+# event: PreToolUse
+# tools: Bash|Edit|Write|MultiEdit
+# fail: open
+# reason: A tool call can break the tooling profile or an architectural invariant the project pinned in its constitution.
+# added: 2026-12-09, ported from hooks/constitution-enforce.sh (loom-27ft.4)
+```
+
+### constitution-health
+
+`plugin/checks/60-constitution-health.py` prints plain-text context at session start when a constitution exists and `yq` is missing or can't read its front matter, or the constitution trails the newest tooling manifest by more than 7 days. It prints nothing otherwise and never blocks. See [constitution-enforce](constitution-enforce-hook.md#constitution-health-session-start-check). Its header:
+
+```
+# check: constitution-health
+# event: SessionStart
+# fail: open
+# reason: A session learns when the constitution can't be enforced because yq is missing or can't read it, or has drifted from the project's tooling.
+# added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
+# priority: 60
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
