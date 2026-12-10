@@ -321,6 +321,91 @@ else
 fi
 
 # ---------------------------------------------------------------------
+# Case 9 (loom-j53b): the user-global settings merge removes hook
+# entries that point at a retired ~/.claude/hooks/<name>.sh. The
+# snippet has no hooks key, so the old replace never fired and the
+# stale stanzas kept erroring after the prune deleted their links.
+# Needs jq. A missing jq FAILS the case, it never skips.
+# ---------------------------------------------------------------------
+echo "==> Case 9 (loom-j53b): stale Loom hook entries are removed from settings.json"
+if ! command -v jq >/dev/null 2>&1; then
+  fail "case 9: jq is required and missing"
+else
+  F9="$(mktemp -d)/loom"; CH9="$(mktemp -d)"
+  mk_fixture_loom "$F9"
+  # Real snippets carry no hooks key.
+  cat >"$F9/settings.snippet.json" <<'JSON'
+{"_comment": "fixture", "permissions": {"allow": []}}
+JSON
+  printf '#!/usr/bin/env bash\n' >"$F9/hooks/live.sh"
+  git -C "$F9" add -A; git -C "$F9" commit -q -m "live hook"
+  # The retired hooks are dangling links into the loom root, which is
+  # what the install prune removes. Only these names count as retired.
+  mkdir -p "$CH9/hooks"
+  ln -s "$F9/hooks/retired.sh" "$CH9/hooks/retired.sh"
+  ln -s "$F9/hooks/gone-too.sh" "$CH9/hooks/gone-too.sh"
+  cat >"$CH9/settings.json" <<JSON
+{
+  "hooks": {
+    "PreToolUse": [
+      {"matcher": "Bash", "hooks": [
+        {"type": "command", "command": "\$HOME/.claude/hooks/retired.sh"},
+        {"type": "command", "command": "\$HOME/.claude/hooks/live.sh"},
+        {"type": "command", "command": "/usr/local/bin/my-own-hook.sh"},
+        {"type": "command", "command": "\$HOME/.claude/hooks/my-own.sh"},
+        {"type": "command", "command": "\"\$CLAUDE_PROJECT_DIR\"/.claude/hooks/proj.sh"},
+        {"type": "command", "command": "grep x ~/.claude/hooks/old.sh"}
+      ]},
+      {"matcher": "Edit", "hooks": [
+        {"type": "command", "command": "\$HOME/.claude/hooks/gone-too.sh"}
+      ]}
+    ],
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "\$HOME/.claude/hooks/retired.sh"}]}
+    ]
+  }
+}
+JSON
+  run_install "$F9" "$CH9"
+  S9="$CH9/settings.json"
+  cmds=$(jq -r '[.. | objects | .command? // empty] | join(",")' "$S9" 2>&1)
+  case "$cmds" in
+    *retired.sh*|*gone-too.sh*) fail "case 9: stale entry survived" "$cmds" ;;
+    *) pass "case 9: stale Loom entries removed" ;;
+  esac
+  # shellcheck disable=SC2016
+  case "$cmds" in
+    *'$HOME/.claude/hooks/live.sh'*) pass "case 9: live Loom entry kept" ;;
+    *) fail "case 9: live Loom entry lost" "$cmds" ;;
+  esac
+  case "$cmds" in
+    *'/usr/local/bin/my-own-hook.sh'*) pass "case 9: user's own hook kept" ;;
+    *) fail "case 9: user's own hook lost" "$cmds" ;;
+  esac
+  for keep in 'hooks/my-own.sh' 'CLAUDE_PROJECT_DIR' 'grep x ~/.claude/hooks/old.sh'; do
+    case "$cmds" in
+      *"$keep"*) pass "case 9: user hook survives ($keep)" ;;
+      *) fail "case 9: user hook removed ($keep)" "$cmds" ;;
+    esac
+  done
+  if ls "$CH9"/settings.json.2*.bak >/dev/null 2>&1; then
+    pass "case 9: timestamped backup written"
+  else
+    fail "case 9: no timestamped backup" "$(ls "$CH9")"
+  fi
+  if [ "$(jq -r '.hooks.PreToolUse | length' "$S9" 2>&1)" = "1" ]; then
+    pass "case 9: emptied matcher group removed"
+  else
+    fail "case 9: emptied matcher group still present" "$(jq -c '.hooks' "$S9")"
+  fi
+  if [ "$(jq -r '.hooks | has("SessionStart")' "$S9" 2>&1)" = "false" ]; then
+    pass "case 9: emptied event key removed"
+  else
+    fail "case 9: emptied event key still present" "$(jq -c '.hooks' "$S9")"
+  fi
+fi
+
+# ---------------------------------------------------------------------
 echo ""
 echo "=================================================================="
 echo "  install-loom-env-merge: $passed passed, $failed failed"
