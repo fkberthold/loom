@@ -50,10 +50,8 @@
 #   replacement for lib/tests/downstream-script-invocation.test.sh,
 #   which remains the canonical, exhaustive owner of this class
 #   (including the loom-docs-catalogue/loom-docs-gen allowlist nuance
-#   this file does not re-derive). GLOBAL_ONLY here is a duplicate of
-#   the list there — a real dedup (extracting both into a shared
-#   lib/*.sh scan helper) is a reasonable follow-up, not done here to
-#   keep this bead's footprint to the one new test file.
+#   this file does not re-derive). Both files source the GLOBAL_ONLY
+#   list and the matcher from lib/loom-gate-lib.sh (loom-66ye).
 #
 # ---------------------------------------------------------------------
 # GATE 2 — settings.snippet.json hook/script path integrity.
@@ -153,8 +151,13 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 
 # The helper basenames that MUST use the installed global path (kept
 # in lock-step with lib/tests/downstream-script-invocation.test.sh).
-GATE1_GLOBAL_ONLY="loom-fanout-detect loom-stage-spend loom-preflight loom-guest loom-mine-history loom-audit-resolve loom-rebase-worktree loom-worktree-python loom-seam-scan loom-retro-prescan loom-doctor loom-docs-serving-check loom-print-deploy-hint loom-claim-provenance"
-GATE1_GLOBAL_ALT="$(echo "$GATE1_GLOBAL_ONLY" | tr ' ' '|')"
+# The list and matcher now live in lib/loom-gate-lib.sh (loom-66ye).
+# shellcheck source=../loom-gate-lib.sh
+if [ -n "${LOOM_TEST_LIB_DIR:-}" ] && [ -f "$LOOM_TEST_LIB_DIR/loom-gate-lib.sh" ]; then
+  . "$LOOM_TEST_LIB_DIR/loom-gate-lib.sh"
+else
+  . "$LOOM_ROOT/lib/loom-gate-lib.sh"
+fi
 
 # cdg_bare_scan <file>
 #   THE SHARED MATCHER — used by BOTH gate 1 and gate 3, so the two
@@ -169,11 +172,7 @@ GATE1_GLOBAL_ALT="$(echo "$GATE1_GLOBAL_ONLY" | tr ' ' '|')"
 #   form-2 repo citation, `loom/scripts/X`. The two `grep -v` filters are
 #   belt-and-suspenders for lines carrying an accepted form anywhere.
 cdg_bare_scan() {
-  local f="$1"
-  grep -nE "(^|[^/.~])scripts/($GATE1_GLOBAL_ALT)" "$f" 2>/dev/null \
-    | grep -vE '\.claude/scripts' \
-    | grep -vE '[~]/\.claude|\$HOME/\.claude' \
-    | sed "s#^#$f:#"
+  loom_gate_bare_scan "$1"
 }
 
 # gate1_scan <root>

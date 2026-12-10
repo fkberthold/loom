@@ -52,10 +52,14 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # with cwd = the downstream project, so a bare repo-relative path would
 # miss. (loom-docs-catalogue / loom-docs-gen are intentionally NOT
 # here — see the ALLOWLIST note in the header.)
-GLOBAL_ONLY="loom-fanout-detect loom-stage-spend loom-preflight loom-guest loom-mine-history loom-audit-resolve loom-rebase-worktree loom-worktree-python loom-seam-scan loom-retro-prescan loom-doctor loom-docs-serving-check loom-print-deploy-hint loom-claim-provenance"
-
-# Build an alternation of the global-only basenames for the regex.
-GLOBAL_ALT="$(echo "$GLOBAL_ONLY" | tr ' ' '|')"
+# The list now lives in lib/loom-gate-lib.sh (loom-66ye), shared with
+# convention-drift-gates.test.sh. It also defines GLOBAL_ALT.
+# shellcheck source=../loom-gate-lib.sh
+if [ -n "${LOOM_TEST_LIB_DIR:-}" ] && [ -f "$LOOM_TEST_LIB_DIR/loom-gate-lib.sh" ]; then
+  . "$LOOM_TEST_LIB_DIR/loom-gate-lib.sh"
+else
+  . "$LOOM_ROOT/lib/loom-gate-lib.sh"
+fi
 
 # scan_dir <root>
 #   Prints (one per line) every offending "<file>:<lineno>:<line>" in
@@ -80,19 +84,7 @@ scan_dir() {
   local f
   for f in "$root"/skills/*/SKILL.md "$root"/commands/*.md; do
     [ -f "$f" ] || continue
-    # The `[^/.~]` negated class already lets the bare-only form match
-    # while skipping every prefixed form (each accepted global prefix
-    # puts a `/`, `.`, or `~` directly before `scripts/`). The two grep
-    # -v filters are belt-and-suspenders, dropping any line that carries
-    # an accepted global-path form anywhere on it. The first
-    # (`.claude/scripts`) catches all three accepted prefixes; the second
-    # is a literal home-prefix match. `[~]` is a bracketed literal tilde
-    # — it does NOT expand (shellcheck SC2088 is a false positive on a
-    # grep PATTERN, so the bracket form sidesteps it).
-    grep -nE "(^|[^/.~])scripts/($GLOBAL_ALT)" "$f" 2>/dev/null \
-      | grep -vE '\.claude/scripts' \
-      | grep -vE '[~]/\.claude|\$HOME/\.claude' \
-      | sed "s#^#$f:#"
+    loom_gate_bare_scan "$f"
   done
 }
 
@@ -159,6 +151,18 @@ else
   fail "LIVE scan of $SCAN_ROOT is clean" \
     "(the following lines still use a bare repo-relative GLOBAL_ONLY reference):
 $offenders_live"
+fi
+
+# =====================================================================
+# Case 5 — the GLOBAL_ONLY list has ONE owner (loom-66ye)
+# =====================================================================
+echo "==> case 5: GLOBAL_ONLY lives only in lib/loom-gate-lib.sh"
+copies="$(grep -lE '^[A-Z0-9_]*GLOBAL_ONLY="loom-' "$LOOM_ROOT"/lib/tests/*.test.sh 2>/dev/null)"
+if [ -f "$LOOM_ROOT/lib/loom-gate-lib.sh" ] && [ -z "$copies" ]; then
+  pass "one shared GLOBAL_ONLY list, no per-test copies"
+else
+  fail "one shared GLOBAL_ONLY list, no per-test copies" \
+    "(lib/loom-gate-lib.sh present? $([ -f "$LOOM_ROOT/lib/loom-gate-lib.sh" ] && echo yes || echo no). Copies in: $copies)"
 fi
 
 # =====================================================================

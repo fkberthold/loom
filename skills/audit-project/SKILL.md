@@ -125,7 +125,7 @@ audit. This is a deliberately user-pulled workflow.
   resolve`, mirroring `--apply-onboarding`'s per-item AUTOFIX gate.
   **Never batch-applies, never auto-applies** — an item with no
   explicit approval is left untouched, same invariant
-  `scripts/loom-drift-resolve`'s never-auto-apply behavior enforces
+  `~/.claude/scripts/loom-drift-resolve`'s never-auto-apply behavior enforces
   mechanically (see "Step 3.5 — --apply-drift" below for the exact
   item-construction + apply procedure). Implies `--check=drift` if no
   other `--check=` was given. (loom-ig3p.4.)
@@ -1748,7 +1748,7 @@ For each item NOT carrying an `[AUTOFIX:<id>]` tag, leave it in the
 queue for Step 4. Emit one summary line per skipped item: `--apply-
 onboarding: skipping item N (no AUTOFIX tag — requires human review)`.
 
-#### --apply-drift: drive `scripts/loom-drift-resolve` over the drift report (loom-ig3p.4)
+#### --apply-drift: drive `~/.claude/scripts/loom-drift-resolve` over the drift report (loom-ig3p.4)
 
 Mirrors `--apply-onboarding`'s shape — a per-item human-reviewed apply
 — but the mechanics are delegated to a standalone engine instead of
@@ -1845,7 +1845,7 @@ skip the second half's queue.
 4. **No write without an explicit `approve`, by construction.** An
    item nothing explicitly `approve`s (skip, quit, or simply never
    reached because an earlier item was `quit`) is left completely
-   untouched — this is enforced by `scripts/loom-drift-resolve`
+   untouched — this is enforced by `~/.claude/scripts/loom-drift-resolve`
    itself, not by SKILL.md prose discipline, so it holds even outside
    an agent-driven session (e.g. a human running the script by hand).
    Step 3 changes who supplies the approval, never whether the engine
@@ -2677,7 +2677,7 @@ One line per drift item, prefix-tagged. Concrete examples:
   (loom-uh4i). Step 1c's unconditional write touches only
   `last_checked`; the `last_synced` record the drift nudge compares
   against is written in exactly one place — Step 3.5's `--apply-drift`
-  path, and only when `scripts/loom-drift-resolve` reports `N >= 1`
+  path, and only when `~/.claude/scripts/loom-drift-resolve` reports `N >= 1`
   applied. A read-only `--check=` run, or an `--apply-drift` where
   every item was skipped, leaves the nudge firing.
 - **Does not run `bd init`** (interactive — requires the user to

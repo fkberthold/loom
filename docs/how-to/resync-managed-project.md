@@ -92,7 +92,7 @@ For the mechanism underneath this flow, see
    Nothing is written without an explicit `approve`. `skip` leaves
    that one file untouched; `quit` stops the queue immediately and
    leaves every remaining item — even ones later in the list — unresolved.
-   This is enforced by the underlying `scripts/loom-drift-resolve`
+   This is enforced by the underlying `~/.claude/scripts/loom-drift-resolve`
    engine itself, not just by the skill's prose, so it holds even if
    you drive the script by hand outside an agent session.
 
