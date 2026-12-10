@@ -539,7 +539,7 @@ def _git_ok(args):
             break
     rest = args[i:]
     return (bool(rest) and rest[0] in GIT_OK
-            and not any(a.startswith("--output") for a in rest))
+            and not any(a.startswith("--output") or _long_prefix(a, "--output") for a in rest))
 
 
 def _allowed(toks, assign=True):

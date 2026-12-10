@@ -205,7 +205,7 @@ The allowed commands:
 | `bd` | Also, no file flag may take the record as its value. That's `-o`, `--output`, `--db`, `--file`, `--path`, `--mem-profile`, `--agents-file`, and any other flag ending in `-file`, `-path` or `profile`. bd writes the file some of these name. |
 | `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
-| `git` | After any `--no-pager`, `-P` or `-C <dir>`, the next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. A `GIT_PAGER=cat` or `PAGER=cat` prefix may come first. |
+| `git` | After any `--no-pager`, `-P` or `-C <dir>`, the next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output` or an abbreviation of it like `--outp`. A `GIT_PAGER=cat` or `PAGER=cat` prefix may come first. |
 
 So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. So are `awk`, which can run a program, and `less`, which runs whatever `LESSOPEN` or a lesskey file set in an earlier call names. `cat` does the same job. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 

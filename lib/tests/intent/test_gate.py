@@ -1076,7 +1076,7 @@ class GateTest(unittest.TestCase):
             self.assertIsNone(gate.bash_line(ok), ok)
         for bad in ("git -c core.pager=sh diff " + F, "git --no-pager checkout -- " + F,
                     "git -C /tmp checkout " + F, "git -C /tmp/r --no-pager restore " + F,
-                    "git --no-pager diff --output=" + F, "git --exec-path=x diff " + F,
+                    "git --no-pager diff --output=" + F, "git -P diff --outp=" + F, "git diff --ou " + F, "git log --out=x " + F, "git --exec-path=x diff " + F,
                     "git --no-pager " + F, "git -C " + F, "git -C /tmp/r -c x=y add " + F,
                     "GIT_PAGER='rm x' git diff " + F, "GIT_PAGER=sh git log " + F,
                     "PAGER=less git log " + F, "PAGER=cat rm " + F, "GIT_DIR=x git add " + F,
