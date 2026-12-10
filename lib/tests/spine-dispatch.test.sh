@@ -259,7 +259,7 @@ printf '%s\n' '{"type":"user","origin":{"kind":"human"},"promptSource":"typed","
 EXC_P="$(payload Bash command 'echo loom-fixture-deny' "{\"transcript_path\":\"$EXC_TR\"}")"
 run PreToolUse "$EXC_P"
 check "first try denied" '[ "$RC" = 2 ]'
-OUTCLI="$(python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny)"
+OUTCLI="$(CLAUDE_CODE_SESSION_ID=s1 python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny)"
 check "cli prints recorded" '[ "$OUTCLI" = "Recorded. Retry the call once." ]'
 sleep 0.05
 python3 -I - "$EXC_TR" >> "$EXC_TR" <<'PY'
@@ -285,7 +285,7 @@ printf '%s\n' '{"type":"user","origin":{"kind":"human"},"promptSource":"typed","
 WP="$(payload Bash command 'echo loom-fixture-deny' "{\"agent_id\":\"a1\",\"transcript_path\":\"$WTR\"}")"
 run PreToolUse "$WP"
 check "worker denied" '[ "$RC" = 2 ]'
-python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny > /dev/null
+CLAUDE_CODE_SESSION_ID=s1 python3 -I "$LOOM_ROOT/plugin/spine/exceptions.py" add --repo-key "$KEY" --check fixture-deny --last-deny > /dev/null
 sleep 0.05
 python3 -I - >> "$MAIN_TR" <<'PY'
 import json, datetime

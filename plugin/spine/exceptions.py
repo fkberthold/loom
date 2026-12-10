@@ -2,6 +2,9 @@
 
 The agent records a request. The owner grants it by typing `loom allow
 <check>`. The dispatcher then lets one exact retry through, once.
+
+Known limit: the owner's phrase names a check, not a target. An agent denied
+on A and on B can spend the one grant on either. It's still one grant.
 """
 import argparse
 import fcntl
@@ -50,13 +53,40 @@ def add(repo_key, check, target, session=None, sha=None):
     return rec
 
 
-def add_from_last_deny(repo_key, check):
+def add_from_last_deny(repo_key, check, session=None):
+    """Record a request for the newest deny of this check.
+
+    With a session, only that session's denies count, so two sessions
+    can't record each other's target. Without one, any session's deny does.
+    """
     denies = _denies(repo_key, check)
+    if session:
+        denies = [d for d in denies if d.get("session") == session]
     if not denies:
         raise NoDeny(check)
     last = denies[-1]
     return add(repo_key, check, last.get("target"), last.get("session"),
                sha=last.get("target_sha") or target_sha(last.get("target")))
+
+
+def add_from_target(repo_key, check, target, session=None):
+    """Record a request for a typed target, or raise NoDeny if nothing matches.
+
+    An Edit deny's target is a realpath, so a relative target is tried both
+    as typed and resolved. A request only counts when a deny of this check
+    (in this session, when one is given) hashes to the same value.
+    """
+    shas = {target_sha(target): target}
+    if not os.path.isabs(target):
+        real = os.path.realpath(target)
+        shas.setdefault(target_sha(real), real)
+    for d in reversed(_denies(repo_key, check)):
+        if session and d.get("session") != session:
+            continue
+        sha = d.get("target_sha") or target_sha(d.get("target"))
+        if sha in shas:
+            return add(repo_key, check, shas[sha], d.get("session"), sha=sha)
+    raise NoDeny(check)
 
 
 def _safe_error(repo_key, check, message):
@@ -159,13 +189,19 @@ def main(argv):
     if not _known(args.check):
         sys.stderr.write("No Loom check named %s.\n" % args.check)
         return 2
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID") or None
     try:
         if args.last_deny:
-            add_from_last_deny(args.repo_key, args.check)
+            add_from_last_deny(args.repo_key, args.check, session)
         else:
-            add(args.repo_key, args.check, args.target)
+            add_from_target(args.repo_key, args.check, args.target, session)
     except NoDeny:
-        sys.stderr.write("Check %s hasn't blocked anything yet.\n" % args.check)
+        if args.last_deny:
+            sys.stderr.write("Check %s hasn't blocked anything in this session.\n"
+                             % args.check)
+        else:
+            sys.stderr.write("No block of %s in this session matches that target. "
+                             "Nothing recorded.\n" % args.check)
         return 1
     print("Recorded. Retry the call once.")
     return 0
