@@ -301,7 +301,7 @@ done
 
 # -------------------------------------------------------------------
 # 10. D1 — the shared source/test classifier in lib/.
-#     Extracted so the sibling main-checkout-edit-guard hook (loom-vr6k)
+#     Extracted so the sibling main-checkout-edit-guard check (loom-vr6k)
 #     consumes the same predicate. Unit-level contract.
 # -------------------------------------------------------------------
 echo "==> 10. shared classifier: loom_path_class / loom_is_source_or_test"

@@ -295,6 +295,19 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, ported from hooks/edit-write-pwd-guard.sh (loom-27ft.2)
 ```
 
+### main-checkout-edit-guard
+
+`plugin/checks/08-main-checkout-edit-guard.py` denies an Edit, Write or MultiEdit on a source or test file in the main checkout while a bead is in progress. It runs only when `LOOM_STATE` is `adopted`, since it calls `bd`. A linked worktree cwd, docs, markdown and JSON targets, and a repo with no bead in progress pass. The deny is one line that names the expected worktree and the `git worktree add` command. It classifies paths with `plugin/guards/pathclass.py`. See [main-checkout-edit-guard](main-checkout-edit-guard.md). Its header:
+
+```
+# check: main-checkout-edit-guard
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit
+# fail: open
+# reason: Central can hand-edit a source or test file in the main checkout while a bead is in progress, when the work belongs in a worktree.
+# added: 2026-12-09, ported from hooks/main-checkout-edit-guard.sh (loom-27ft.3)
+```
+
 ### askuserquestion-option-cap
 
 `plugin/checks/16-askuserquestion-option-cap.py` denies an `AskUserQuestion` call whose largest `options` list holds 3 or more authored options. The cap is per question. The deny names both readings of a third option, more research or more than one problem. See [askuserquestion-option-cap](askuserquestion-option-cap-hook.md). Its header:

@@ -47,7 +47,6 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/main-checkout-edit-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/edit-after-failure-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/dispatch-nudge.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"}
