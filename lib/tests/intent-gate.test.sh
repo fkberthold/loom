@@ -77,6 +77,9 @@ YAML
 }
 proposed > "$REPO/.claude/requirements.yaml"
 proposed > "$REPO/.worktrees/x/.claude/requirements.yaml"
+# The record's first baseline is the committed one (loom-mqfw).
+git -C "$REPO" add -f .claude/requirements.yaml
+git -C "$REPO" commit -q -m record
 
 # transcript PATH SHOWN: the owner's entries, then optionally the showing and the reply
 transcript() {
@@ -250,9 +253,7 @@ for cmd in "cat .claude/requirements.yaml | sort | uniq -c" \
 done
 
 echo "bash_holder_pipes_variables_and_case_arms_refused"
-for cmd in "ls .claude/requirements.yaml | echo \"\$(xargs rm)\"" \
-           "n=.claude/requirements.yaml; rm \$n" \
-           "for cat in .claude/requirements.yaml; do rm \$cat; done" \
+for cmd in "for cat in .claude/requirements.yaml; do rm \$cat; done" \
            "case a in cat) rm .claude/requirements.yaml;; esac" \
            $'xargs rm <<EOF\n$(ls .claude/requirements.yaml)\nEOF' \
            "cat .claude/requirements.yaml | sort -o .claude/requirements.yaml" \
@@ -261,17 +262,61 @@ for cmd in "ls .claude/requirements.yaml | echo \"\$(xargs rm)\"" \
   check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
-echo "bash_globs_braces_case_cd_and_variables_refused"
-for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
-           $'cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF' \
-           $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
-           "echo x > .claude/REQUIREMENTS.yaml" \
-           "X=.claude; rm \$X/r.yaml" \
-           "cd .claude && rm requirements.yaml" \
-           "a=.claude/requirements; rm \$a.yaml"; do
+echo "bash_named_in_any_case_refused"
+for cmd in "echo x > .claude/REQUIREMENTS.yaml" \
+           "cd .claude && rm requirements.yaml"; do
   run "$(bash_payload "$cmd")"
   check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
+
+# loom-mqfw. A path the shell builds passes the block. The record's approved
+# baseline catches it after the call. Loom writes nothing back. It blocks
+# until the owner types "reject record change", which puts the copy back.
+post() {
+  printf '%s' "$1" | python3 -I "$DISPATCH" PostToolUse > "$TMP/out" 2> "$TMP/err"
+  RC=$?
+  OUT="$(cat "$TMP/out")"
+}
+# owner TEXT: the owner types TEXT. The harness writes it to the transcript
+# first, and the hook reads it there (loom-mqfw third review).
+owner() {
+  python3 -I -c '
+import json, sys
+from datetime import datetime, timezone
+repo, text, t = sys.argv[1:4]
+with open(t, "a") as f:
+    f.write(json.dumps({"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "message": {"role": "user", "content": text}}) + "\n")
+print(json.dumps({"cwd": repo, "session_id": "s1", "prompt": text, "transcript_path": t}))
+' "$REPO" "$1" "$TMP/owner.jsonl" |
+    python3 -I "$DISPATCH" UserPromptSubmit > "$TMP/out" 2> "$TMP/err"
+  RC=$?
+  OUT="$(cat "$TMP/out")"
+}
+echo "bash_built_paths_held_until_the_owner_rejects"
+for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
+           $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
+           "X=.claude; rm \$X/r*.yaml" \
+           "a=.claude/requirements; echo x >> \$a.yaml" \
+           "a=(requirements); sed -i s/demo/x/ .claude/\${a[0]}.yaml" \
+           "n=.claude/requirements.yaml; rm \$n"; do
+  P="$(bash_payload "$cmd")"
+  run "$P"
+  check "pre allows: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+  (cd "$REPO" && bash -c "$cmd" </dev/null >/dev/null 2>&1)
+  post "$P"
+  check "post blocks: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "\"decision\": \"block\"" && printf "%s" "$OUT" | grep -q "changed outside the Edit tool"'
+  check "nothing written back: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml" 2>/dev/null)" != "$(proposed)" ]'
+  run "$(bash_payload "ls")"
+  check "other tools denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "accept record change"'
+  owner "reject record change"
+  check "owner reject restores: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml")" = "$(proposed)" ]'
+done
+P="$(bash_payload "echo rc=\$?")"
+run "$P"
+post "$P"
+check "post quiet on an ordinary call" '[ "$RC" = 0 ] && [ -z "$OUT" ]'
 
 echo "bash_ordinary_paths_allowed"
 for cmd in "cd .claude && ls" "cat .claude/settings.json" "git status" \

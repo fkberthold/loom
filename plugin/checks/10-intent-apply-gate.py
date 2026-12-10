@@ -2,11 +2,20 @@
 # check: intent-apply-gate
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
-# match: path *.claude/requirements.yaml command (?i)requirements|\.claude|[*?{\[$`]|\w["'\\]\w
+# match: path *.claude/requirements.yaml command (?i)requirements\.yaml
 # fail: closed
 # reason: No requirement goes active without the owner's reply on that item.
 # added: 2026-11-29, intent layer phase 1
 """Refuse a binding change to the requirements record without the owner's reply.
+
+On Bash it refuses a call whose text names the record and could write it.
+Reading the command can't see every path a shell can build, so the record's
+approved baseline is what holds the line (plugin/guards/record_guard.py,
+loom-mqfw). Each call this check judges leaves a note there: the sha an Edit
+or Write will leave, or "any" for a Bash call the owner may grant past a
+deny. The PostToolUse for that call takes the record as the new baseline
+when it matches. Anything else that changes the record gets the baseline
+put back.
 
 It also refuses a new item, or a changed anchor or source, whose anchor doesn't
 quote words the owner typed. On an activation, a reinstatement or an update
@@ -24,12 +33,22 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "spine"))
 sys.path.insert(0, os.path.join(HERE, "..", "intent"))
 
-import gate  # noqa: E402
-import owner  # noqa: E402
-import record  # noqa: E402
+# The gate's own modules load only when a call needs them.
+gate = owner = record = None
+
+
+def load():
+    global gate, owner, record
+    if gate is None:
+        import gate as g
+        import owner as o
+        import record as r
+        gate, owner, record = g, o, r
+
 
 WORKER = "Workers can't change the requirements record."
 REBUILD = ("The apply gate couldn't rebuild this edit. Read the file again "
@@ -39,6 +58,10 @@ READ_PREFIX = "can't read the record: "
 
 class Deny(Exception):
     pass
+
+
+# Every deny names the rules to read (loom-REQ-64), in main(). The spine
+# adds the file-a-bead footer, and keeps only the first stderr line.
 
 
 def parse(text):
@@ -79,6 +102,7 @@ def committed(path):
 
 
 def check_edit(tool, inp, cwd, transcript):
+    """Raise Deny, or return (text, path) for an edit the gate allows."""
     path = inp.get("file_path")
     if not isinstance(path, str) or not path:
         raise Deny(REBUILD)
@@ -111,7 +135,7 @@ def check_edit(tool, inp, cwd, transcript):
         raise Deny(e.line)
     keys = gate.anchor_changes(before, after)
     if not changes and not keys:
-        return
+        return text, path
     # Read the current transcript once for every check below.
     t = owner.Transcript(transcript)
     line = (gate.verify_all(changes, t)
@@ -119,6 +143,17 @@ def check_edit(tool, inp, cwd, transcript):
             or gate.verify_anchor_order(after, changes, t))
     if line:
         raise Deny(line)
+    return text, path
+
+
+def expect(payload, text, path):
+    """Leave the baseline note for this call: the sha an allowed Edit will
+    leave, or "any" for a denied Bash call the owner may grant."""
+    import hashlib
+    from guards import record_guard
+    sha = "any" if text is None else hashlib.sha256(
+        text.encode("utf-8", "surrogateescape")).hexdigest()
+    record_guard.approve(os.environ.get("LOOM_REPO_KEY"), payload, sha, path)
 
 
 def inspect(payload):
@@ -133,15 +168,26 @@ def inspect(payload):
         cwd = os.getcwd()
     worker = bool(payload.get("agent_id"))
     if tool == "Bash":
-        line = gate.bash_line(inp.get("command"), cwd=cwd)
+        command = inp.get("command")
+        # gate.bash_line passes any text that doesn't name the record, so
+        # skip loading it for those.
+        load()
+        line = gate.bash_line(command, cwd=cwd)
         if line:
+            if not worker:
+                from guards import record_guard
+                expect(payload, None, record_guard.locate(cwd)[0])
             raise Deny(WORKER if worker else line)
         return
     if tool not in ("Edit", "Write", "MultiEdit"):
         return
     if worker:
         raise Deny(WORKER)
-    check_edit(tool, inp, cwd, os.environ.get("LOOM_TRANSCRIPT", ""))
+    load()
+    text, path = check_edit(tool, inp, cwd, os.environ.get("LOOM_TRANSCRIPT", ""))
+    # Only an allowed Edit leaves its note. A denied one's bytes, written by
+    # another route, then stay pending (third review, 1).
+    expect(payload, text, path)
 
 
 def main():
@@ -149,10 +195,12 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         inspect(payload)
     except Deny as e:
-        sys.stderr.write(" ".join(str(e).split()) + "\n")
+        sys.stderr.write("%s See docs/reference/intent-record.md for the route.\n"
+                         % " ".join(str(e).split()))
         return 2
     except Exception as e:
-        sys.stderr.write("The apply gate failed: %s: %s\n"
+        sys.stderr.write("The apply gate failed: %s: %s. Retry once, then see "
+                         "docs/reference/intent-record.md.\n"
                          % (type(e).__name__, " ".join(str(e).split())[:200]))
         return 1
     return 0

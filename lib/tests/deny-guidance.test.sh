@@ -21,10 +21,8 @@
 #   3. Legacy. Any hooks/*.sh that exits 2 carries the file-a-bead line,
 #      since the spine footer never reaches it.
 #
-# The scanner's ALLOW set holds 3 files another bead is rewriting:
-# plugin/checks/05-loom-state-guard.py, plugin/checks/10-intent-apply-gate.py
-# and plugin/guards/record_guard.py. The spine footer still covers them.
-# Drop them from ALLOW once that rewrite lands.
+# The scanner's ALLOW set is empty. loom-mqfw's three files left it once
+# their deny lines carried a route.
 set -uo pipefail
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DISPATCH="$LOOM_ROOT/plugin/spine/dispatch.py"

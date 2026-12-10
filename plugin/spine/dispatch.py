@@ -25,11 +25,17 @@ Result = namedtuple("Result", "kind text")
 SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
 CUT_MARK = "[cut]"
+# A deny record keeps this much of its target, so a false deny can be
+# replayed from the log. target_sha always covers the whole target.
+TARGET_CAP = 2000
 
 # Every deny ends with a file-a-bead line (loom-1n9g, loom-REQ-64). A check
 # owns its route. The spine owns the way to report a block that's wrong.
 # bead_footer() picks the form, so every event branch just calls it.
 BEAD_MARK = "file a bead"
+# A deny line holding this can only be lifted by the owner, so it gets no
+# exception or bd footer (loom-mqfw).
+OWNER_ONLY = "Only the owner can lift this block."
 BEAD_MAIN = (
     "If you think the block itself is a Loom bug, file a bead: run `bd create` "
     "titled \"loom check {name} blocked: <what you did>\" with the command you "
@@ -223,7 +229,7 @@ def run_tool_event(event, payload, st):
                    ms=_now_ms() - t0)
         if outcome in ("deny", "exception"):
             full = registry.target(payload)
-            rec["target"] = full[:200]
+            rec["target"] = full[:TARGET_CAP]
             rec["target_sha"] = exceptions.target_sha(full)
         _safe_log(st.repo_key, rec)
         if outcome == "exception":
@@ -253,13 +259,23 @@ def run_tool_event(event, payload, st):
                 text = text[:CONTEXT_CAP - len(CUT_MARK) - 1] + "\n" + CUT_MARK
             return 0, _emit_context(event, text), ""
         return 0, "", ""
-    if event == "PostToolUse":
+    # The call already ran, so a deny after it is a report. PostToolUse takes
+    # a block with a reason. PostToolUseFailure only takes context.
+    if event in ("PostToolUse", "PostToolUseFailure"):
         reason = with_footer(deny_line, deny_name, deny_line, payload,
                              st.root, sep=" ")
-        return 0, json.dumps({"decision": "block", "reason": reason}), ""
-    tpl = DENY_WORKER if payload.get("agent_id") else DENY_MAIN
-    full = with_footer(tpl.format(name=deny_name, line=deny_line),
-                       deny_name, deny_line, payload, st.root)
+        if event == "PostToolUse":
+            return 0, json.dumps({"decision": "block", "reason": reason}), ""
+        return 0, _emit_context(event, reason), ""
+    if OWNER_ONLY in deny_line:
+        # Only the owner's words lift this block, so the line carries the
+        # owner route alone. An exception or a bd call would need Bash, which
+        # the block denies (loom-mqfw).
+        full = "Loom check {name} blocked this. {line}".format(name=deny_name, line=deny_line)
+    else:
+        tpl = DENY_WORKER if payload.get("agent_id") else DENY_MAIN
+        full = with_footer(tpl.format(name=deny_name, line=deny_line),
+                           deny_name, deny_line, payload, st.root)
     return 2, "", full
 
 
