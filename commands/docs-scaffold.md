@@ -6,6 +6,8 @@ disable-model-invocation: true
 Invoke the `docs-scaffold` skill and follow it exactly as presented.
 Forward `--root <path>` if provided so the skill targets that
 project root instead of cwd's git root (parity with `/audit-project`).
+Forward `--target <dir>` if provided (default `docs`) so the skill
+scaffolds into that directory and runs the generated-tree check on it.
 
 Step 0 — guest-mode gate: before scaffolding, source
 `lib/refuse-on-guest.sh` and run `refuse_if_guest docs-scaffold`. If

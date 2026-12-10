@@ -303,6 +303,50 @@ else
   fail "positive case (echo redirect): echo \"x\" > docs/y SHOULD count as a build target" "exit $?; reason: $out"
 fi
 
+# --- loom-zqss: optional second arg names the docs dir to check --------
+# tla-puzzles shape: docs/ is build output (gitignored), module-docs/ is
+# the authored source. The detector must judge module-docs/ on its own.
+echo "==> loom-zqss: <docs-dir> argument"
+TMP_TARGET="$(mktemp -d)"
+mkdir -p "$TMP_TARGET/docs" "$TMP_TARGET/module-docs"
+echo "# built" >"$TMP_TARGET/docs/index.md"
+echo "# authored" >"$TMP_TARGET/module-docs/index.md"
+printf '/docs/\n' >"$TMP_TARGET/.gitignore"
+
+if bash "$DETECTOR" "$TMP_TARGET" >/dev/null 2>&1; then
+  pass "zqss: default docs/ is still judged generated"
+else
+  fail "zqss: default docs/ should be judged generated (gitignored)"
+fi
+
+out=$(bash "$DETECTOR" "$TMP_TARGET" module-docs 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then
+  pass "zqss: authored module-docs/ is not generated even when docs/ is"
+else
+  fail "zqss: authored module-docs/ should exit 1" "rc=$rc reason: $out"
+fi
+
+printf '/module-docs/\n' >>"$TMP_TARGET/.gitignore"
+if out=$(bash "$DETECTOR" "$TMP_TARGET" module-docs 2>&1); then
+  pass "zqss: gitignored module-docs/ is judged generated"
+else
+  fail "zqss: gitignored module-docs/ should be generated" "reason: $out"
+fi
+
+bash "$DETECTOR" "$TMP_TARGET" nonexistent >/dev/null 2>&1; rc=$?
+if [ "$rc" -ne 1 ]; then
+  fail "zqss: missing target dir should exit 1" "rc=$rc"
+else
+  pass "zqss: missing target dir is not generated"
+fi
+
 echo
+if grep -q -- "--target <dir>" "$LOOM_ROOT/skills/docs-scaffold/SKILL.md" && grep -q -- "--target <dir>" "$LOOM_ROOT/commands/docs-scaffold.md"; then
+  pass "zqss: SKILL.md and the command both document --target <dir>"
+else
+  fail "zqss: --target <dir> missing from SKILL.md or commands/docs-scaffold.md"
+fi
+
+rm -rf "$TMP_TARGET"
 echo "Tests: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]

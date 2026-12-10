@@ -57,6 +57,13 @@ skill as the fix, but never invokes.
   resolve against this root. Lets the skill scaffold any
   loom-managed project, not just the one matching cwd. Mirrors the
   precedence chain used by `/audit-project`.
+- `--target <dir>` — docs directory under the root to scaffold into
+  (default: `docs`). Use it when `docs/` is build output and the
+  authored source lives elsewhere (for example `module-docs/`). The
+  template's `docs/` subtree lands at `<root>/<dir>/`. The M3
+  opt-out and generated-tree checks run against `<dir>`, so the
+  default path stays protected and a hand-written `<dir>` is
+  scaffolded even when `docs/` is generated. (loom-zqss.)
 
 ## The Sequence
 
@@ -73,6 +80,12 @@ Resolve the target project root in this precedence order:
 Call this `<root>` for the rest of the sequence. Every subsequent
 filesystem path is rooted at `<root>` (e.g. `<root>/docs/`,
 `<root>/.claude/workflow.json`).
+
+Resolve `<docs>` as `<root>/<dir>` from `--target <dir>`, or
+`<root>/docs` when the flag is absent. Everywhere below, `docs/`
+means `<docs>`. The `docs/` prefix on template paths maps to
+`<dir>/`, and when `<dir>` isn't `docs` set `docs_dir: <dir>` in the
+generated `mkdocs.yml`.
 
 Verify the project is loom-managed by checking for
 `<root>/.claude/workflow.json`.
@@ -122,9 +135,10 @@ Four cases, each handled differently:
 
    Stop.
 
-2. **`<root>/docs/` is generated** (per the shared detector at
-   `lib/docs-generated.sh` in this loom checkout — exit 0 means
-   generated). **Refuse** with this message, parameterised on the
+2. **`<docs>` is generated** (per the shared detector at
+   `lib/docs-generated.sh` in this loom checkout, run as
+   `bash lib/docs-generated.sh <root> <dir>` where `<dir>` is the
+   `--target` value or `docs`. Exit 0 means generated). **Refuse** with this message, parameterised on the
    detector's reason and the build-source it identified:
 
    > [SCAFFOLD SKIP][GENERATED] `<root>/docs/` is generated, not

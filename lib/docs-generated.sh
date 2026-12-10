@@ -5,7 +5,8 @@
 # /docs-scaffold (refuse to scaffold over a generated tree).
 #
 # Contract:
-#   bash lib/docs-generated.sh <root>
+#   bash lib/docs-generated.sh <root> [<docs-dir>]
+#     <docs-dir> is the dir under <root> to judge (default: docs). loom-zqss.
 #     exit 0 = docs/ IS generated; stdout: one-line reason
 #     exit 1 = docs/ is NOT generated (hand-written, or absent); stdout: one-line reason
 #     exit 2 = usage error
@@ -29,12 +30,16 @@
 
 set -uo pipefail
 
-if [ $# -ne 1 ]; then
-  echo "usage: docs-generated.sh <project-root>" >&2
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "usage: docs-generated.sh <project-root> [<docs-dir>]" >&2
   exit 2
 fi
 
 ROOT="$1"
+DOCS="${2:-docs}"
+DOCS="${DOCS%/}"
+# Regex-safe form of the dir name (escape . and other metachars).
+DOCS_RE="$(printf "%s" "$DOCS" | sed 's/[][\.*^$+?(){}|]/\\&/g')"
 
 if [ ! -d "$ROOT" ]; then
   echo "root does not exist: $ROOT" >&2
@@ -45,8 +50,8 @@ fi
 ROOT="$(cd "$ROOT" 2>/dev/null && pwd || echo "$ROOT")"
 
 # If docs/ doesn't exist at all, nothing to detect.
-if [ ! -d "$ROOT/docs" ]; then
-  echo "no docs/ directory at $ROOT — not generated"
+if [ ! -d "$ROOT/$DOCS" ]; then
+  echo "no $DOCS/ directory at $ROOT — not generated"
   exit 1
 fi
 
@@ -71,8 +76,8 @@ check_gitignore() {
       local norm="${line#/}"
       # also strip trailing /* or **
       case "$norm" in
-        docs|docs/|docs/\*|docs/\*\*)
-          echo "Signal 1: docs/ matches .gitignore entry '$line' in $gi"
+        "$DOCS"|"$DOCS"/|"$DOCS"/\*|"$DOCS"/\*\*)
+          echo "Signal 1: $DOCS/ matches .gitignore entry '$line' in $gi"
           return 0
           ;;
       esac
@@ -108,7 +113,8 @@ check_build_targets() {
   if [ -d "$ROOT/scripts" ]; then
     local sh
     while IFS= read -r -d '' sh; do
-      if awk '
+      if DOCS_RE="$DOCS_RE" awk '
+        BEGIN { d = ENVIRON["DOCS_RE"] }
         # skip comment-only lines (optional leading whitespace + #)
         /^[[:space:]]*#/ { next }
         # skip echo/printf lines that lack any write operator
@@ -116,9 +122,9 @@ check_build_targets() {
           if ($0 !~ /(cp|mkdir|install|>)/) next
         }
         # `docs/` as a path token (preceded by ws, ", =, /, or line-start)
-        /(^|[[:space:]"=\/])docs\// { found = 1 }
+        $0 ~ ("(^|[[:space:]\"=/])" d "/") { found = 1 }
         # `=docs` or `=docs"` or `="docs"` — assigning bare token (e.g. DOCS=docs)
-        /=("|\047)?docs("|\047|\/|[[:space:]]|$)/ { found = 1 }
+        $0 ~ ("=(\"|\047)?" d "(\"|\047|/|[[:space:]]|$)") { found = 1 }
         END { exit found ? 0 : 1 }
       ' "$sh" 2>/dev/null; then
         echo "Signal 2: scripts/ build script references docs/ ($sh)"
@@ -129,7 +135,7 @@ check_build_targets() {
 
   # 2b: Makefile at root
   if [ -f "$ROOT/Makefile" ]; then
-    if grep -Eq '(^|[[:space:]"=/])docs(/|[[:space:]]|$)' "$ROOT/Makefile" 2>/dev/null; then
+    if grep -Eq '(^|[[:space:]"=/])'"$DOCS_RE"'(/|[[:space:]]|$)' "$ROOT/Makefile" 2>/dev/null; then
       echo "Signal 2: Makefile references docs/ ($ROOT/Makefile)"
       return 0
     fi
@@ -143,7 +149,7 @@ check_build_targets() {
   if [ -f "$ROOT/package.json" ]; then
     # Scope: only flag if "docs" appears somewhere AND a "scripts" key exists.
     if grep -q '"scripts"' "$ROOT/package.json" 2>/dev/null \
-       && grep -Eq '(^|[[:space:]"=/])docs(/|[[:space:]]|"|$)' "$ROOT/package.json" 2>/dev/null; then
+       && grep -Eq '(^|[[:space:]"=/])'"$DOCS_RE"'(/|[[:space:]]|"|$)' "$ROOT/package.json" 2>/dev/null; then
       echo "Signal 2: package.json references docs/ ($ROOT/package.json)"
       return 0
     fi
@@ -153,9 +159,10 @@ check_build_targets() {
   if [ -f "$ROOT/pyproject.toml" ]; then
     # Scope: only inside a [tool.*] or build-system section. Approximate
     # with "any 'docs' reference under a [tool" header" — read line-by-line.
-    awk '
+    DOCS_RE="$DOCS_RE" awk '
+      BEGIN { d = ENVIRON["DOCS_RE"] }
       /^\[/ { in_tool = ($0 ~ /^\[tool\./ || $0 ~ /^\[build-system\]/) }
-      in_tool && /(^|[ \t"=/])docs([ \t/"]|$)/ { found = 1 }
+      in_tool && $0 ~ ("(^|[ \t\"=/])" d "([ \t/\"]|$)") { found = 1 }
       END { exit found ? 0 : 1 }
     ' "$ROOT/pyproject.toml" 2>/dev/null && {
       echo "Signal 2: pyproject.toml [tool.*] references docs/ ($ROOT/pyproject.toml)"
