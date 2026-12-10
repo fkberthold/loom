@@ -109,10 +109,11 @@ bd list -n 1
 ```
 
 **Step 5 — base freshness.** The branch base must match the tip of the
-default branch — and that tip is the **remote's**, not the local ref's.
-A local `main` is a CACHE: it only moves when somebody fetches, so it can
-trail `origin/main` by days (loom-vlb9). Fetch first, then read three
-SHAs. **All three must be identical**; any difference is STALE.
+default branch. Two refs name that tip, and **either can be ahead**. A
+local `main` is a CACHE that only moves when somebody fetches, so it can
+trail `origin/main` by days (loom-vlb9). It can also LEAD it, when
+merges sit unpushed (loom-jaod). Fetch first, then read the two tips,
+ask git which one is the descendant, and read the merge-bases.
 
 ```bash
 git fetch origin
@@ -127,33 +128,61 @@ git rev-parse main
 ```
 
 ```bash
+git merge-base --is-ancestor main origin/main
+```
+
+```bash
+git merge-base --is-ancestor origin/main main
+```
+
+```bash
 git merge-base HEAD main
 ```
 
-Read the three outputs and compare them yourself — the comparison is the
-agent's job, not the shell's:
+```bash
+git merge-base HEAD origin/main
+```
 
-- **All three identical** → fresh. Proceed.
-- **`origin/main` differs from `main`** → the LOCAL REF is stale, whatever
-  the merge-base says. Treat `origin/main` as the authoritative tip:
-  rebase onto it, and use `origin/main` in place of `main` for the rest
-  of the session — including the leak check. Say so in your report; a
-  worker cannot fast-forward local `main` from inside a linked worktree
-  (it is checked out in the main worktree), so refreshing it is central's
-  move, not yours.
-- **`merge-base` differs from `origin/main`** → the branch base is stale.
-  Rebase, then re-run the three reads to confirm they now agree.
+Each `--is-ancestor` call exits 0 for yes and 1 for no. Read the outputs
+and compare them yourself. The comparison is the agent's job, not the
+shell's:
+
+- **The two tips are identical.** Both refs agree, so the tip is that
+  SHA. Fresh when `merge-base HEAD main` equals it. Proceed.
+- **`main` is an ancestor of `origin/main`.** The local ref trails. The
+  descendant is `origin/main`. Rebase onto it, and use `origin/main` in
+  place of `main` for the rest of the session, including the leak
+  check. Say so in your report. A worker can't fast-forward local `main`
+  from inside a linked worktree (it is checked out in the main
+  worktree), so refreshing it is central's move.
+- **`origin/main` is an ancestor of `main`.** The local `main` leads, with
+  merges nobody has pushed. The descendant is `main`. Rebase onto
+  `main`, and keep `main` for the leak check. `origin/main` here is an
+  ancestor of your base, so a rebase onto it would drop the unpushed
+  merges your bead may depend on.
+- **Neither is an ancestor of the other.** The refs diverged. Stop and
+  report. Central picks the tip.
+
+The base is stale when the `merge-base` against the descendant ref
+differs from that ref's SHA. Rebase onto the descendant, then re-run the
+reads to confirm.
 
 ```bash
 git rebase origin/main
 ```
 
-**The solo case — no remote configured.** `git fetch origin` errors and
+When local `main` is the descendant, the same step reads:
+
+```bash
+git rebase main
+```
+
+**The solo case: no remote configured.** `git fetch origin` errors and
 `git rev-parse origin/main` reports an unknown revision. That is not a
-failure (the loom-hsb solo-workspace precedent): with no remote there is
-no fresher tip to be had, so the local ref IS ground truth. Fall back to
-comparing the remaining two SHAs — `main` against `merge-base` — and say
-in your report that the remote comparison was unavailable.
+failure (the loom-hsb solo-workspace precedent). With no remote there is
+no fresher tip to be had, so the local ref IS ground truth. Skip both
+`--is-ancestor` calls, compare `main` against `merge-base HEAD main`,
+and say in your report that the remote comparison was unavailable.
 
 (Use `scripts/loom-rebase-worktree origin/main` instead of a plain
 rebase when untracked WIP from a prior crash needs preserving; see
@@ -565,8 +594,8 @@ local `main` trailing, use the remote form for the rest of the session:
 git diff --stat origin/main HEAD
 ```
 
-**Pre-flight smoke test** (battery step 5 — four separate calls, whose
-SHAs the worker compares; then the remediation):
+**Pre-flight smoke test** (battery step 5, seven separate calls whose
+outputs the worker compares, then the remediation):
 
 ```bash
 git fetch origin
@@ -581,16 +610,36 @@ git rev-parse main
 ```
 
 ```bash
+git merge-base --is-ancestor main origin/main
+```
+
+```bash
+git merge-base --is-ancestor origin/main main
+```
+
+```bash
 git merge-base HEAD main
 ```
 
-All three SHAs must be identical. If `origin/main` differs from `main`,
-the local ref is stale and `origin/main` is the authoritative tip; if
-`merge-base` differs from `origin/main`, the branch base is stale. Either
-way, rebase onto the remote tip and re-read to confirm:
+```bash
+git merge-base HEAD origin/main
+```
+
+Whichever of `main` and `origin/main` is the descendant is the tip. If
+`main` is an ancestor of `origin/main`, the local ref is stale. If
+`origin/main` is an ancestor of `main`, the local ref leads and is the
+right tip. If neither is, stop and report. When the merge-base against
+the tip differs from the tip, the branch base is stale. Either way,
+rebase onto the descendant and re-read to confirm:
 
 ```bash
 git rebase origin/main
+```
+
+or, when local `main` is the descendant:
+
+```bash
+git rebase main
 ```
 
 For an empty branch the rebase fast-forwards the branch tip; for a

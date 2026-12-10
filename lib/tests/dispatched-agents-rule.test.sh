@@ -646,6 +646,31 @@ assert_contains "brief authors may only claim isolation the dispatch requested" 
 assert_contains "cites loom-fl2f" 'loom-fl2f'
 
 # =====================================================================
+# 14. Step 5 compares main and origin/main by ancestry (loom-jaod)
+# =====================================================================
+#
+# INVARIANT: battery step 5 rebases onto whichever of main and
+# origin/main is the descendant, never onto an ancestor of the branch
+# base. A local main can LEAD the remote (unpushed merges) as well as
+# trail it, so naming origin/main authoritative unconditionally points
+# the wrong way in the leading case.
+
+echo "==> Step 5 ancestry comparison (loom-jaod)"
+assert_contains "step 5 asks whether main is an ancestor of origin/main" \
+  '^git merge-base --is-ancestor main origin/main$'
+assert_contains "step 5 asks the reverse, origin/main an ancestor of main" \
+  '^git merge-base --is-ancestor origin/main main$'
+assert_contains "step 5 rebases onto the descendant ref" \
+  'descendant'
+assert_contains "step 5 names the case where local main leads the remote" \
+  'local .?main.? (can )?leads?|main leads'
+assert_contains "step 5 has a rebase onto local main for the leading case" \
+  '^git rebase main$'
+assert_not_contains "step 5 no longer names origin/main authoritative unconditionally" \
+  'Treat `origin/main` as the authoritative tip'
+assert_contains "cites loom-jaod" 'loom-jaod'
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo
