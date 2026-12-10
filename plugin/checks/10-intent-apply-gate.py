@@ -2,7 +2,7 @@
 # check: intent-apply-gate
 # event: PreToolUse
 # tools: Edit|Write|MultiEdit|Bash
-# match: path *.claude/requirements.yaml
+# match: path *.claude/requirements.yaml command (?i)requirements|\.claude|[*?{\[$`]|\w["'\\]\w
 # fail: closed
 # reason: No requirement goes active without the owner's reply on that item.
 # added: 2026-11-29, intent layer phase 1
@@ -133,7 +133,7 @@ def inspect(payload):
         cwd = os.getcwd()
     worker = bool(payload.get("agent_id"))
     if tool == "Bash":
-        line = gate.bash_line(inp.get("command"))
+        line = gate.bash_line(inp.get("command"), cwd=cwd)
         if line:
             raise Deny(WORKER if worker else line)
         return

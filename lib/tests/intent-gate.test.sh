@@ -261,6 +261,25 @@ for cmd in "ls .claude/requirements.yaml | echo \"\$(xargs rm)\"" \
   check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
+echo "bash_globs_braces_case_cd_and_variables_refused"
+for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
+           $'cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF' \
+           $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
+           "echo x > .claude/REQUIREMENTS.yaml" \
+           $'cat <<EOF >$OUT\nx\nEOF' \
+           $'cat <<EOF >"$(echo x)"\nx\nEOF' \
+           "cd .claude && rm requirements.yaml" \
+           "a=.claude/requirements; rm \$a.yaml"; do
+  run "$(bash_payload "$cmd")"
+  check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
+done
+
+echo "bash_ordinary_paths_allowed"
+for cmd in "cd .claude && ls" "cat .claude/settings.json" "git status"; do
+  run "$(bash_payload "$cmd")"
+  check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+done
+
 echo "bash_prose_naming_the_record_allowed"
 for cmd in 'bd update loom-x --notes "Batch 2 landed in .claude/requirements.yaml"' \
            'echo "next: edit .claude/requirements.yaml"' \

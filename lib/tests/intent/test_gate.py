@@ -1068,6 +1068,77 @@ class GateTest(unittest.TestCase):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
 
+class PathFormsTest(unittest.TestCase):
+    """loom-6518.10. Globs, braces, case, a cd into .claude and $-built paths."""
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, "repo")
+        os.makedirs(os.path.join(self.repo, ".git"))
+        os.makedirs(os.path.join(self.repo, ".claude"))
+        with open(os.path.join(self.repo, ".claude", "requirements.yaml"), "w") as f:
+            f.write("project: demo\n")
+        self.bare = os.path.join(self.tmp, "bare")
+        os.makedirs(os.path.join(self.bare, ".git"))
+
+    def test_bead_forms_denied(self):
+        R = self.repo
+        for bad in ("cat <<EOF > .claude/req*.yaml\nx\nEOF",
+                    "cat <<EOF > .claude/{requirements,x}.yaml\nx\nEOF",
+                    "cd .claude && cat <<EOF > r*.yaml\nx\nEOF",
+                    "echo x > .claude/REQUIREMENTS.yaml",
+                    "cat <<EOF >$OUT\nx\nEOF", 'cat <<EOF >"$(echo x)"\nx\nEOF',
+                    "cd .claude && rm requirements.yaml",
+                    "a=.claude/requirements; rm $a.yaml",
+                    "rm .claude/*", "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",
+                    "cd .claude && sed -i s/a/b/ r?quirements.yaml",
+                    "rm .Claude/Requirements.YAML", "ls $a.yaml | xargs rm",
+                    "cp x .claude/requirements.yam[l]", "cp x .claude/{a,b,r}*",
+                    "cd /tmp; cd " + R + "/.claude && rm r*", "rm " + R + "/.claude/r*",
+                    "bash -c 'rm .claude/r*.yaml'", "cd .claude/../.claude && rm *",
+                    "cd $D && rm r*.yaml", "cd ~/x && rm r*.yaml", "cd && rm .claude/*",
+                    "truncate -s0 .claude/R*", 'rm "${a}.yaml"', "rm `echo x`",
+                    "rm $(echo x)", "echo x > $(echo y)", "echo x > `echo y`",
+                    "echo x 2>$LOG", "cat <<EOF > $OUT\nx\nEOF", "sed -i 1d $F",
+                    "sed -e 's/$/x/' -i $F", "cat x | tee $OUT"):
+            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
+        inside = os.path.join(R, ".claude")
+        for bad in ("rm r*.yaml", "rm *", "sed -i s/a/b/ *.yaml", "echo x > R*"):
+            self.assertEqual(gate.bash_line(bad, cwd=inside), BASH_DENY, bad)
+
+    def test_steering_variables_with_the_record_denied(self):
+        F = ".claude/requirements.yaml"
+        for bad in ("export GIT_EXTERNAL_DIFF=x; git diff " + F, "GIT_PAGER=sh; git log " + F,
+                    "export PAGER; cat " + F, "LESSOPEN='|x %s'; cat " + F,
+                    "export LESSKEYIN=k; cat " + F, "GIT_CONFIG_GLOBAL=g; git diff " + F,
+                    "PATH=.:$PATH; cat " + F, "declare -x PATH=.; cat " + F,
+                    "git config diff.external x; git diff " + F,
+                    "git -C . config core.pager sh && git log " + F,
+                    "env GIT_PAGER=sh git log " + F):
+            self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
+        for ok in ("GIT_PAGER=cat git diff " + F, "export PAGER=less; git status",
+                   "git config user.name"):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.repo), ok)
+
+    def test_ordinary_commands_pass(self):
+        R = self.repo
+        for ok in ("cd .claude && ls", "cat .claude/settings.json", "rm -rf build/*",
+                   "rm *.pyc", "ls .claude/*", "cat .claude/req*.yaml",
+                   "cd .claude && cat r*.yaml", "echo $HOME", "git status",
+                   "cd lib && rm *.tmp", "cp a b", "cd .claude && ls *.md",
+                   "sed -i 's/$/x/' notes.txt", "grep 'req.*' notes.txt",
+                   "rm .claude/*.json", "echo hi > out.txt", "[ -f x ] && echo y",
+                   "sed -n '$p' notes.txt", "awk '{print $1}' notes.txt",
+                   "echo $HOME 2>&1 >/dev/null", "cd $D && make", "cat <<EOF\n$HOME\nEOF",
+                   "rm x && echo $(date)", "cat $F > out.txt"):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+        # $-built paths only deny in a repo that has a record.
+        for ok in ("echo x > $OUT", "rm $a.yaml", "cat <<EOF >$OUT\nx\nEOF"):
+            self.assertIsNone(gate.bash_line(ok, cwd=self.bare), ok)
+            self.assertEqual(gate.bash_line(ok, cwd=R), BASH_DENY, ok)
+
+
 class ArithmeticTest(unittest.TestCase):
     """A `$((` counts as arithmetic only when it closes with `))` (fourth review)."""
 

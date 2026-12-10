@@ -7,6 +7,7 @@ It also checks that each new item, or one whose anchor or source changed,
 quotes words the owner typed. It never re-checks structure, since the checker
 does that at commit time.
 """
+import fnmatch
 import os
 import re
 import sys
@@ -156,10 +157,279 @@ def after_text(tool_name, tool_input, current):
 
 # ----------------------------------------------------------------- bash_line
 
+# What a Bash check knows about where the call runs. dirs holds each folder
+# a relative path could resolve from, as a tuple of components, or None when
+# it can't be known. record is True when the call's repo holds a record.
+_CTX = {"dirs": [None], "record": True}
+GLOB = "*?[{"
+# A word that expands a variable or a substitution, so its value is unknown.
+VAR_REF = re.compile(r"\$[{(\w@*#?!-]|`")
+# Commands that write or remove a file they're given.
+WRITERS = ("rm", "mv", "cp", "tee", "truncate", "sed", "perl", "dd", "install", "ln",
+           "touch", "shred", "rsync", "patch", "ed", "ex", "unlink", "chmod", "chown",
+           "awk", "yq", "xargs")
+MAX_ALTS = 256
+
+
+def _braces(s):
+    """Bash brace expansion of s, or None past MAX_ALTS. A `{a..b}` becomes `*`."""
+    out = [""]
+    i, n = 0, len(s)
+    while i < n:
+        c = s[i]
+        if c != "{" or (i > 0 and s[i - 1] == "$"):
+            out = [o + c for o in out]
+            i += 1
+            continue
+        level, j, cuts = 0, i, []
+        while j < n:
+            if s[j] == "{":
+                level += 1
+            elif s[j] == "}":
+                level -= 1
+                if level == 0:
+                    break
+            elif s[j] == "," and level == 1:
+                cuts.append(j)
+            j += 1
+        if j >= n:
+            out = [o + s[i:] for o in out]
+            break
+        inner = s[i + 1:j]
+        if cuts:
+            edges = [i] + cuts + [j]
+            parts = []
+            for a, b in zip(edges, edges[1:]):
+                sub = _braces(s[a + 1:b])
+                if sub is None:
+                    return None
+                parts.extend(sub)
+        elif ".." in inner:
+            parts = ["*"]
+        else:
+            parts = ["{" + inner + "}"]
+        out = [o + p for o in out for p in parts]
+        if len(out) > MAX_ALTS:
+            return None
+        i = j + 1
+    return out
+
+
+def _resolve(start, comps):
+    """The last folder of start joined with comps, or None when unknown."""
+    stack = list(start) if start is not None else None
+    for c in comps:
+        if c in ("", "."):
+            continue
+        if "$" in c or "`" in c or c.startswith("~"):
+            return None
+        if c == "..":
+            if not stack:
+                return None
+            stack.pop()
+        elif stack is None:
+            stack = [c]
+        else:
+            stack.append(c)
+    if not stack:
+        return None if stack is None else ""
+    return stack[-1]
+
+
+def _glob_hit(a):
+    """True when glob path a could match the record from a folder in _CTX."""
+    parts = a.split("/")
+    base = parts[-1]
+    if "$" in base or "`" in base:
+        return True
+    if not fnmatch.fnmatchcase(RECORD, base):
+        return False
+    comps = parts[:-1]
+    starts = [()] if a.startswith("/") else _CTX["dirs"]
+    if comps and comps[0].startswith("~"):
+        return True
+    for start in starts:
+        last = _resolve(start, comps)
+        if last is None or fnmatch.fnmatchcase(".claude", last.lower()):
+            return True
+    return False
+
+
+def _could_name(tok):
+    """True when a glob or brace in tok could expand to the record's path."""
+    if not any(c in tok for c in GLOB):
+        return False
+    for piece in tok.lower().split():
+        if not any(c in piece for c in GLOB):
+            continue
+        alts = _braces(piece)
+        if alts is None:
+            return True
+        for a in alts:
+            if RECORD in a or (any(c in a for c in "*?[") and _glob_hit(a)):
+                return True
+    return False
+
+
 def _names_record(tok):
     # Any word holding the path names it, so code like
     # open(".claude/requirements.yaml","w") counts as well as a bare path.
-    return RECORD in tok
+    # Case doesn't matter, since a filesystem may fold it, and a glob or
+    # brace that could expand to the path counts too.
+    return RECORD in tok.lower() or _could_name(tok)
+
+
+def _record_near(cwd):
+    """True when a record sits in cwd's repo, or cwd is unknown."""
+    if not isinstance(cwd, str) or not cwd:
+        return True
+    d = os.path.abspath(cwd)
+    while True:
+        if os.path.isfile(os.path.join(d, ".claude", RECORD)):
+            return True
+        if os.path.exists(os.path.join(d, ".git")):
+            return False
+        up = os.path.dirname(d)
+        if up == d:
+            return False
+        d = up
+
+
+def _comps(path):
+    return tuple(c for c in os.path.normpath(path).lower().split("/") if c)
+
+
+def _after_cd(words, dirs):
+    """dirs plus where a `cd` in words leads. Old folders stay, to be safe."""
+    if not words or words[0] != "cd":
+        return dirs
+    args = [w for w in words[1:] if not w.startswith("-") or w == "-"]
+    new = []
+    for d in dirs:
+        if not args or args[0] == "-" or VAR_REF.search(args[0]) or any(
+                c in args[0] for c in GLOB) or args[0].startswith("~"):
+            new.append(None)
+        elif args[0].startswith("/"):
+            new.append(_comps(args[0]))
+        elif d is None:
+            new.append(None)
+        else:
+            stack = list(d)
+            for c in args[0].lower().split("/"):
+                if c in ("", "."):
+                    continue
+                if c != "..":
+                    stack.append(c)
+                elif stack:
+                    stack.pop()
+                else:
+                    stack = None
+                    break
+            new.append(tuple(stack) if stack is not None else None)
+    out = list(dirs)
+    for n in new:
+        if n not in out:
+            out.append(n)
+    return out
+
+
+# Variables that choose a program git or a reader runs. Setting one in a call
+# that names the record is refused, but a GIT_PAGER=cat prefix on git isn't.
+STEER_VAR = re.compile(r"(?:GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|LESS\w*|GIT_CONFIG\w*|PATH)(?:=|$)")
+DECLARE = ("export", "declare", "typeset", "readonly", "local", "env")
+
+
+def _steers(words):
+    """True when a command sets a steering variable or runs git config."""
+    if not words:
+        return False
+    if _assigns(words) and any(STEER_VAR.match(w) for w in words):
+        return True
+    if words[0] in DECLARE and any(STEER_VAR.match(w) for w in words[1:]):
+        return True
+    k = 0
+    while k < len(words) and ASSIGN.match(words[k]):
+        k += 1
+    rest = words[k:]
+    if rest[:1] == ["git"]:
+        i = 1
+        while i < len(rest) and (rest[i] in GIT_GLOBAL or rest[i] == "-C"):
+            i += 2 if rest[i] == "-C" else 1
+        return rest[i:i + 1] == ["config"]
+    return False
+
+
+SEQ_OPS = ("&&", "||", ";", "&", "\n", ";;")
+SCRIPTED = ("sed", "awk", "perl")
+
+
+def _dollar_write(marked):
+    """True when a writer and a $-built word share a list item.
+
+    A list item runs from one `;`, `&`, `&&`, `||` or newline to the next, so
+    a pipe or a substitution stays inside it. A sed, awk or perl script isn't
+    a path, so its `$` doesn't count."""
+    writer = dynamic = target = skip_in = False
+    start, scripted, pending, skip, prev = True, False, False, False, None
+    for t, op in marked:
+        if op:
+            subs = shellwords._split_op(t)
+            # A redirect whose target opens a substitution writes where it says.
+            if target and ("`" in subs or ("(" in subs and prev == "$")):
+                return True
+            target = False
+            if any(s in SEQ_OPS for s in subs):
+                if writer and dynamic:
+                    return True
+                writer = dynamic = False
+            if "`" in subs or ("(" in subs and prev == "$"):
+                dynamic = True
+            if subs and subs[-1] in shellwords.REDIRECT_OPS:
+                target = True
+                prev = t
+                continue
+            if subs and subs[-1] in shellwords.INPUT_OPS:
+                # The word after an input redirect is a file or a marker.
+                skip_in = True
+                prev = t
+                continue
+            start, scripted, pending, skip, prev = True, False, False, False, t
+            continue
+        if target:
+            # The word after a redirect is its target. A digit or - after >&
+            # copies a descriptor.
+            target = False
+            if t == "$" or VAR_REF.search(t):
+                if t != "$":
+                    return True
+                prev = t
+                target = True
+                continue
+            prev = t
+            continue
+        prev = t
+        if skip_in:
+            skip_in = False
+            continue
+        if start:
+            if ASSIGN.match(t):
+                continue
+            start = False
+            writer = writer or t in WRITERS
+            scripted = pending = t in SCRIPTED
+            continue
+        if skip:
+            skip = pending = False
+            continue
+        if scripted and t in ("-e", "--expression", "-f"):
+            skip = True
+            continue
+        if pending and not t.startswith("-"):
+            pending = False
+            continue
+        if VAR_REF.search(t):
+            dynamic = True
+    return writer and dynamic
 
 
 def _yq_ok(args):
@@ -378,8 +648,13 @@ def _inners_deny(text, depth, strict):
     return any(_check(inner, depth + 1, strict) for inner in inners)
 
 
-def bash_line(command, depth=0):
-    """The deny line for a Bash command that names the record, or None."""
+def bash_line(command, depth=0, cwd=None):
+    """The deny line for a Bash command that names the record, or None.
+
+    cwd is the call's folder. Without it, relative globs and $-built paths
+    are judged as though they could reach the record."""
+    _CTX["dirs"] = [_comps(cwd) if isinstance(cwd, str) and cwd else None]
+    _CTX["record"] = _record_near(cwd)
     return _check(command, depth, False)
 
 
@@ -410,14 +685,31 @@ def _check(command, depth, strict):
         chains = shellwords.chains(marked)
     except (ValueError, RecursionError):
         return BASH_DENY
-    named = [any(_names_record(w) for words, _ in chain for w in words) for chain in chains]
+    # A relative name after `cd` resolves from the new folder too, so each
+    # chain is judged from every folder the call could be in by then.
+    dirs_at, named = [], []
+    for chain in chains:
+        dirs_at.append(list(_CTX["dirs"]))
+        named.append(any(_names_record(w) for words, _ in chain for w in words))
+        for words, _ in chain:
+            _CTX["dirs"] = _after_cd(words, _CTX["dirs"])
+    # A path built from a variable or a substitution could be the record's,
+    # so in a repo with a record, a redirect to one or a writer given one
+    # is refused.
+    if _CTX["record"] and _dollar_write(marked):
+        return BASH_DENY
+    # A call that names the record can't also change what git or a reader
+    # runs, since that would turn a read into a write.
+    if any(named) and any(_steers(words) for chain in chains for words, _ in chain):
+        return BASH_DENY
     # A variable set from the record can carry its path to any later command
     # in the call, so the whole call is held to the allowlist.
     if any(_assigns(words) for chain, hit in zip(chains, named) if hit for words, _ in chain):
         strict = True
-    for chain, hit in zip(chains, named):
+    for chain, hit, dirs in zip(chains, named, dirs_at):
         if not (hit or strict):
             continue
+        _CTX["dirs"] = dirs
         for words, redirect in chain:
             if redirect or (words and not _allowed(_loose(words) if strict else words)):
                 return BASH_DENY

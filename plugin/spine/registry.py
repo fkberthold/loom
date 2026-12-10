@@ -31,6 +31,9 @@ class Check:
     reason: str
     added: str
     priority: Optional[int]
+    # A `path <glob> command <regex>` match tests Bash with the regex and
+    # every other tool with the glob.
+    match_command: Optional[str] = None
 
 
 class HeaderError(Exception):
@@ -94,7 +97,7 @@ def parse_header(path):
             priority = int(f["priority"])
         except ValueError:
             raise HeaderError(path, "field priority must be an integer")
-    kind = value = None
+    kind = value = command = None
     if "match" in f and not f["match"]:
         raise HeaderError(path, "field match is empty")
     if f.get("match"):
@@ -104,13 +107,18 @@ def parse_header(path):
         if kind not in ("path", "command") or not value:
             raise HeaderError(
                 path, "field match must be 'path <glob>' or 'command <regex>'")
-        if kind == "command":
+        if kind == "path" and " command " in " " + value:
+            value, command = (v.strip() for v in (" " + value).split(" command ", 1))
+            if not value or not command:
+                raise HeaderError(
+                    path, "field match must be 'path <glob> command <regex>'")
+        if kind == "command" or command:
             try:
-                re.compile(value)
+                re.compile(command or value)
             except re.error as e:
                 raise HeaderError(path, "field match is not a regex: %s" % e)
     return Check(f["check"], path, event, tools, kind, value, f["fail"],
-                 f["reason"], f["added"], priority)
+                 f["reason"], f["added"], priority, command)
 
 
 def load(checks_dir, event):
@@ -169,6 +177,9 @@ def matches(check, payload, root):
         return False
     if check.match_kind is None:
         return True
+    if check.match_command and name == "Bash":
+        cmd = (payload.get("tool_input") or {}).get("command")
+        return isinstance(cmd, str) and re.search(check.match_command, cmd) is not None
     if check.match_kind == "command":
         if name != "Bash":
             return False

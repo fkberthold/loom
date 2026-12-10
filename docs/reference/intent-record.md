@@ -171,7 +171,13 @@ The newest showing counts, so a reply from before the text last changed doesn't.
 
 ### Bash commands
 
-A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts.
+A Bash command can read the record or stage it. Anything else that names it is refused, with a line saying to use Edit or Write. The gate reads the command with shell quoting rules (`plugin/spine/shellwords.py`, built on Python's `shlex`). It splits it into simple commands at `;`, `&`, `|`, parentheses, backticks and newlines outside quotes. Any word that holds `requirements.yaml` names the record, so code like `open(".claude/requirements.yaml","w")` in a `python3 -c` string counts. Case doesn't matter, so `.claude/REQUIREMENTS.yaml` counts too.
+
+A glob or brace that could expand to the record names it too. `.claude/req*.yaml`, `.claude/{requirements,x}.yaml` and `.claude/*` all count. The gate judges a relative glob from the call's folder and from every folder a `cd` earlier in the call leads to. So `cd .claude && cat <<EOF > r*.yaml` counts. A `cd` it can't resolve, like `cd $D`, makes any glob whose last part could match count.
+
+The gate runs on any Bash command that holds `requirements` or `.claude` in any case, or a `*`, `?`, `[`, `{`, `$` or backtick, or a quote or backslash inside a word. Other commands never start it.
+
+When the command names the record, it's refused if it also sets `GIT_EXTERNAL_DIFF`, `GIT_PAGER`, `PAGER`, a `LESS` or `GIT_CONFIG` variable or `PATH`, or runs `git config`. A `GIT_PAGER=cat` prefix on `git` still passes.
 
 Simple commands that can feed each other form a chain. A chain ends at `;`, `&`, `&&`, `||` or a newline. These keep a chain together:
 
@@ -247,7 +253,9 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Only this session counts.** A batch answered in a session that ended gets shown again.
 
-**Indirect writes slip past.** A script that writes the record, a `cd` into `.claude` with a bare filename, a glob, or a variable all hide the path from the scan. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
+**It sees one Bash call at a time.** A variable or a folder set in an earlier call can't be seen. So in a repo with a record, any redirect to a `$`-built path, or any writer given one, is refused. That's `rm`, `mv`, `cp`, `tee`, `sed`, `truncate` and the like, plus `xargs`. In a repo without a record, those pass.
+
+**Indirect writes slip past.** A script that writes the record, or code that builds the path at run time, as in `python3 -c` string sums or a `base64 -d | sh`, hides the path from the scan. An interpreter given a `$`-built path isn't counted as a writer. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

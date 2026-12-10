@@ -130,6 +130,33 @@ class RegistryTest(unittest.TestCase):
                                "sed -i s/a/b/ '.claude/requirements.yaml'"}},
                 "/r"))
 
+    def test_path_plus_command_match(self):
+        # loom-6518.10. Bash goes by the regex, every other tool by the glob.
+        with tempfile.TemporaryDirectory() as d:
+            text = VALID.format(name="x").replace("# tools: Bash", "# tools: Bash|Edit").replace(
+                "# fail: open", "# match: path *.claude/r.yaml command (?i)\\.claude|[*$]\n"
+                "# fail: open")
+            c = registry.parse_header(write_check(d, "10-x.sh", text))
+            self.assertEqual((c.match_kind, c.match_value, c.match_command),
+                             ("path", "*.claude/r.yaml", "(?i)\\.claude|[*$]"))
+
+            def bash(cmd):
+                return registry.matches(c, {"tool_name": "Bash",
+                                            "tool_input": {"command": cmd}}, "/r")
+            self.assertTrue(bash("cd .CLAUDE && ls"))
+            self.assertTrue(bash("rm *"))
+            self.assertTrue(bash("echo > $OUT"))
+            self.assertFalse(bash("git status"))
+            self.assertTrue(registry.matches(c, {"tool_name": "Edit", "tool_input": {
+                "file_path": "/r/.claude/r.yaml"}}, "/r"))
+            self.assertFalse(registry.matches(c, {"tool_name": "Edit", "tool_input": {
+                "file_path": "/r/.claude/x.yaml"}}, "/r"))
+            for bad in ("path *.y command (", "path command x"):
+                t2 = VALID.format(name="x").replace("# fail: open",
+                                                    "# match: %s\n# fail: open" % bad)
+                with self.assertRaises(registry.HeaderError, msg=bad):
+                    registry.parse_header(write_check(d, "10-x.sh", t2))
+
     def test_bash_tokens_split_on_shell_punctuation(self):
         with tempfile.TemporaryDirectory() as d:
             text = VALID.format(name="x").replace(
