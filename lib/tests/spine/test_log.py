@@ -32,6 +32,17 @@ class RotationTest(unittest.TestCase):
         self.assertLessEqual(os.path.getsize(self.path + ".1"),
                              log.ROTATE_BYTES + record)
 
+    def test_second_rotation_replaces_the_first(self):
+        for i in range(40):
+            log.append("k", {"n": i, "pad": "x" * 60}, path=self.path)
+        self.assertFalse(os.path.exists(self.path + ".2"))
+        with open(self.path + ".1") as f:
+            first_kept = [int(line.split('"n": ')[1].split(",")[0]) for line in f]
+        # Four or more rotations happened, so .1 no longer holds record 0.
+        self.assertNotIn(0, first_kept)
+        got = [r["n"] for r in log.read("k", path=self.path)]
+        self.assertEqual(got, list(range(got[0], 40)))
+
     def test_default_limit(self):
         self.assertEqual(self.saved, 2_000_000)
 
