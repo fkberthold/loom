@@ -37,11 +37,14 @@ for f in "$dir"/*.test.sh; do
   ran=$((ran + 1))
   # </dev/null (loom-6kot): a hook test that never feeds its hook stdin
   # would block forever on `cat` when the caller's stdin is an open pipe.
+  file_start=$SECONDS
   if ! bash "$f" </dev/null; then
     fail=1
     failed_files+=("$f")
     echo "FAILED: $f" >&2           # kept verbatim — existing parsers rely on it
   fi
+  # Per-file elapsed seconds (loom-jw6j), so a slow file shows up here.
+  echo "script/test: $(basename "$f") $((SECONDS - file_start))s"
 done
 
 if [ "$ran" -eq 0 ]; then
@@ -60,9 +63,9 @@ fi
 # either stream self-sufficient; the stderr lines above are unchanged, so
 # this is purely additive.
 if [ "$fail" -eq 0 ]; then
-  echo "script/test: ran $ran test file(s); ALL GREEN"
+  echo "script/test: ran $ran test file(s); ALL GREEN in ${SECONDS}s"
 else
-  echo "script/test: ran $ran test file(s); FAILURES PRESENT (${#failed_files[@]} of $ran):"
+  echo "script/test: ran $ran test file(s); FAILURES PRESENT (${#failed_files[@]} of $ran) in ${SECONDS}s:"
   for f in "${failed_files[@]}"; do
     echo "  FAILED: $f"
   done

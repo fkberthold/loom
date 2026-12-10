@@ -136,6 +136,21 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+echo "==> functional: each file's result line carries elapsed seconds, and the total prints (loom-jw6j)"
+out="$(LOOM_TEST_DIR="$FIX/all_pass" "$SCRIPT_TEST" 2>&1 </dev/null)"
+if printf '%s\n' "$out" | grep -qE '^script/test: a\.test\.sh [0-9]+s$' \
+   && printf '%s\n' "$out" | grep -qE '^script/test: b\.test\.sh [0-9]+s$'; then
+  pass "each file prints a per-file elapsed line"
+else
+  fail "each file prints a per-file elapsed line" "$out"
+fi
+if printf '%s\n' "$out" | grep -qE 'ALL GREEN in [0-9]+s$'; then
+  pass "the final line carries the total elapsed seconds"
+else
+  fail "the final line carries the total elapsed seconds" "$out"
+fi
+
+# ---------------------------------------------------------------------------
 echo ""
 echo "==================================="
 echo "RESULTS: $passed passed, $failed failed"
