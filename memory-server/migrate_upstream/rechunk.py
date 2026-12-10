@@ -21,6 +21,7 @@ import argparse
 import collections
 import json
 import sqlite3
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -124,18 +125,62 @@ class ReadOnlyDrawers:
                                 "documents": [r[1] for r in rows]})()
 
 
+HUB_UNIT = "mempalace-hub.service"
+
+
+def hub_active(run=subprocess.run) -> bool:
+    """True when systemd reports the hub active, or when we can't tell."""
+    try:
+        out = run(["systemctl", "--user", "is-active", HUB_UNIT],
+                  capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return out.stdout.strip() not in ("inactive", "failed")
+
+
+def snapshot(palace: Path, dest: Path) -> None:
+    """Copy each sqlite file in ``palace`` to a new ``dest`` with sqlite's backup API.
+
+    The same method as deploy/mempalace-backup.sh. Sidecars like -wal files
+    and replica.json are left out, since a copy beside a live database would
+    give an inconsistent set.
+    """
+    dest.mkdir(parents=True)
+    for src in sorted(list(palace.glob("*.sqlite3")) + list(palace.glob("*.sqlite"))):
+        s = sqlite3.connect(src.as_uri() + "?mode=ro", uri=True, timeout=10)
+        d = sqlite3.connect(dest / src.name)
+        try:
+            s.backup(d)
+        finally:
+            d.close()
+            s.close()
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--palace", required=True, type=Path)
     p.add_argument("--apply", action="store_true")
     p.add_argument("--min-tail", type=int, default=MIN_TAIL)
+    p.add_argument("--snapshot-dir", type=Path,
+                   help="where --apply copies the sqlite files first "
+                        "(default ~/memory-archive/pre-rechunk-<UTC time>)")
     a = p.parse_args(argv)
     plan, stats = plan_tails(read_rows(a.palace), a.min_tail)
     print(f"plan: {stats['tails']} tails to fold, {stats['skipped_gap']} groups skipped for gaps")
     if not plan:
         return 0
     if a.apply:
-        # The hub must be stopped first: it holds the palace's writer lock.
+        # The hub holds the palace's writer lock while it runs, and a write
+        # under a running hub is the case this guard exists to stop.
+        if hub_active():
+            print(f"refusing --apply: {HUB_UNIT} is running or its state is unknown. "
+                  f"Stop it with `systemctl --user stop {HUB_UNIT}` and retry.",
+                  file=sys.stderr)
+            return 2
+        dest = a.snapshot_dir or Path.home() / "memory-archive" / (
+            "pre-rechunk-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+        snapshot(a.palace, dest)
+        print(f"snapshot: {dest}")
         from .load import _pin
         _pin("sqlite_exact", "minilm")
         from mempalace.palace import get_collection

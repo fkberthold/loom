@@ -1,5 +1,8 @@
 import os
+import shutil
 import sys
+import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -179,7 +182,7 @@ class RecallTest(unittest.TestCase):
         now = [0.0]
         calls = []
 
-        def fake_search(st, query, limit=10):
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0):
             now[0] += 3.0
             return [entry(i) for i in range(10)]
 
@@ -206,6 +209,68 @@ class RecallTest(unittest.TestCase):
         self.assertEqual(recall.wing_name("/home/u/repos/Reddit-Archiver"), "reddit_archiver")
         self.assertEqual(recall.wing_name("/home/u/repos/loom"), "loom")
         self.assertIsNone(recall.wing_name(""))
+
+    def _root(self, files):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        for rel, text in files.items():
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(text)
+        return root
+
+    def test_wing_for_root_reads_mempalace_yaml_first(self):
+        root = self._root({
+            "mempalace.yaml": "rooms:\n  - wing: nested\nwing: \"tla_puzzles\"  # set by hand\n",
+            ".claude/project-constitution.md": "---\nwing: from_constitution\n---\n"})
+        self.assertEqual(recall.wing_for_root(root), "tla_puzzles")
+
+    def test_wing_for_root_then_the_constitution_front_matter(self):
+        root = self._root({".claude/project-constitution.md":
+                           "---\nshell: {}\nwing: 'liza'\n---\nwing: prose_not_this\n"})
+        self.assertEqual(recall.wing_for_root(root), "liza")
+
+    def test_wing_for_root_ignores_prose_nesting_and_an_open_front_matter(self):
+        root = self._root({".claude/project-constitution.md": "---\nwing: open\n",
+                           "mempalace.yaml": "rooms:\n  wing: nested\n"})
+        self.assertEqual(recall.wing_for_root(root), recall.wing_name(root))
+
+    def test_recall_md_names_the_wing_overrides(self):
+        with open(os.path.join(ROOT, "plugin", "commands", "recall.md")) as f:
+            text = f.read()
+        self.assertIn("mempalace.yaml", text)
+        self.assertIn("constitution", text)
+
+    def test_recall_stays_inside_the_deadline_with_a_slow_hub(self):
+        fake = fakehub.FakeHub()
+        try:
+            fake.search_delay = 2.0
+            st = Status("ok", "", f"http://127.0.0.1:{fake.port}")
+            t0 = time.monotonic()
+            with self.assertRaises(HubError):
+                recall.recall(st, "q", "x", deadline_s=1.0, wing="")
+            took = time.monotonic() - t0
+        finally:
+            fake.stop()
+        self.assertLess(took, 1.0 + 0.25)
+
+    def test_wing_pass_timeout_leaves_room_for_one_kg_call(self):
+        now = [0.0]
+        timeouts = []
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0):
+            timeouts.append(timeout)
+            now[0] += 1.0
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            recall.recall(Status("ok", ""), "q", "x", deadline_s=4.0,
+                          clock=lambda: now[0], wing="loom")
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(timeouts, [3.0, 3.0 - recall.MIN_CALL_S])
 
     def test_home_wing_uses_the_main_checkout_not_the_worktree(self):
         # git's common dir is <main>/.git even inside a linked worktree.

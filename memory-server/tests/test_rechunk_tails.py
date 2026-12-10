@@ -1,6 +1,71 @@
 """loom-dbva: fold short tail chunks in a live palace into the chunk before."""
+import json
+import sqlite3
+
+from migrate_upstream import rechunk
 from migrate_upstream.rechunk import apply_plan, plan_tails
 from migrate_upstream.shape import MIN_TAIL
+
+
+def make_palace(tmp_path):
+    palace = tmp_path / "palace"
+    palace.mkdir()
+    con = sqlite3.connect(palace / "sqlite_exact.sqlite3")
+    con.execute("create table collections (id integer primary key, name text)")
+    con.execute("create table documents (collection_id int, id text, document text,"
+                " metadata_json text)")
+    con.execute("insert into collections values (1, 'mempalace_drawers')")
+    for rid, doc, meta in rows_fixture():
+        con.execute("insert into documents values (1, ?, ?, ?)", (rid, doc, json.dumps(meta)))
+    con.commit()
+    con.close()
+    return palace
+
+
+def test_apply_refuses_while_the_hub_runs(tmp_path, monkeypatch, capsys):
+    palace = make_palace(tmp_path)
+    monkeypatch.setattr(rechunk, "hub_active", lambda: True)
+    snaps = []
+    monkeypatch.setattr(rechunk, "snapshot", lambda *a: snaps.append(a))
+    rc = rechunk.main(["--palace", str(palace), "--apply",
+                       "--snapshot-dir", str(tmp_path / "snap")])
+    assert rc == 2 and snaps == []
+    assert "mempalace-hub" in capsys.readouterr().err
+
+
+def test_hub_active_reads_systemctl():
+    class Done:
+        def __init__(self, out):
+            self.stdout = out
+    assert rechunk.hub_active(run=lambda *a, **k: Done("active\n")) is True
+    assert rechunk.hub_active(run=lambda *a, **k: Done("inactive\n")) is False
+
+    def boom(*a, **k):
+        raise OSError("no systemctl")
+    # No systemctl means no way to know, so treat the hub as running.
+    assert rechunk.hub_active(run=boom) is True
+
+
+def test_snapshot_copies_each_sqlite_file(tmp_path):
+    palace = make_palace(tmp_path)
+    (palace / "replica.json").write_text("{}")
+    dest = tmp_path / "snap"
+    rechunk.snapshot(palace, dest)
+    assert sorted(p.name for p in dest.iterdir()) == ["sqlite_exact.sqlite3"]
+    con = sqlite3.connect(dest / "sqlite_exact.sqlite3")
+    assert con.execute("pragma quick_check").fetchone()[0] == "ok"
+    assert con.execute("select count(*) from documents").fetchone()[0] == len(rows_fixture())
+
+
+def test_snapshot_refuses_an_existing_dir(tmp_path):
+    palace = make_palace(tmp_path)
+    dest = tmp_path / "snap"
+    dest.mkdir()
+    try:
+        rechunk.snapshot(palace, dest)
+    except FileExistsError:
+        return
+    raise AssertionError("snapshot wrote into an existing dir")
 
 
 def chunk(pid, idx, text, **meta):

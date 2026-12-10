@@ -57,8 +57,51 @@ def wing_name(repo_root) -> Optional[str]:
     return base.lower().replace("-", "_") or None
 
 
+def _yaml_wing(lines) -> Optional[str]:
+    """The top-level `wing:` value, as lib/loom-wing-resolve.sh reads it.
+
+    Column 0 only, since an indented `wing:` belongs to something nested.
+    A trailing comment and matching quotes are stripped.
+    """
+    for line in lines:
+        if not line.startswith("wing:"):
+            continue
+        val = re.sub(r"\s+#.*$", "", line[len("wing:"):]).strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        return val or None
+    return None
+
+
+def _read_lines(path: str) -> Optional[list]:
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+
+def wing_for_root(root: str) -> Optional[str]:
+    """The repo's wing: mempalace.yaml, then the constitution, then the name.
+
+    The same order as lib/loom-wing-resolve.sh. Only the constitution's
+    front matter counts, and only when both fences are there.
+    """
+    lines = _read_lines(os.path.join(root, "mempalace.yaml"))
+    wing = _yaml_wing(lines) if lines else None
+    if wing:
+        return wing
+    lines = _read_lines(os.path.join(root, ".claude", "project-constitution.md"))
+    if lines and lines[0] == "---":
+        for end in range(1, len(lines)):
+            if lines[end].rstrip() == "---":
+                wing = _yaml_wing(lines[1:end])
+                break
+    return wing or wing_name(root)
+
+
 def home_wing(cwd: Optional[str] = None) -> Optional[str]:
-    """The session repo's wing, named for the main checkout, not a worktree.
+    """The session repo's wing, read from the main checkout, not a worktree.
 
     git's common dir is <main checkout>/.git from a linked worktree too.
     Returns None outside a git repo or when git isn't there.
@@ -72,7 +115,7 @@ def home_wing(cwd: Optional[str] = None) -> Optional[str]:
     common = out.stdout.strip()
     if out.returncode != 0 or not common:
         return None
-    return wing_name(os.path.dirname(os.path.normpath(common)))
+    return wing_for_root(os.path.dirname(os.path.normpath(common)))
 
 
 def merge(first: list, second: list) -> list:
@@ -163,14 +206,14 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
     WING_MIN_S left and a failure there keeps the global results.
     """
     start = clock()
-    results = search(st, query, 10)
+    results = search(st, query, 10, timeout=max(MIN_CALL_S, min(3.0, deadline_s)))
     if wing is None:
         wing = home_wing()
     remaining = deadline_s - (clock() - start)
     if wing and remaining >= WING_MIN_S:
         try:
             results = merge(results, search(st, query, 10, wing=wing,
-                                            timeout=min(3.0, remaining - MAX_CALL_S)))
+                                            timeout=min(3.0, remaining - MIN_CALL_S)))
         except HubError:
             pass
     entries = []
