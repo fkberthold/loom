@@ -86,7 +86,7 @@ set -uo pipefail
 
 usage() {
   cat >&2 <<'EOF'
-usage: loom-claim-provenance [--json] <transcript> [<transcript> ...]
+usage: loom-claim-provenance [--json] [--central] <transcript> [<transcript> ...]
 
 Reads each dispatched worker's FINAL report + tool calls out of its subagent
 transcript and checks claim provenance. FAILS (non-zero) on exactly two
@@ -96,6 +96,8 @@ succeeds, emitting every INFERRED claim as a worklist.
 
 <transcript>  agent-XXXX[.jsonl] basename, or a path to a transcript file
 --json        one JSON object per INFERRED claim (default: human table)
+--central     nudge mode for the main session transcript: print one line per
+              cited command with no matching tool call, always exit 0
 
 Env: LOOM_CLAIM_PROVENANCE_TRANSCRIPT_DIR
 EOF
@@ -111,11 +113,13 @@ fi
 # Arg parse. Mirrors loom-stage-spend: flags anywhere, positionals collected.
 # ----------------------------------------------------------------------
 JSON_OUT=0
+CENTRAL=0
 TOKENS=()
 
 for arg in "$@"; do
   case "$arg" in
     --json)    JSON_OUT=1 ;;
+    --central) CENTRAL=1 ;;
     -h|--help) usage ;;
     --*)
       echo "loom-claim-provenance: unknown flag '$arg'" >&2
@@ -429,21 +433,21 @@ split_arrow() {
 # ----------------------------------------------------------------------
 FAILED=0
 
-process_one() {
-  local file="$1"
-  local base
-  base="$(basename "$file")"
+nslots=0
+inf_claims=(); inf_forms=()
+miss_claims=(); miss_cmds=()
 
-  local report cmd_blob
-  report="$(jq -s -r "$REPORT_JQ" "$file" 2>/dev/null)"
-  cmd_blob="$(jq -s -r "$CMDS_JQ" "$file" 2>/dev/null)"
-
+# scan_report <report-text> <cmd-blob> — reads every slot in the report and
+# fills the globals nslots, inf_claims, inf_forms, miss_claims, miss_cmds.
+# Worker mode and --central mode share it, so both read slots identically.
+scan_report() {
+  local report="$1" cmd_blob="$2"
   LINES=()
   mapfile -t LINES <<<"$report"
 
-  local nslots=0
-  local inf_claims=() inf_forms=()
-  local miss_claims=() miss_cmds=()
+  nslots=0
+  inf_claims=(); inf_forms=()
+  miss_claims=(); miss_cmds=()
   local i k line payload claim form
   local in_fence=0 matched cand
 
@@ -510,6 +514,17 @@ process_one() {
       # resolved against the filesystem — F2 is command-only.
     done
   done
+}
+
+process_one() {
+  local file="$1"
+  local base i
+  base="$(basename "$file")"
+
+  local report cmd_blob
+  report="$(jq -s -r "$REPORT_JQ" "$file" 2>/dev/null)"
+  cmd_blob="$(jq -s -r "$CMDS_JQ" "$file" 2>/dev/null)"
+  scan_report "$report" "$cmd_blob"
 
   # --- F1: zero evidence slots of EITHER form -------------------------
   if [ "$nslots" -eq 0 ]; then
@@ -550,6 +565,49 @@ process_one() {
   fi
   return 0
 }
+
+# ----------------------------------------------------------------------
+# --central (loom-fr2i). A NUDGE over the MAIN session transcript, not a gate.
+# Central's final replies are the assistant records that carry text and no
+# tool_use block (a record with a tool call is mid-turn prose). The last 10 are
+# read. Only F2 is reported, one worklist line per cited command absent from
+# the session's tool calls. F1 does not apply (a reply with no claims is
+# fine) and INFERRED claims are not listed (they are already hedged). Output
+# goes to stdout as plain text. Exit is always 0 and an unreadable transcript
+# is silent, so a caller can print the output as session context.
+# ----------------------------------------------------------------------
+CENTRAL_REPLIES_JQ='
+  [ .[]
+    | select(.type == "assistant")
+    | (.message.content // []) as $c
+    | select(([ $c[]? | select(.type? == "tool_use") ] | length) == 0)
+    | [ $c[]? | select(.type? == "text") | (.text // "") ]
+    | select(length > 0)
+    | join("\n")
+  ] | .[-10:][] | tojson
+'
+
+process_central() {
+  local file="$1" cmd_blob reply line i
+  cmd_blob="$(jq -s -r "$CMDS_JQ" "$file" 2>/dev/null)" || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    reply="$(printf '%s' "$line" | jq -r . 2>/dev/null)"
+    scan_report "$reply" "$cmd_blob"
+    for (( i = 0; i < ${#miss_claims[@]}; i++ )); do
+      printf 'Provenance: a reply cited a command with no matching tool call: %s (claim: %s)\n' \
+        "${miss_cmds[$i]}" "${miss_claims[$i]:-none}"
+    done
+  done < <(jq -s -r "$CENTRAL_REPLIES_JQ" "$file" 2>/dev/null)
+  return 0
+}
+
+if [ "$CENTRAL" = "1" ]; then
+  for tok in "${TOKENS[@]}"; do
+    [ -f "$tok" ] && process_central "$tok"
+  done
+  exit 0
+fi
 
 for tok in "${TOKENS[@]}"; do
   f="$(resolve_file "$tok")"
