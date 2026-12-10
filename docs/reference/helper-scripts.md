@@ -98,7 +98,7 @@ annotations, and drops a leading `optional ` marker before comparing.
 |---|---|
 | Input | `bd ready --json` + `bd show <id> --json` per candidate (`jq`-parsed) |
 | Output | one PROPOSED WAVE per line on stdout — space-separated sorted bead IDs, only waves of size ≥ 2; empty stdout means no wave found |
-| Exit | always 0 — a DETECTOR, not a gate (loom's nudge-not-block design) |
+| Exit | 0 when it proposes waves, since it is a detector and not a gate (nudge-not-block). `--check-actual` exits 1 on overlap and 2 on a usage error |
 | Requires | `jq` (degrades silently to "no wave" if absent) |
 
 Before merging a wave, run `loom-fanout-detect --check-actual <branch> <branch>...`. It lists each branch's actual changed files and prints every pairwise overlap. It exits 1 on an overlap and 2 on a usage error (loom-4bvc).

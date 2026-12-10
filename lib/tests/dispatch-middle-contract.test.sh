@@ -141,6 +141,8 @@ assert_in "$SKILL_FILE" "names across-bead fan-out (loom-yb5)" \
   'across[- ]bead'
 assert_in "$SKILL_FILE" "cites loom-yb5 fan-out detector" \
   'loom-yb5|fan[- ]out'
+assert_in "$SKILL_FILE" "tells central to check-actual before merging a wave (loom-uptn)" \
+  'loom-fanout-detect --check-actual <branches>'
 
 # =====================================================================
 # 9. The command file is a disable-model-invocation pass-through door
