@@ -125,8 +125,8 @@ audit. This is a deliberately user-pulled workflow.
   resolve`. Each item copies a loom-owned file to a path loom owns,
   so the skill writes the `approve` decisions itself. The engine
   (`~/.claude/scripts/loom-drift-resolve`) refuses any write without
-  one, even when a human drives it by hand, so nothing is ever
-  auto-applied unapproved (see "Step 3.5 —
+  one, even when a human drives it by hand.
+  The flag never auto-applies an unapproved item (see "Step 3.5 —
   --apply-drift" below for the exact item-construction + apply
   procedure). Implies `--check=drift` if no other `--check=` was
   given. (loom-ig3p.4.)
