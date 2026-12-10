@@ -10,9 +10,9 @@
 #
 # Defense-in-depth chain (each successive layer is the safety net
 # for the prior):
-#   1. bd-preflight-docs-strict.sh    (bd close / bd preflight)
-#   2. pre-push-mkdocs-strict.sh      (this hook — git push)
-#   3. Deploy docs CI workflow         (origin / GitHub Actions)
+#   1. pre-push-mkdocs-strict.sh      (this hook, git push)
+#   2. Deploy docs CI workflow         (origin / GitHub Actions)
+# (loom-ltnw retired the close-time bd-preflight-docs-strict.sh layer.)
 #
 # This hook is intentionally permissive: rc=0 even on strict
 # failure. The dispatcher workflow MUST NOT be wedged by a transient

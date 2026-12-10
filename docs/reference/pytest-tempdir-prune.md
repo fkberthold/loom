@@ -1,88 +1,68 @@
-# pytest-tempdir-prune hook
+# pytest-tempdir-prune check
 
-> SessionStart housekeeping hook that prunes STALE, project-scoped
-> pytest temp dirs (`./tmp/pytest-of-*` older than 24h) so they stop
-> accumulating and eating drive space. Non-blocking; always exits 0.
+> A SessionStart check that deletes stale pytest temp folders (`<repo>/tmp/pytest-of-*` older than 24 hours) so they stop eating drive space. It prints nothing and never blocks.
+
+`plugin/checks/70-pytest-tempdir-prune.py` replaced `hooks/pytest-tempdir-prune.sh` in loom-ltnw. It runs on the spine dispatcher. See [The Loom plugin](loom-plugin.md) for the header format. It's a check of its own rather than a step in `memory-session`, since pruning has nothing to do with memory.
 
 ## Why this exists
 
-Closes loom-skxj. pytest writes each test run's temp tree under
-`<basetemp>/pytest-of-<user>/...`. Projects that point pytest's
-basetemp at `./tmp/` — or that simply collect temps there — end up
-with a `./tmp/pytest-of-<user>/` directory that nothing ever reaps.
-Origin: a project whose `./tmp/pytest-of-frank` had grown huge.
+Closes loom-skxj. pytest writes each run's temp tree under `<basetemp>/pytest-of-<user>/`. A project that points pytest's basetemp at `./tmp/` ends up with a `tmp/pytest-of-<user>/` folder that nothing reaps. Origin: a project whose `./tmp/pytest-of-frank` had grown huge.
 
-The fix ships **two complementary pieces**:
+Two pieces work together:
 
-- **PRUNE** (this hook) — a SessionStart sweep that removes the stale
-  accumulation for projects that have not adopted the retention config
-  yet, or for temps that predate it.
-- **PREVENT** (the durable root-cause fix) — pytest's own retention
-  config, documented [below](#prevent-the-durable-root-cause-fix). The
-  recommended posture is to adopt the retention config AND keep the
-  prune as a backstop sweep.
+- **PRUNE** (this check) sweeps the stale pile at session start.
+- **PREVENT** is pytest's own retention config, [below](#prevent-the-durable-root-cause-fix). Adopt it and keep the prune as a backstop.
 
-## What the hook prunes
+## Header
 
-On session start, for the current working directory:
-
-1. `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1` (literal "1") → exit 0 (no-op).
-2. No `./tmp/` directory → exit 0 (no-op).
-3. Otherwise, remove every entry that is **all** of:
-   - a **direct child** of the cwd-relative `./tmp/` (`-maxdepth 1`),
-   - whose basename matches **`pytest-of-*`** (`-name`),
-   - that is a **directory** (`-type d`),
-   - older than **24h** (`-mtime +1`).
-
-The single `find` it runs:
-
-```bash
-find ./tmp -maxdepth 1 -name 'pytest-of-*' -type d -mtime +1 -exec rm -rf {} +
+```
+# check: pytest-tempdir-prune
+# event: SessionStart
+# fail: open
+# priority: 70
 ```
 
-## Scope guard — why it cannot escape `./tmp/`
+## What the check prunes
 
-The scope is **strictly project-relative** and **deliberately narrow**.
-The hook never touches:
+At session start:
 
-| NOT touched | Why |
+1. `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1` (the literal `1`) does nothing.
+2. The repo is `LOOM_REPO_ROOT`, or the payload's cwd when the dispatcher didn't set one.
+3. No `tmp/` folder in the repo (or a `tmp` that's a symlink) does nothing.
+4. Otherwise it deletes every entry that is all of these:
+    - a direct child of `<repo>/tmp/`
+    - named `pytest-of-*`
+    - a real folder, not a symlink
+    - last modified more than 24 hours ago
+
+## Scope guard
+
+The check never touches:
+
+| Not touched | Why |
 |---|---|
-| `/tmp/pytest-of-$USER` and anything under the system `/tmp` | the `find` base is the relative `./tmp`, never `/tmp` — it is project-scoped, not machine-global |
-| `./pytest-of-*` sitting in the project root (outside `./tmp/`) | only `./tmp/`'s children are scanned |
-| `./tmp/keepme/`, `./tmp/notpytest`, any non-`pytest-of-*` sibling | excluded by `-name 'pytest-of-*'` (and `-type d`) |
-| `./tmp/sub/pytest-of-deep` (nested below a direct child) | excluded by `-maxdepth 1` — only direct children of `./tmp/` |
-| a fresh (`<24h`) `./tmp/pytest-of-*` from the current session | excluded by `-mtime +1`; the hook never races a just-started run |
+| the system `/tmp` | the base is always `<repo>/tmp` |
+| `pytest-of-*` in the repo root | only `tmp/`'s children are scanned |
+| any non-`pytest-of-*` sibling in `tmp/` | the name must match |
+| `tmp/sub/pytest-of-deep` | only direct children count |
+| a `pytest-of-*` symlink, or what it points at | symlinks are skipped |
+| a fresh `pytest-of-*` from a run under 24 hours old | the age test skips it |
 
-The relative `./tmp` base + `-maxdepth 1` together make it
-structurally impossible to reach the system `/tmp`, the project root,
-or any nested subtree. The fixture suite asserts each of these
-survivors explicitly (cases 4, 4b, 4c).
+`lib/tests/spine/test_check_pytest_tempdir_prune.py` asserts each survivor.
 
-## Posture — non-blocking, always exit 0
+## Posture
 
-This is a loom housekeeping hook (the same posture as
-`context-budget-sensor.sh` and `worktree-bg-inventory.sh`). It
-**NEVER blocks session start** and **NEVER emits blocking JSON**.
-Every path exits 0 — absent `./tmp`, no matches, opt-out, or a
-successful prune. A `find`/`rm` error (e.g. a permissions hiccup) is
-swallowed (fail-open) so it can never wedge a session.
+It never blocks session start and prints nothing. Any error leaves things as they are.
 
-## Opt-out
+## What changed from the hook
 
-```bash
-LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1
-```
+- The hook pruned `./tmp` relative to the cwd. The check uses the repo root.
+- The hook used `find -mtime +1`, which only matches past 48 hours. The check uses a true 24 hours.
+- The check skips symlinks explicitly.
 
-Per the loom-b1l literal-"1" convention: `=yes`, `=true`, `=0`,
-empty, and other truthy-looking values are all rejected — only the
-literal `1` opts out. Set it when a project intentionally retains its
-`./tmp/pytest-of-*` trees (e.g. for post-mortem inspection of an old
-failing run).
+## PREVENT: the durable root-cause fix
 
-## PREVENT — the durable root-cause fix
-
-The non-destructive root fix is **pytest's own retention config**.
-Downstream pytest projects should set, in `pyproject.toml`:
+The non-destructive fix is pytest's own retention config. Set this in `pyproject.toml`:
 
 ```toml
 [tool.pytest.ini_options]
@@ -90,33 +70,18 @@ tmp_path_retention_count = 1
 tmp_path_retention_policy = "failed"
 ```
 
-- `tmp_path_retention_count = 1` — keep only the most recent run's
-  temp tree per worker, not an unbounded pile.
-- `tmp_path_retention_policy = "failed"` — keep temps only for
-  **failed** runs (the ones worth inspecting); passing-run temps are
-  removed automatically.
+- `tmp_path_retention_count = 1` keeps only the most recent run's temp tree per worker.
+- `tmp_path_retention_policy = "failed"` keeps temps only for failed runs, the ones worth inspecting.
 
-Together these keep `./tmp/pytest-of-*` from accumulating in the first
-place, so the prune hook becomes a backstop rather than the primary
-defense. Adopting the retention config is the recommended complement
-to (not a replacement for) this hook: the config prevents new
-accumulation, the hook reaps anything that predates it or was written
-without it.
+Together these stop the pile from growing. The check reaps anything older.
 
 ## Files
 
-- Hook: `hooks/pytest-tempdir-prune.sh`
-- Tests: `lib/tests/pytest-tempdir-prune.test.sh` (13 fixture cases)
-- Registration: `settings.snippet.json` → `SessionStart` (wired into
-  `~/.claude/settings.json` by `install.sh`'s snippet merge; the hook
-  file itself is symlinked by install.sh's `hooks/*.sh` loop)
+- Check: `plugin/checks/70-pytest-tempdir-prune.py`
+- Tests: `lib/tests/spine/test_check_pytest_tempdir_prune.py` (run by `lib/tests/spine-unit.test.sh`)
 
 ## Lineage
 
 - Closes loom-skxj (feature)
-- Literal-"1" opt-out convention: loom-b1l / loom-0hi
-- Housekeeping-hook posture precedent: `worktree-bg-inventory.sh`
-  (loom-z3m.7), `context-budget-sensor.sh`
-- Possible follow-up: an `/audit-project` check that nudges downstream
-  pytest projects to adopt the retention config above (not in scope
-  for loom-skxj — PREVENT is kept at the doc level here).
+- Literal-`1` opt-out convention: loom-b1l, loom-0hi
+- Ported to a spine check: loom-ltnw

@@ -44,16 +44,8 @@ else
   failed=$((failed + 1))
 fi
 
-# Instance assertion for loom-tx7 specifically: the link in
-# edit-after-failure-guard.md must NOT point at a path outside docs/.
-target_file="docs/reference/hooks/edit-after-failure-guard.md"
-if grep -q '\.\./\.\./\.\./skills/' "$target_file"; then
-  echo "  FAIL: $target_file still contains \"../../../skills/\" link (out-of-docs target)"
-  failed=$((failed + 1))
-else
-  echo "  PASS: $target_file has no out-of-docs \"../../../skills/\" link"
-  passed=$((passed + 1))
-fi
+# The loom-tx7 instance assertion went with edit-after-failure-guard.md,
+# which loom-ltnw retired. The strict build above still covers the family.
 
 echo ""
 echo "Results: $passed passed, $failed failed"

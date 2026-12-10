@@ -1,39 +1,48 @@
 # Hooks
 
 Source: `hooks/*.sh` in this repository. Each `.sh` file is one hook
-script. Most are wired into Claude Code via `~/.claude/settings.json`
-— `hooks.PreToolUse` with a `Bash`,
-`Edit|Write|MultiEdit`, or `Skill` matcher, and `hooks.SessionStart` for
-`workflow-mode-onboarding.sh`. Two (`post-rewrite.sh`,
-`pre-push-mkdocs-strict.sh`) are git-native hooks installed into
-`.git/hooks/` rather than registered through settings.json. Header
-comments at the top of each script document the trigger, mode
-behaviour, and block strategy.
+script. Loom's Claude Code hooks moved into the plugin. The plugin's
+`plugin/hooks/hooks.json` registers one command,
+`plugin/spine/dispatch.py`, for PreToolUse, PostToolUse and
+SessionStart, and the dispatcher runs the checks in `plugin/checks/`.
+See [The Loom plugin](../loom-plugin.md#shipped-checks) for that list.
+`settings.snippet.json` registers no hooks since loom-ltnw.
+
+What's left here is mostly git-native. `post-rewrite.sh` and
+`pre-push-mkdocs-strict.sh` are installed into `.git/hooks/`.
+`bd-remember-guest-guard.sh` is a PreToolUse script that no settings
+layer registers. Header comments at the top of each script document
+the trigger and block strategy.
 
 | Field | Value |
 |---|---|
 | Source glob | `hooks/*.sh` |
-| Install target | `~/.claude/hooks/<name>.sh` (symlink) |
-| Registration file | `~/.claude/settings.json` |
+| Install target | `~/.claude/hooks/<name>.sh` (symlink), `.git/hooks/` for the git hooks |
+| Registration file | `plugin/hooks/hooks.json` for the spine, `.git/hooks/` for git |
 | Catalogue page | [all-hooks.md](all-hooks.md) |
 
 ## Inventory
 
 | Hook | Event | Matcher | Block strategy | Bypass |
 |---|---|---|---|---|
-| `bd-claim-research.sh` | PreToolUse | `Bash` cmd matches `bd update.*--claim` | Non-blocking (exit 0); advisory | Mode `light`/`off` silences |
-| `bd-preflight-docs-strict.sh` | PreToolUse | `Bash` cmd starts with `bd close` or `bd preflight`, cwd has `mkdocs.yml`, branch diff touches docs-relevant paths | Blocks (exit 2) in mode `full` with first WARNING/ERROR + hint; `light` → exit 0 with WARN | `LOOM_BD_PRECLOSE_STRICT_SKIP=1`; no `mkdocs.yml`; mode `off`; mkdocs absent |
-| `bd-remember-guest-guard.sh` | PreToolUse | `Bash` cmd matches `bd remember` | Blocks (exit 2) when guest mode + host bd | `loom guest off` |
-| `context-budget-sensor.sh` | PreToolUse | `Bash` (any cmd) | Non-blocking (always exit 0); classifies context high-water into green/yellow/red → writes `context_pressure` (statusline `CTX:Y`/`CTX:R`) + one-shot wrap-up nudge on tier escalation | `LOOM_CONTEXT_BUDGET_SENSOR_SKIP=1`; `jq` absent / no live transcript → silent exit 0 |
-| `dispatch-nudge.sh` | PreToolUse | `Edit\|Write\|MultiEdit` on a NUDGE-ELIGIBLE source/test file while a bead is in_progress and `workflow-state get dispatch` is empty | Non-blocking (always exit 0); emits `additionalContext` pointing at `/dispatch-middle`; memoized once-per-bead | `LOOM_DISPATCH_NUDGE_SKIP=1` |
-| `edit-after-failure-guard.sh` | PreToolUse | `Edit\|Write\|MultiEdit` when the LAST Bash result in the transcript tail showed a test/build failure and no test file has been edited since (loom-n1q: last-Bash-only TTL) | Blocks (exit 2) with TDD reminder when target is a non-test file | `<project>/.claude/no-edit-after-failure-guard` marker file (loom-n1q); `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1` env var (must be set before `claude` forks); target is itself a test file (auto-allow); git-merge CONFLICT output whitelisted (loom-n1q) |
-| `loom-drift-nudge.sh` | SessionStart | n/a | Non-blocking (always exit 0); for a loom-managed project (`.claude/workflow.json` OR an existing stamp) emits a one-time-per-session stderr nudge pointing at `/audit-project --apply-drift` in either of two states — **never synced** (no `.claude/.loom-sync` stamp at all, or a stamp carrying only `last_checked` with no `last_synced` record) or **stale** (stamped `last_synced` hash differs from loom's current `scripts/loom-convention-manifest` hash). Compares `last_synced` ONLY, so a read-only `/audit-project --check=` can never silence it (loom-uh4i); a legacy `hash=` stamp is grandfathered as `last_synced` | `LOOM_DRIFT_NUDGE_SKIP=1` (literal "1"); loom-managed by NEITHER signal → silent no-op; matching hash → silent; stamp with neither record → fail-open silent; subagent payloads skip |
-| `post-rewrite.sh` | git `post-rewrite` (rebase/amend) | n/a — invoked by git, not a tool matcher | Re-exports `.beads/issues.jsonl` from dolt + auto-commits to align jsonl to dolt (loom-yjo) | `LOOM_BD_POST_REWRITE_SKIP=1` (no-op); `LOOM_BD_POST_REWRITE_NO_COMMIT=1` (re-export, skip commit); detached HEAD / staged-changes / no `.beads/` all skip |
-| `pre-push-mkdocs-strict.sh` | git `pre-push` | push range touches `docs/`, `mkdocs.yml`, or `skills/` | WARN-only — never blocks; rc=0 even on strict failure (loom-kbo) | `LOOM_PRE_PUSH_MKDOCS_SKIP=1`; mkdocs absent (graceful skip) |
-| `pytest-tempdir-prune.sh` | SessionStart | n/a | Non-blocking (exit 0); prunes stale `./tmp/pytest-of-*` dirs older than 24h (project-scoped, `maxdepth 1`) | `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP=1` (literal "1"); no `./tmp/` → no-op |
-| `skill-redirect.sh` | PreToolUse | `Skill` call whose `tool_input.skill` is a mapped key (e.g. `superpowers:brainstorming`) in a `.beads/`-tracked project | Blocks (exit 2) naming the loom replacement (`beadpowers:brainstorming`) so the model re-picks | `LOOM_SKILL_REDIRECT_SKIP=1` (literal "1"); no `.beads/` dir |
-| `workflow-mode-onboarding.sh` | SessionStart | n/a | Non-blocking (exit 0) | Skipped silently outside beads workspaces; subagent payloads (loom-w58) and `LOOM_SUBAGENT_LEAN=1` (loom-b1l) also skip |
-| `worktree-bg-inventory.sh` | PreToolUse | `Bash` (any cmd) | Non-blocking (always exit 0); inventories orphan agent worktrees + leftover background procs → statusline `WT/BG:N` chip + nudge to `/cleanup-orphans` | `LOOM_WORKTREE_BG_INVENTORY_SKIP=1` |
+| `bd-remember-guest-guard.sh` | PreToolUse | `Bash` cmd matches `bd remember` | Blocks (exit 2) when guest mode + host bd. Not registered, so it doesn't run | `loom guest off` |
+| `post-rewrite.sh` | git `post-rewrite` (rebase/amend) | n/a (git invokes it, not a tool matcher) | Re-exports `.beads/issues.jsonl` from dolt and auto-commits to align jsonl to dolt (loom-yjo) | `LOOM_BD_POST_REWRITE_SKIP=1` (no-op), `LOOM_BD_POST_REWRITE_NO_COMMIT=1` (re-export, skip commit). Detached HEAD, staged changes or no `.beads/` all skip |
+| `pre-push-mkdocs-strict.sh` | git `pre-push` | push range touches `docs/`, `mkdocs.yml` or `skills/` | WARN-only, never blocks. rc=0 even on strict failure (loom-kbo) | `LOOM_PRE_PUSH_MKDOCS_SKIP=1`, or mkdocs absent (graceful skip) |
+
+## Where the retired hooks went (loom-ltnw)
+
+| Old hook | Now |
+|---|---|
+| `bd-claim-research.sh` | A bug-bead line in the `memory-claim` check |
+| `context-budget-sensor.sh` | The [context-budget](../context-budget-check.md) check |
+| `loom-drift-nudge.sh` | The conventions note in the `constitution-health` check. See [the drift detector](../convention-drift-detector.md#sessionstart-nudge) |
+| `pytest-tempdir-prune.sh` | The [pytest-tempdir-prune](../pytest-tempdir-prune.md) check |
+| `bd-preflight-docs-strict.sh` | Retired. `pre-push-mkdocs-strict.sh` and CI run `mkdocs --strict` |
+| `worktree-bg-inventory.sh` | Retired. Run `/cleanup-orphans` by hand |
+| `edit-after-failure-guard.sh` | Retired. The TDD branchpoint and worker dispatch cover it |
+| `dispatch-nudge.sh` | Retired. The dispatch-default convention carries the rule |
+| `skill-redirect.sh` | Retired. It contradicted `loom-process.md` |
+| `workflow-mode-onboarding.sh` | Retired. Nothing live wrote the mode it asked for |
 
 > **Not a PreToolUse hook, but related:** `scripts/bd-merge-driver.sh`
 > is a git **merge driver** (registered via `.gitattributes`
@@ -42,9 +51,6 @@ behaviour, and block strategy.
 > the authoritative dolt store on every `git merge` (loom-4um). It
 > composes with `post-rewrite.sh` (rebase/amend path). Dolt is the
 > source of truth for both. See [bd-state integrity](../bd-state-integrity.md).
-
-All hooks are mode-aware. Mode resolution is documented in
-[Installed files](../installed-files.md).
 
 ## Full text
 

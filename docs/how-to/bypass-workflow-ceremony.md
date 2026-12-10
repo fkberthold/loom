@@ -68,28 +68,19 @@ defaults to dispatch regardless of size. For a qualifying inline fix:
    ```bash
    ~/.claude/scripts/workflow-state set dispatch=inline:<reason>
    ```
-   Without this, the dispatch-nudge hook prompts when a RED→GREEN
-   bead is about to be worked inline.
+   No hook checks the field, so the record is the only trace of the
+   call.
 
 Going inline on a bead that fails any clause above is a deliberate
 override, not a freebie — record the reason and own it.
 
 ## Bypass a guard hook
 
-Each guard hook honors a literal-`1` environment-variable skip for
-the one intentional case it would otherwise block:
-
-| Guard | Bypass |
-|---|---|
-| dispatch-nudge (inline without a recorded reason) | `LOOM_DISPATCH_NUDGE_SKIP=1` |
-| edit-after-failure-guard (editing after a failing run) | `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1` |
-
-The skip must be the literal string `1` — `=yes`/`=true`/`=0`/empty
-are all rejected.
-
-For the edit-after-failure-guard, there is also an in-session marker
-escape: `touch .claude/no-edit-after-failure-guard` suppresses it for
-the rest of the session without setting an env var on every call.
+The guards are spine checks now, and none takes an env-var skip. When
+one blocks a call you mean to make, ask the owner. If they agree, they
+type `loom allow <check>`. See [The Loom plugin](../reference/loom-plugin.md).
+loom-ltnw retired the two hooks this section used to list,
+dispatch-nudge and edit-after-failure-guard.
 
 ## Skip the recipe for a spike
 

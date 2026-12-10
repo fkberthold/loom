@@ -49,7 +49,7 @@
 #
 # Lineage:
 #   loom-6m8 (original). loom-6mf7 made it sourceable and adopted it in
-#   hooks/bd-claim-research.sh. Cousin: the retired bd-close-capture
+#   hooks/bd-claim-research.sh, which loom-ltnw retired. Cousin: the retired bd-close-capture
 #   hook (same regex family, python-side; loom-27ft.1).
 
 # ---------------------------------------------------------------------------
@@ -162,8 +162,8 @@ bd_id_pattern() {
 # correct polarity for this lib's own caller, `bd_id_extract_main`
 # (audit-project Check 2a), which reports the candidates that do NOT
 # resolve — validating existence here would empty its dead-list. The
-# opposite-polarity caller, hooks/bd-claim-research.sh, resolves the
-# ambiguity against the tracker on its own side.
+# opposite-polarity caller was hooks/bd-claim-research.sh, which loom-ltnw
+# retired. Any future caller that wants live ids resolves them on its own side.
 BD_ID_TOKEN_START='(^|[^A-Za-z0-9._/-])'
 
 # bd_id_scan <prefix> — read stdin, emit every bead ID under <prefix>,

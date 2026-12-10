@@ -52,9 +52,8 @@
 # Why not the other shape (narrow the path list to what the generator
 # owns, derived from the generator)? The owned set is not cleanly
 # enumerable from outside: it is "every non-CURATED primitive across the
-# four navdirs", and two curated pages
-# (docs/reference/hooks/edit-after-failure-guard.md and
-# .../bd-preflight-docs-strict.md) live INSIDE a navdir. Deriving it
+# four navdirs", and curated pages can live INSIDE a navdir (two did
+# until loom-ltnw retired their hooks). Deriving it
 # exactly would mean re-implementing curated_page() in the test — the
 # very drift the bead wanted to avoid — and scripts/loom-docs-gen
 # exposes no path-enumeration mode to derive it from. The pre/post diff

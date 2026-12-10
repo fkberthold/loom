@@ -27,7 +27,7 @@ explicit user `/...` invocation triggers them.
 | `/check-loom-upstream` | User-typed | Read-only sweep of the project's `upstream:loom`-labeled beads against loom's closed beads; suggest-only |
 | `/check-upstream-prs` | User-typed (schedulable) | Sweeps `upstream:watch` beads, queries `gh` per PR, auto-closes MERGED watch-beads |
 | `/loom-upstream-gc` | User-typed | Interactive prune of stale `~/.loom/upstream/<owner>/<repo>/` clones; never auto-destructive |
-| `/cleanup-orphans` | User-typed | Lists + prunes orphan agent worktrees + leftover background bash processes (surfaced by the `worktree-bg-inventory` sensor's `WT/BG:N` statusline chip) |
+| `/cleanup-orphans` | User-typed | Lists + prunes orphan agent worktrees + leftover background bash processes, run by hand after a crashed or abandoned dispatch |
 | `/wrap-up` | User-typed | Close-time ritual; preflight + drawer/KG drafting + close + push |
 | `/audit-project [--apply-onboarding]` | User-typed (manual only) | `project-onboarder` subagent + interactive fix loop |
 | `/lineage <topic>` | User-typed | `bug-family-researcher` subagent |

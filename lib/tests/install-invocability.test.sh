@@ -52,7 +52,6 @@ mk_fixture_loom() {
   echo "# upstream" > "$dir/skills/upstream-a-bead/SKILL.md"
   echo "# agent" > "$dir/agents/sample-agent.md"
   echo "# command" > "$dir/commands/sample-command.md"
-  echo "stub" > "$dir/hooks/bd-claim-research.sh"
   cat >"$dir/settings.snippet.json" <<'JSON'
 {
   "_comment": "fixture",

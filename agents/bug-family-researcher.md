@@ -1,7 +1,7 @@
 ---
 name: bug-family-researcher
 description: |
-  Use when starting work on a bead (bug, feature, or refactor) to surface prior decisions in the same family BEFORE designing the fix. Returns a structured "prior art" report so the design can be informed by the project's canonical patterns instead of reinventing them. Triggers automatically on `bd update --claim` (via the bd-claim-research hook) and can be invoked directly with the title + symptom of any bead.
+  Use when starting work on a bead (bug, feature or refactor) to surface prior decisions in the same family BEFORE designing the fix. Returns a structured "prior art" report so the design can be informed by the project's canonical patterns instead of reinventing them. For a bug bead, the memory-claim check reminds central to dispatch it on `bd update --claim`, and it can be invoked directly with the title + symptom of any bead.
 
   Example: user says "Let's work on foo — classifier returns NULL_INTENT for compass directions"; main agent dispatches this subagent and receives a <400-word markdown report covering matching prior beads, related decision drawers, KG sibling-of triples, project tribal facts.
 model: inherit

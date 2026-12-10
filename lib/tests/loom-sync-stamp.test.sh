@@ -17,7 +17,8 @@
 # read-modify-write, the legacy hash=/date= migration rule, and the
 # audit-project + install.sh call sites. The end-to-end
 # "a check does not silence the nudge" assertion lives in
-# lib/tests/loom-drift-nudge.test.sh (cases Q-U), which owns the hook.
+# lib/tests/spine/test_check_convention_drift.py, which owns the reader
+# (plugin/checks/60-constitution-health.py since loom-ltnw).
 #
 # CRITICAL meta-recursion note: this test NEVER invokes install.sh
 # end-to-end (that would mutate this checkout's real ~/.claude/ +
@@ -217,7 +218,7 @@ rm -rf "$FIXTURE_F"
 # THE BUG: `/audit-project` re-stamped `.claude/.loom-sync`
 # unconditionally on EVERY invocation, including a read-only
 # `--check=...` run that applied nothing. Because
-# `hooks/loom-drift-nudge.sh` compares the stamped hash against loom's
+# `plugin/checks/60-constitution-health.py` compares the stamped hash against loom's
 # current one, merely LOOKING at a project marked it synced and silenced
 # the nudge — measured 2026-07-25 against ~/repos/liza_base, stamped with
 # a hash matching loom exactly while its CLAUDE.md and

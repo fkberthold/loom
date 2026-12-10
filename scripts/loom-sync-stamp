@@ -38,7 +38,7 @@
 # invocation. That conflated two genuinely different questions —
 # "when did anyone last LOOK at this project?" and "when did loom's
 # conventions last actually LAND in it?" — into one field. Since
-# hooks/loom-drift-nudge.sh compares that field against loom's current
+# plugin/checks/60-constitution-health.py compares that field against loom's current
 # hash, a read-only `--check=` run that applied nothing still marked
 # the project synced and silenced the nudge: the detector could be
 # quieted by LOOKING at it. Measured 2026-07-25 — ~/repos/liza_base
@@ -110,7 +110,7 @@
 #   grandfathered stamped-but-no-workflow.json shape. The legacy keys
 #   are CONSUMED by the migration (not re-emitted): carrying two
 #   representations of one fact is the conflation this change exists
-#   to remove. hooks/loom-drift-nudge.sh applies the same rule on the
+#   to remove. plugin/checks/60-constitution-health.py applies the same rule on the
 #   read side, so no downstream project needs any action.
 #
 # Run:  scripts/loom-sync-stamp [--synced] <target-dir> <hash> [date]

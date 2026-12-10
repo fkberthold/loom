@@ -26,12 +26,10 @@ follow these steps.
      Other shapes are reachable only through the router or by
      description-match auto-discovery.
 
-3. **Let the claim hook fire.** The recipe's phase A2 runs
-   `bd update <bead-id> --claim`. The PreToolUse hook
-   `bd-claim-research.sh` (in `full` mode) writes
-   `bead`/`activity`/`stage=claim` to the per-project state file and
-   reminds the agent to dispatch the bug-family-researcher subagent
-   (or the shape-appropriate equivalent).
+3. **Let the claim check fire.** The recipe's phase A2 runs
+   `bd update <bead-id> --claim`. The `memory-claim` spine check pulls
+   the bead's memory in. For a bug bead it also reminds the agent to
+   dispatch the bug-family-researcher subagent.
 
 4. **Isolate the work for non-trivial changes.** The recipe creates a
    worktree at `.worktrees/<bead>` on branch `frank/<bead>`. Skip
@@ -45,8 +43,7 @@ follow these steps.
    AND adds no new test** (pure docs/config/prose edits qualify).
    Record the choice in the state file — `dispatch=worker` for the
    default, or `dispatch=inline:<reason>` for a justified exception.
-   The dispatch-nudge hook prompts if a RED→GREEN bead is about to be
-   worked inline without a recorded reason. See
+   No hook checks the field, so the record is yours to keep. See
    [Run the dispatch-middle pipeline](./run-dispatch-middle.md).
 
 6. **Run the variable middle.** Unless the inline exception applies,

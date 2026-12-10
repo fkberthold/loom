@@ -18,8 +18,8 @@ anti-pattern is solved by construction: the implementation can only
 satisfy the public artifact, not a private intent.
 
 This is the **pull half** of loom's dispatch posture. The
-`dispatch-nudge` hook (loom-yb5) is the **push** — it pressures central
-toward dispatch. The push alone wasn't enough because dispatching used
+dispatch-default convention is the **push** (the `dispatch-nudge` hook,
+loom-yb5, did the pushing until loom-ltnw retired it). The push alone wasn't enough because dispatching used
 to mean write-a-brief + wait + verify + merge (high friction), so
 central kept defaulting to inline. `/dispatch-middle` is the
 friction-inversion lever: one invocation runs the whole middle, making
@@ -30,9 +30,7 @@ The **inline exception** still applies — a genuinely trivial change
 without a pipeline; see the "Dispatch discipline" section of
 `bead-lifecycle-shell`. There is no skip env var: dispatch-middle is a
 skill invoked by choice, not a hook that fires automatically, so it is
-declined by simply not invoking it. (The `dispatch-nudge` *hook* that
-points at it can be suppressed with `LOOM_DISPATCH_NUDGE_SKIP` — that is
-the push side, documented with the env-var catalogue, not this skill.)
+declined by simply not invoking it.
 
 Central — and only central — does the cwd-sensitive, bd-authoritative
 integration (verify + merge + close + capture) after the pipeline hands

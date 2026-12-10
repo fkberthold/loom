@@ -531,7 +531,7 @@ check event, and recording it keeps the "audited before the drift
 machinery existed" case from reading as a permanent gap. But a check
 is NOT a sync: **this step never writes the sync record**, and a
 read-only `--check=` run therefore **does NOT silence** the
-`hooks/loom-drift-nudge.sh` drift nudge.
+drift nudge in `plugin/checks/60-constitution-health.py`.
 
 **Two facts, not one (loom-uh4i).** The stamp originally carried a
 single `hash=`, rewritten unconditionally here on every invocation.
@@ -554,7 +554,7 @@ A LEGACY stamp carrying only `hash=` / `date=` is read as
 `last_synced` — under the old semantics that write happened at what
 was *called* a sync, and grandfathering it any other way would take
 every already-stamped project from silent to nudging overnight.
-`scripts/loom-sync-stamp` and `hooks/loom-drift-nudge.sh` apply the
+`scripts/loom-sync-stamp` and `plugin/checks/60-constitution-health.py` apply the
 same rule on the write and read sides, so no downstream project needs
 any action.
 

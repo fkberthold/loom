@@ -23,12 +23,14 @@
 #                                       # loom-z3m.9 — accumulated-context
 #                                       # budget tier read off the live
 #                                       # transcript usage high-water mark
-#                                       # by hooks/context-budget-sensor.sh
+#                                       # by the retired context-budget-sensor.
+#                                       # No writer since loom-ltnw.
 #     "orphan_pressure": <int>,         # loom-z3m.7 — count of orphan
 #                                       # agent worktrees (dead-pid lock) +
 #                                       # leftover background procs, written
-#                                       # by hooks/worktree-bg-inventory.sh;
-#                                       # rendered by statusline.sh as
+#                                       # by the retired worktree-bg-inventory
+#                                       # hook. No writer since loom-ltnw.
+#                                       # statusline.sh renders it as
 #                                       # WT:N/BG:M
 #     "updated":  "ISO-8601 UTC"
 #   }
@@ -197,9 +199,9 @@ workflow_state_set() {
         context_pressure)
           # Accumulated-context budget tier (loom-z3m.9). Latest-write-wins
           # string: green | yellow | red. Empty/null clears it. No counter
-          # side-effect (like stage_spend). Written by
-          # hooks/context-budget-sensor.sh off the live transcript usage
-          # high-water mark; rendered by statusline.sh as CTX:Y / CTX:R.
+          # side-effect (like stage_spend). The retired context-budget-sensor
+          # hook wrote it. No writer since loom-ltnw. statusline.sh still
+          # renders it as CTX:Y / CTX:R.
           if [ -z "$v" ] || [ "$v" = "null" ]; then
             jq_filter="$jq_filter | .context_pressure = null"
           else
@@ -210,9 +212,9 @@ workflow_state_set() {
         orphan_pressure)
           # Orphan-worktree + bg-proc count (loom-z3m.7). Integer-typed,
           # like parallel_candidates. Default to 0 when not a valid
-          # non-negative integer. Written by
-          # hooks/worktree-bg-inventory.sh; rendered by statusline.sh as
-          # WT:N/BG:M.
+          # non-negative integer. The retired worktree-bg-inventory hook
+          # wrote it. No writer since loom-ltnw. statusline.sh still
+          # renders it as WT:N/BG:M.
           if [[ "$v" =~ ^[0-9]+$ ]]; then
             jq_filter="$jq_filter | .orphan_pressure = (\$orphan_pressure | tonumber)"
             jq_args+=(--arg orphan_pressure "$v")

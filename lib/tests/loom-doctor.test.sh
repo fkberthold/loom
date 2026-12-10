@@ -202,7 +202,6 @@ cp "$LOOM_ROOT/install.sh" "$main/install.sh"
 chmod +x "$main/install.sh"
 mkdir -p "$main/skills/bugfix-a-bead" "$main/hooks"
 echo "stub" > "$main/skills/bugfix-a-bead/SKILL.md"
-echo "stub" > "$main/hooks/bd-claim-research.sh"
 echo '{}' > "$main/settings.snippet.json"
 (cd "$main" && git add . && git commit -q -m seed)
 

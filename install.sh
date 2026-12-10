@@ -251,7 +251,7 @@ if [ "${LOOM_INSTALL_FROM_WORKTREE:-0}" != "1" ]; then
 fi
 
 # Sanity check: are we in the loom repo?
-for required in skills/bugfix-a-bead/SKILL.md hooks/bd-claim-research.sh settings.snippet.json; do
+for required in skills/bugfix-a-bead/SKILL.md settings.snippet.json; do
   if [ ! -f "$LOOM_ROOT/$required" ]; then
     echo "[loom-install] ERROR: not in loom repo root (missing $required)" >&2
     exit 1
@@ -452,9 +452,8 @@ log "Linking hooks..."
 # `command -v bd || exit 0` guard on the PURELY-bd subset
 # (post-rewrite,
 # loom-svcj) is shipped as part of the source file, not templated here.
-# Hooks that also do non-bd work (pre-push-mkdocs-strict,
-# bd-preflight-docs-strict, edit-after-failure-guard)
-# deliberately do NOT carry that guard.
+# A hook that also does non-bd work (pre-push-mkdocs-strict)
+# deliberately does NOT carry that guard.
 for f in "$LOOM_ROOT"/hooks/*.sh; do
   name=$(basename "$f")
   install_link "hooks/$name" "hooks/$name"
@@ -818,18 +817,9 @@ fi
 log ""
 log "Install complete."
 log ""
-# Derive the expected PreToolUse-Bash hook count from the snippet so this
-# hint stays accurate as hooks are added (e.g. loom-z3m.7's
-# worktree-bg-inventory.sh) instead
-# of drifting against a hardcoded number. The new hook is symlinked by
-# the `hooks/*.sh` loop above and wired into the chain by the
-# settings.snippet.json merge; no per-hook install step is needed.
-# Falls back to "the" when jq is unavailable.
-BASH_HOOK_COUNT="the"
-if command -v jq >/dev/null 2>&1; then
-  BASH_HOOK_COUNT=$(jq '[.hooks.PreToolUse[] | select(.matcher=="Bash") | .hooks[]] | length' "$SNIPPET" 2>/dev/null || echo "the")
-fi
+# Loom's Claude Code hooks live in the plugin since loom-ltnw. The snippet
+# registers none, so the check is that the plugin is loaded.
 log "Next steps:"
-log "  1. Verify with: /hooks (in Claude Code) — should list $BASH_HOOK_COUNT PreToolUse Bash hooks + 1 SessionStart hook"
+log "  1. Verify with: loom status. A new session's context should open with a 'Loom:' status line"
 log "  2. Confirm status line in Claude Code TUI shows 'WORKFLOW: ...'"
 log "  3. For per-project setup, run /audit-project from inside a beads workspace"

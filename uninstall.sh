@@ -104,7 +104,7 @@ else
   log ""
   log "No settings.json.pre-loom.bak found — leaving settings.json as-is."
   log "If you want to remove loom's stanzas manually, edit ~/.claude/settings.json"
-  log "and remove: hooks.PreToolUse[matcher=Bash] entries pointing at \$HOME/.claude/hooks/{bd-*,git-push-bd-sync,workflow-mode-onboarding}.sh,"
+  log "and remove: any hooks entries pointing at \$HOME/.claude/hooks/*.sh,"
   log "hooks.SessionStart entry, statusLine, and the Bash(bd:*) + mcp__mempalace__* permissions."
 fi
 

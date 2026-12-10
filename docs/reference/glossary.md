@@ -165,8 +165,7 @@ test-author sees only the locked CONTRACT and writes the failing
 test; the implementer sees only the RED-test-as-file and makes it
 pass. Neither agent is both author and code-author of the same
 behavior — the structural enforcement of the
-test-author≠code-author anti-pattern the dispatch-nudge hook also
-guards (loom-5m94).
+test-author≠code-author anti-pattern (loom-5m94).
 
 ## Tunnel
 

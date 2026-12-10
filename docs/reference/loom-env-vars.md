@@ -111,14 +111,11 @@ hook offers one.
 
 | Env var | Disables | Reference |
 |---|---|---|
-| `LOOM_DISPATCH_NUDGE_SKIP` | `dispatch-nudge.sh` — inline-vs-dispatch nudge (non-blocking) | [Hooks](hooks/index.md) |
-| `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP` | `edit-after-failure-guard.sh` — post-failure source-edit block | [edit-after-failure-guard](hooks/edit-after-failure-guard.md) |
-| `LOOM_BD_PRECLOSE_STRICT_SKIP` | `bd-preflight-docs-strict.sh` — `mkdocs build --strict` at `bd close`/`bd preflight` | [bd-preflight-docs-strict](hooks/bd-preflight-docs-strict.md) |
 | `LOOM_BD_POST_REWRITE_SKIP` | `post-rewrite.sh` — re-export jsonl from dolt after rebase/amend (full no-op) | [bd-state integrity](bd-state-integrity.md) |
 | `LOOM_BD_POST_REWRITE_NO_COMMIT` | `post-rewrite.sh` — re-export the working tree but skip the auto-commit | [bd-state integrity](bd-state-integrity.md) |
 | `LOOM_PRE_PUSH_MKDOCS_SKIP` | `pre-push-mkdocs-strict.sh` — `mkdocs build --strict` at `git push` (WARN-only anyway) | [Hooks](hooks/index.md) |
-| `LOOM_SKILL_REDIRECT_SKIP` | `skill-redirect.sh` — `superpowers:brainstorming` → `beadpowers:brainstorming` redirect | [Hooks](hooks/index.md) |
-| `LOOM_SUBAGENT_LEAN` | `workflow-mode-onboarding.sh` SessionStart hook (lean subagent payloads, loom-b1l/w58) | [loom-subagent-lean](loom-subagent-lean.md) |
+| `LOOM_DRIFT_NUDGE_SKIP` | the conventions note in the `constitution-health` spine check (non-blocking) | [Drift detector](convention-drift-detector.md#sessionstart-nudge) |
+| `LOOM_PYTEST_TEMPDIR_PRUNE_SKIP` | the `pytest-tempdir-prune` spine check (non-blocking) | [pytest-tempdir-prune](pytest-tempdir-prune.md) |
 
 ## How `install.sh` wires it
 

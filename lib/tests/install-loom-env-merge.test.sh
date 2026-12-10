@@ -54,7 +54,6 @@ mk_fixture_loom() {
   mkdir -p "$dir/skills/bugfix-a-bead"
   mkdir -p "$dir/hooks" "$dir/scripts" "$dir/agents" "$dir/commands" "$dir/lib/tests"
   touch "$dir/skills/bugfix-a-bead/SKILL.md"
-  touch "$dir/hooks/bd-claim-research.sh"
   # Settings snippet — minimal valid JSON so the user-global merge
   # path won't error out.
   cat >"$dir/settings.snippet.json" <<'JSON'

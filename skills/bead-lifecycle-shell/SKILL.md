@@ -56,8 +56,7 @@ forces `off`). Check the resolved mode at the START of phase A via
   edit <project>/.claude/workflow.json. To work the bead anyway, drive
   it manually.` Stop.
 
-The `bd-claim-research` hook auto-skips in light/off. The status line
-suppresses output entirely in off.
+The status line suppresses output entirely in off.
 
 ## Stage updates (MANDATORY)
 
@@ -179,7 +178,10 @@ overlap — fine, not blocking.
 bd update <id> --claim
 ```
 
-This fires the `bd-claim-research` hook and writes `stage=claim`.
+This fires the `memory-claim` spine check, which pulls the bead's memory
+in and, for a bug bead, reminds you to dispatch the bug-family-researcher
+agent. Nothing writes `stage=claim` since loom-ltnw retired the
+bd-claim-research hook.
 
 For project-side code changes, invoke
 `superpowers:using-git-worktrees` to create `.worktrees/<bead>` on
@@ -304,10 +306,8 @@ record the reason (below) and own it.
 **Recording the choice.** Central records the decision in
 `workflow-state`'s `dispatch` field (bead loom-0zr): `dispatch=worker`
 for the `/dispatch-middle` default, or `dispatch=inline:<reason>` for
-a justified exception. The dispatch-nudge hook (bead loom-h5s; updated
-in T3 to point at `/dispatch-middle`) reads this field and prompts when
-a bead with a RED→GREEN-shaped variable middle is about to be worked
-inline without a recorded `inline:<reason>`.
+a justified exception. No hook reads the field. loom-ltnw retired the
+dispatch-nudge hook, so this convention carries the rule on its own.
 
 **Model-tier nudge — test-author ≥ implementer (loom-0ahj.4, D5).**
 When the middle splits into the test-author → implementer pipeline,
@@ -508,15 +508,10 @@ Concrete sequence at the branchpoint:
    file a follow-up bead and bypass the guard for this edit. Do not
    let scope-creep absorb unrelated failures.
 
-**Mechanical backstop.** The `hooks/edit-after-failure-guard.sh`
-PreToolUse hook (loom-z3m.6) intercepts Edit/Write/MultiEdit when a
-recent Bash tool_result contained test-failure markers AND no test
-file has been touched since. It refuses with a TDD reminder; bypass
-via `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP=1` in the rare case where
-the failure is unrelated. The hook is convention-aligned, not
-convention-creating — the branchpoint above is the rule it
-enforces. See
-[`docs/reference/hooks/edit-after-failure-guard.md`](../../docs/reference/hooks/edit-after-failure-guard.md).
+**No mechanical backstop.** The `edit-after-failure-guard` hook
+(loom-z3m.6) once refused a source edit after a failing run. loom-ltnw
+retired it, since its heuristic block misfired and this branchpoint
+plus worker dispatch cover the rule.
 
 **Activity-recipe note.** Activity recipes do not need to restate
 this branchpoint in their own bodies; the shell owns it. Recipes
@@ -660,15 +655,11 @@ bd preflight
 PR-readiness checks (lint, stale, orphans). Address any output before
 closing.
 
-**For docs-bearing projects (mkdocs.yml present):** the
-`bd-preflight-docs-strict` PreToolUse hook (loom-cya) auto-fires on
-both `bd preflight` and `bd close` and refuses (`exit 2` in full
-mode) if the branch's diff vs `main` touches docs-relevant paths
-(`docs/`, `mkdocs.yml`, `requirements.txt`, `skills/`, `commands/`,
-`agents/`, `hooks/`) AND `mkdocs build --strict` fails. Mode-aware:
-full blocks, light warns, off silent. Bypass for emergencies via
-`LOOM_BD_PRECLOSE_STRICT_SKIP=1`. Companion to sibling loom-kbo
-(pre-push hook) — close-time + push-time + CI = defense-in-depth.
+**For docs-bearing projects (mkdocs.yml present):** run
+`mkdocs build --strict` before closing when the branch touches docs.
+The `pre-push-mkdocs-strict` git hook (loom-kbo) and CI run it too.
+loom-ltnw retired the close-time `bd-preflight-docs-strict` hook,
+since those two already cover it.
 
 ### D1b. Docs SERVING check (full-Diataxis projects)
 
@@ -699,7 +690,7 @@ loom-yb5): the findings print to stdout (`WARN —` prefix on a problem
 layer) and you decide. It degrades gracefully — any layer whose tool
 (mkdocs / gh / curl) or network is unavailable is skipped with a note
 rather than failing the wrap-up. Composes with session-startup step 1c
-(red-run detection) and the `bd-preflight-docs-strict` hook (D1):
+(red-run detection) and the strict build (D1):
 build-time + close-time-serving + CI = defense-in-depth.
 
 ### D2. Close + push
