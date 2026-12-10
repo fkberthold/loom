@@ -708,7 +708,22 @@ if [ -f "$MAIN/vendor/sub/.git" ]; then
 else
   fail "submodule fixture not built (no .git file in vendor/sub)"
 fi
-rm -rf "$R"
+echo "==> 21h. Clone with --separate-git-dir under a worktrees/ folder → allow"
+
+SG=$(mktemp -d)
+mkdir -p "$SG/worktrees"
+(cd "$SG" && git clone -q --separate-git-dir "$SG/worktrees/clone.git" "$MAIN" "$SG/clone" >/dev/null 2>&1)
+if [ -f "$SG/clone/.git" ] && grep -q "/worktrees/" "$SG/clone/.git"; then
+  out=$(run_hook "$SG/clone" Bash "git push"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "separate-git-dir clone + git push: allowed (no /.git/worktrees/ in gitdir)"
+  else
+    fail "separate-git-dir clone treated as a linked worktree. rc=$rc" "$out"
+  fi
+else
+  fail "separate-git-dir fixture not built"
+fi
+rm -rf "$SG" "$R"
 
 # -------------------------------------------------------------------
 echo ""
