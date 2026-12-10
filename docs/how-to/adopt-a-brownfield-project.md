@@ -173,21 +173,21 @@ orchestrator is for the full treatment, not a single step.
 ## Verify the mined decisions landed
 
 The history-mine phase files into the project's **own** wing, in the
-**same `decisions` room** as native captures, tagged
-`provenance:mined`. To see what landed:
+**same `decisions` room** as native captures, marked by a
+`provenance: mined` line at the top of the body. To see what landed:
 
 ```text
 /mempalace search "<a decision topic you expect>" --wing my-project
 ```
 
-Or filter by the tag to review the whole mined set. With `--synthesize`,
-the mine also files narrative-arc drawers tagged `synthesis:arc` — narrow
+Or search for `provenance: mined` to review the whole mined set. With `--synthesize`,
+the mine also files narrative-arc drawers with a `synthesis: arc` line — narrow
 to those to read the higher-level story it stitched together. Because
 mined drawers share the `decisions` room (rather than a separate `mined`
 room), **bug-family search reaches them** the same way it reaches native
-decisions; the tag is what carries provenance. See
-[Provenance](../explanation/provenance.md) for why the tag-not-room
-choice was made.
+decisions. The body line carries provenance. See
+[Provenance](../explanation/provenance.md) for why mined drawers share
+the room.
 
 ## Outcome
 

@@ -41,8 +41,8 @@ the soft-recommendation posture of the design-cycle KG predicate set
 - The user has a **nascent idea** they want to think through before
   it's design-ready ("/explore event-sourced facility state", "let's
   explore whether X is even the right framing").
-- The user wants to ADVANCE an in-flight exploration (a drawer tagged
-  `exploration` with `status=active` already exists;
+- The user wants to ADVANCE an in-flight exploration (a drawer in the
+  `explorations` room with `status=active` already exists;
   `session-startup` step 1e surfaces these on cold start).
 - The thinking would benefit from grounding in **peer-reviewed
   literature** — the gap none of brainstorming / research-a-bead /
@@ -127,13 +127,12 @@ The cadence, each turn:
 ## The substrate (drawer + template + KG)
 
 An exploration's memory is **ONE MemPalace drawer**, in the `loom`
-wing's `decisions` room (a downstream project's own `<wing>/decisions`
-room), tagged **`exploration`**. The **tag — not a dedicated room** —
-is load-bearing: tagging the drawer `exploration` keeps it inside the
-`decisions` room where bug-family search already reaches, so an
-exploration's findings surface in prior-art searches the same way
-decision drawers do. (Precedent: `loom-mine-history`'s
-`provenance:mined` tag — capability via tag, not via a separate room.)
+wing's `explorations` room (a downstream project's own
+`<wing>/explorations` room). Upstream MemPalace has no tag tool
+(loom-j2kc, reversing loom-ld1q's tag-not-room choice), so the room is
+the discovery signal. The drawer's status field (`active`, `rested` or
+`promoted`) says where the exploration stands. Bug-family search reaches
+explorations by searching the `explorations` room alongside `decisions`.
 
 The project wing is the repo's
 base name in lowercase, with `-` turned to `_`,
@@ -153,15 +152,15 @@ sed -i \
 # After substitution, grep '{{' /tmp/explore-seed/EXPLORATION.md must return nothing.
 ```
 
-Then file the populated body via `mempalace_add_drawer` into
-`<wing>/decisions`, then tag it via `mempalace_tag_drawer(<returned
-drawer_id>, "exploration")` (loom-40ec.4.5.2, shipped 2026-07-10) — the
-tag is the real discovery signal `session-startup` step 1e scans for.
+Then file the populated body with `mempalace_add_drawer(wing=<wing>,
+room="explorations", content=<body>)` (loom-j2kc). Upstream MemPalace has
+no tag tool, so the room is the discovery signal `session-startup` step
+1e scans. The body's status field carries `active`, `rested` or
+`promoted`.
 
 Keep the body's `# EXPLORATION` title prefix and `<!-- tag:
-exploration status: active -->` marker too — `session-startup` step 1e
-no longer scans for them (real tagging is the sole discovery
-mechanism now), but they remain a human-readable status cue for
+exploration status: active -->` marker too. `session-startup` step 1e
+doesn't scan for them, but they stay a human-readable status cue for
 anyone reading the drawer directly.
 
 **Reason in prose; precipitate firm findings into structure.** The
@@ -220,12 +219,10 @@ particular exploration is free to deviate.
 
 `session-startup` **step 1e** (ALREADY SHIPPED in
 `skills/session-startup/SKILL.md`) surfaces active explorations —
-drawers tagged `exploration` (the real tag, applied above at filing
-time via `mempalace_tag_drawer`) — under an `ACTIVE EXPLORATION`
-header on cold start, so a fresh session resumes the *thinking*, not
-just the bead queue. All drawers that predated real tagging were
-backfilled with the tag (loom-40ec.4.5.6, 2026-07-11), so step 1e's
-discovery is tag-only with no title/marker fallback to maintain. This
+drawers in the `explorations` room, filed there above — under an
+`ACTIVE EXPLORATION` header on cold start, so a fresh session resumes
+the *thinking*, not just the bead queue. Step 1e reads each drawer's
+status field to pick the active ones. This
 skill does NOT duplicate that scan; it relies on it. `rested` and
 `promoted` explorations are terminal and are correctly skipped by that
 scan.
@@ -287,8 +284,8 @@ recipes).
 >
 > 1. **Open.** Seed `templates/exploration/EXPLORATION.md.template`
 >    with `question="should facility state be event-sourced?"`,
->    `wing=loom`; file the drawer into `loom/decisions`; tag it
->    `exploration`. STATE HEADER: status `active`, the question, today
+>    `wing=loom`; file the drawer into `loom/explorations`.
+>    STATE HEADER: status `active`, the question, today
 >    as `opened`.
 > 2. **Tiers 1 + 2 in-thread.** Reason over what "facility state"
 >    means here (Tier 1); `Grep`/`Read` the current state-management
@@ -345,10 +342,9 @@ recipes).
 - **Tier 4 is the point.** Peer-reviewed literature is the
   distinguishing tier — skipping it collapses `/explore` into ordinary
   brainstorming. When the idea has a research literature, ground in it.
-- **The drawer is tagged `exploration`, not housed in its own room.**
-  The tag is what keeps the exploration's findings reachable by
-  bug-family search. Filing it in a dedicated room would hide it from
-  prior-art search.
+- **The drawer lives in the `explorations` room, not in `decisions`.**
+  Upstream has no tag tool, so the room marks it. Prior-art searches
+  that want exploration findings search that room too.
 - **Precipitate FIRM findings only.** In-flight prose stays in the
   `## Inquiry log`; only settled understanding precipitates into
   `## Findings` + KG triples. Don't add a triple for a thread you're

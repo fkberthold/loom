@@ -327,9 +327,9 @@ slash commands.
   light tiers 1+2 run in-thread, heavy tiers 3+4 are dispatched as a
   `deep-research` round when the conversation calls for one, and
   central writes nothing but the capture. Memory is ONE drawer in the
-  `loom/decisions` room tagged **`exploration`** — the tag, NOT a
-  dedicated room, so bug-family-search reaches it (precedent:
-  loom-mine-history's `provenance:mined`). Two USER-DECLARED exits,
+  `loom/explorations` room (loom-j2kc). Upstream MemPalace has no tag
+  tool, so the room replaces loom-ld1q's tag and the drawer's status
+  field carries `active`/`rested`/`promoted`. Two USER-DECLARED exits,
   no gate: **REST** → `status=rested` (the drawer stands as standing
   understanding); **PROMOTE** → opens `/design-a-cycle` whose
   decisions are wired `grounded_in` this drawer, `status=promoted`.

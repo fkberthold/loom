@@ -214,10 +214,14 @@ rewrite arc constituents. For each draft line in `<out>/drafts.jsonl`:
    `mempalace_add_drawer(wing=WING, room="decisions",
    content=<drawer_body>, source_file=<anchor.url or anchor.id>)`.
    Capture the returned `drawer_id`.
-3. **Tag provenance** —
-   `mempalace_tag_drawer(drawer_id=<id>, tag="provenance:mined")`. (The
-   `provenance:mined` tag from the manifest's `tags` array, filed as a
-   single composite tag string — `tag_drawer` has no key/value split.)
+3. **Mark provenance in the body** — upstream MemPalace has no tag
+   tool (loom-j2kc), so provenance lives in the drawer text. Make the
+   first line of `content` in step 2 `provenance: mined`, ahead of the
+   draft's `drawer_body`. Do this before filing, since a drawer body
+   can't be patched afterward without a full rewrite. Bug-family search
+   finds mined drawers with an ordinary `mempalace_search` for
+   `provenance: mined` plus the topic. To list them all, search for the
+   bare phrase in the project wing, room `decisions`.
 4. **Record the mapping** — add `source_id → drawer_id` to `ID_MAP`,
    keyed by this draft's `source_id`. This is the lookup table step 4b
    consumes.
@@ -247,11 +251,11 @@ or the file is empty. Otherwise — **only after every per-unit draft in
 4. **File the arc drawer** —
    `mempalace_add_drawer(wing=WING, room="decisions",
    content=<rewritten drawer_body>)`. Capture the returned `drawer_id`.
-5. **Tag** — `mempalace_tag_drawer(drawer_id=<id>,
-   tag="provenance:mined")` AND `mempalace_tag_drawer(drawer_id=<id>,
-   tag="synthesis:arc")` — two separate calls; a drawer can carry
-   multiple independent tags (many-to-many). (Both tags come from the
-   arc line's `tags` array: `provenance:mined` + `synthesis:arc`.)
+5. **Mark provenance in the body** — as in 4a step 3, make the first
+   two lines of the step-4 `content` `provenance: mined` and
+   `synthesis: arc`. The arc line's `tags` array (`provenance:mined`,
+   `synthesis:arc`) names the same two facts. Bug-family search finds
+   arc drawers the same way it finds per-unit ones.
 
 #### 4c — KG triples
 
