@@ -9,6 +9,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from collections import namedtuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +24,7 @@ Result = namedtuple("Result", "kind text")
 
 SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
+CUT_MARK = "[cut]"
 
 DENY_MAIN = (
     "Loom check {name} blocked this. {line}\n"
@@ -186,7 +188,10 @@ def run_tool_event(event, payload, st):
     _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
     if deny_name is None:
         if contexts:
-            return 0, _emit_context(event, "\n\n".join(contexts)[:CONTEXT_CAP]), ""
+            text = "\n\n".join(contexts)
+            if len(text) > CONTEXT_CAP:
+                text = text[:CONTEXT_CAP - len(CUT_MARK) - 1] + "\n" + CUT_MARK
+            return 0, _emit_context(event, text), ""
         return 0, "", ""
     if payload.get("agent_id"):
         full = DENY_WORKER.format(name=deny_name, line=deny_line)
@@ -198,11 +203,13 @@ def run_tool_event(event, payload, st):
 
 
 def _now_ms():
-    import time
-    return int(time.time() * 1000)
+    """A monotonic clock in ms, for check durations only."""
+    return int(time.monotonic() * 1000)
 
 
 def _pointer(path):
+    if path is None:
+        return "[cut, and the full text couldn't be saved. See the Loom log.]"
     return "[cut, full text in %s]" % path
 
 
@@ -243,18 +250,18 @@ def run_session_start(payload, st):
     if texts:
         for name, text in texts:
             p = os.path.join(sdir, name + ".txt")
-            saved[name] = p
             try:
                 os.makedirs(sdir, exist_ok=True)
                 with open(p, "w") as f:
                     f.write(text)
+                saved[name] = p
             except OSError as e:
                 _err(st.repo_key, "_dispatcher", "cannot save %s: %s" % (p, e))
     parts = [status.line(st, len(all_checks))]
     used = len(parts[0])
     cut = False
     for name, text in texts:
-        pointer = _pointer(saved[name])
+        pointer = _pointer(saved.get(name))
         room = SESSION_BUDGET - used - 2
         if not cut and len(text) <= room:
             piece = text

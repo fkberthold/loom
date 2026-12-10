@@ -1,3 +1,4 @@
+import json
 import os
 import stat
 import sys
@@ -105,6 +106,43 @@ class MatcherErrorTest(unittest.TestCase):
         errors = [r for r in log.read("k") if r.get("kind") == "error"]
         self.assertTrue(errors)
         self.assertEqual(errors[-1]["check"], "m")
+
+
+class OutputCutTest(MatcherErrorTest):
+    def test_pointer_when_save_failed(self):
+        path = os.path.join(self.tmp.name, "checks", "50-big.sh")
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n# check: big\n# event: SessionStart\n"
+                    "# priority: 50\n# fail: open\n# reason: r\n"
+                    "# added: 2026-12-09\nhead -c 20000 /dev/zero | tr '\\0' x\n")
+        os.chmod(path, 0o755)
+        state_dir = log.state_dir("k")
+        os.makedirs(state_dir)
+        # A file where the session-start folder goes makes every save fail.
+        open(os.path.join(state_dir, "session-start"), "w").close()
+        st = types.SimpleNamespace(name="adopted", root=self.tmp.name,
+                                   main_root=self.tmp.name, repo_key="k",
+                                   guest={})
+        rc, out, err = dispatch.run_session_start({"session_id": "s"}, st)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("full text in", out)
+        self.assertIn("couldn't be saved", out)
+
+    def test_tool_context_cut_is_marked(self):
+        path = os.path.join(self.tmp.name, "checks", "20-wide.sh")
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n# check: wide\n# event: PreToolUse\n"
+                    "# tools: Bash\n# fail: open\n# reason: r\n"
+                    "# added: 2026-12-09\nhead -c 20000 /dev/zero | tr '\\0' x\n")
+        os.chmod(path, 0o755)
+        st = types.SimpleNamespace(name="adopted", root=self.tmp.name,
+                                   repo_key="k", guest={})
+        rc, out, err = dispatch.run_tool_event("PreToolUse", {
+            "tool_name": "Bash", "session_id": "s",
+            "tool_input": {"command": "ls"}}, st)
+        ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+        self.assertLessEqual(len(ctx), dispatch.CONTEXT_CAP)
+        self.assertTrue(ctx.endswith("[cut]"), msg=ctx[-40:])
 
 
 if __name__ == "__main__":
