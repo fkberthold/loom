@@ -867,6 +867,96 @@ class GateTest(unittest.TestCase):
                     'git commit -m "x $(cat ' + F + ' | sh) y"'):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_holder_pipe_case_for_and_heredoc_gaps(self):
+        # loom-n56i. A quoted substitution reads its holder's pipe, a case arm
+        # or a for variable hides a writer, and an unquoted heredoc runs a
+        # substitution into its command's stdin.
+        F = ".claude/requirements.yaml"
+        for bad in ("ls " + F + ' | echo "$(xargs rm)"', "ls " + F + ' | echo "`xargs rm`"',
+                    "ls " + F + ' | git commit -m "x $(xargs rm) y"',
+                    "case a in a) true;; cat) cat " + F + ";; esac | sh",
+                    "case a in cat) rm " + F + ";; esac",
+                    "case a in (cat) rm " + F + ";; esac",
+                    "ls " + F + " | case a in a) true;; b) xargs rm;; esac",
+                    "for cat in " + F + "; do rm $cat; done",
+                    "select cat in " + F + "; do rm $cat; done",
+                    "xargs rm <<EOF\n$(ls " + F + ")\nEOF",
+                    "xargs rm <<EOF\n`ls " + F + "`\nEOF",
+                    "xargs rm <<'EOF'\n" + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_quoted_assignment_reads(self):
+        # loom-n56i. A quoted or backtick assignment from a reader passes. Its
+        # variable can carry the path, so a call that assigns from the record
+        # checks every command in it.
+        F = ".claude/requirements.yaml"
+        for ok in ('n="$(grep -c active ' + F + ')"', 'n="`grep -c active ' + F + '`"',
+                   "n=`grep -c active " + F + "`", "n=$(grep -c active " + F + ")",
+                   'n="$(grep -c active ' + F + ')"; echo "count: $n"',
+                   "n=" + F + "; cat $n", 'grep -c "$(date +%Y)" ' + F):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("n=$(ls " + F + "); rm $n", 'n="$(ls ' + F + ')"; rm "$n"',
+                    "n=" + F + "; rm $n", "n=" + F + "\nrm $n", "n=" + F + "; echo x > $n",
+                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out $n",
+                    "n=" + F + "; python3 -I plugin/intent/generate.py x.yaml --out=$n",
+                    "n=" + F + "; echo $n | xargs rm", 'n=' + F + '; echo "$(rm $n)"',
+                    "n=" + F + "; (rm $n)", "n=" + F + "; bd export -o $n",
+                    "n=" + F + "; sort -o $n x", "n=" + F + "; echo $n",
+                    "n=" + F + " && cat $n | sh", "export n=" + F + "; rm $n",
+                    "n=" + F + "; xargs rm <<EOF\n$n\nEOF",
+                    'n="$(grep -c active ' + F + ')"; rm x', "n=x$(rm " + F + ")",
+                    "printf -v n '%s' \"$(ls " + F + ")\"; rm $n",
+                    "ls " + F + ' | grep "$(xargs rm)"'):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_more_readers(self):
+        # loom-n56i. Readers off the first allowlist. sort -o, uniq's second
+        # file, sed's w and e, less -o and sort's compress program all write
+        # or run, so they stay denied, and awk always does.
+        F = ".claude/requirements.yaml"
+        for ok in ("cat " + F + " | sort", "sort " + F, "sort -u " + F, "sort -t: -k2 " + F,
+                   "cat " + F + " | uniq", "uniq -c " + F, "cat " + F + " | sort | uniq -c",
+                   "yq -o=json . " + F + " | jq .", "jq -r .requirements " + F,
+                   "cat " + F + " | cut -d: -f1", "cut -c1-20 " + F,
+                   "cat " + F + " | tr a b", "cat " + F + " | nl", "nl " + F,
+                   "cat " + F + " | less", "less -R " + F,
+                   "cat " + F + " | sed -n 1,5p", "sed -n 3p " + F, "sed -n '$p' " + F):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("cat " + F + " | sort -o " + F, "sort -o " + F + " x", "sort -uo /tmp/x " + F,
+                    "cat " + F + " | sort --output=/tmp/x", "sort --output /tmp/x " + F,
+                    "sort --compress-program=sh " + F, "sort --compress-prog=sh " + F,
+                    "cat " + F + " | uniq - /tmp/x", "uniq " + F + " /tmp/x",
+                    "uniq -c x " + F, "cat " + F + " | sed -n 'w /tmp/x'",
+                    "ls " + F + " | sed -n 's/.*/rm &/e'", "sed -i -n 1p " + F,
+                    "sed -n -i 1p " + F, "sed -ni 1p " + F, "sed " + F,
+                    "sed -n 1p --in-place " + F, "cat " + F + " | sed -n -e 1p -e 'w x'",
+                    "cat " + F + " | awk '{print}'", "ls " + F + " | awk '{system(\"rm \" $0)}'",
+                    "cat " + F + " | less -o /tmp/x", "less -O/tmp/x " + F,
+                    "cat " + F + " | less --log-file=/tmp/x", "less '+!rm x' " + F,
+                    "cat " + F + " | jq . > /tmp/x", "jq -r . " + F + " | sh",
+                    "cat " + F + " | tr a b | sh", "cut -d: -f1 " + F + " | xargs rm"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
+    def test_bash_line_git_global_options_and_fd_copy(self):
+        # loom-n56i. git --no-pager, -P, -C and a GIT_PAGER=cat or PAGER=cat
+        # prefix pass. Any other prefix, git option or subcommand still denies.
+        F = ".claude/requirements.yaml"
+        for ok in ("git --no-pager diff " + F, "git -P log -- " + F, "git -C /tmp/r diff " + F,
+                   "git -C /tmp/r --no-pager log -p -- " + F, "GIT_PAGER=cat git diff " + F,
+                   "PAGER=cat git log -p -- " + F, "GIT_PAGER= git diff " + F,
+                   "cat " + F + " >&2", "grep -c active " + F + " 1>&2",
+                   "cat " + F + " >&2 | head"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("git -c core.pager=sh diff " + F, "git --no-pager checkout -- " + F,
+                    "git -C /tmp checkout " + F, "git -C /tmp/r --no-pager restore " + F,
+                    "git --no-pager diff --output=" + F, "git --exec-path=x diff " + F,
+                    "git --no-pager " + F, "git -C " + F, "git -C /tmp/r -c x=y add " + F,
+                    "GIT_PAGER='rm x' git diff " + F, "GIT_PAGER=sh git log " + F,
+                    "PAGER=less git log " + F, "PAGER=cat rm " + F, "GIT_DIR=x git add " + F,
+                    "LD_PRELOAD=x cat " + F, "GIT_PAGER=cat FOO=1 git diff " + F,
+                    "cat " + F + " >&/tmp/x", "echo x >& " + F, "cat " + F + " >&2 > /tmp/x"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
 
 class ArithmeticTest(unittest.TestCase):
     """A `$((` counts as arithmetic only when it closes with `))` (fourth review)."""

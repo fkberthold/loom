@@ -177,35 +177,40 @@ Simple commands that can feed each other form a chain. A chain ends at `;`, `&`,
 
 - A pipeline is one chain, and a newline after its `|` or `|&` doesn't end it. A backslash at the end of a line joins the next line.
 - A `$(...)`, backtick or `<(...)` belongs to the chain of the command that uses it. Everything inside it joins that chain.
-- A subshell `( ... )`, a `{ ...; }` group, or an `if`, `while`, `until`, `for` or `select` block splits into its own chains when it stands alone. Once it's piped, everything in it joins the pipeline.
+- A subshell `( ... )`, a `{ ...; }` group, or an `if`, `while` or `until` block splits into its own chains when it stands alone. Once it's piped, everything in it joins the pipeline.
+- A `for`, `select` or `case` block is always one chain, and its opener counts as a command. A loop variable or a case pattern could hide a writer, so any such block that names the record is refused.
 
-Redirects to `/dev/null`, and descriptor copies like `2>&1`, `<&0` or `<&-`, drop out. A `NAME=` before `$(...)` is an assignment, not a command. A `$((...))` that closes with `))` is arithmetic. One whose first `)` stands alone, like `$((ls .claude/requirements.yaml) | xargs rm)`, is a command substitution to bash, so the gate refuses it, as it does any command nested more than 50 deep. When any command in a chain names the record, every command in that chain must pass both of these:
+Redirects to `/dev/null`, and descriptor copies like `2>&1`, `>&2`, `<&0` or `<&-`, drop out. A command made only of `NAME=value` words is an assignment, and it passes. `printf -v` counts as one too. The variable can carry the record's path to a later command. So when a chain that names the record sets one, every command in the whole call must pass, and any word that expands a variable counts as naming the record. A `$((...))` that closes with `))` is arithmetic. One whose first `)` stands alone, like `$((ls .claude/requirements.yaml) | xargs rm)`, is a command substitution to bash, so the gate refuses it, as it does any command nested more than 50 deep. When any command in a chain names the record, every command in that chain must pass both of these:
 
-- It has no `>` except `2>&1`, `2>/dev/null` or `>/dev/null`.
+- It has no `>` except a descriptor copy like `2>&1` or `>&2`, `2>/dev/null` or `>/dev/null`.
 - It starts with an allowed command, named bare.
 
-That's what stops a reader from handing the record to a writer. `cat .claude/requirements.yaml | sh`, `echo .claude/requirements.yaml | xargs rm` and `rm $(ls .claude/requirements.yaml)` are all refused. `cat .claude/requirements.yaml | head -5`, `(cd /tmp && cat .claude/requirements.yaml)` and `n=$(grep -c active .claude/requirements.yaml)` pass.
+That's what stops a reader from handing the record to a writer. `cat .claude/requirements.yaml | sh`, `echo .claude/requirements.yaml | xargs rm` and `rm $(ls .claude/requirements.yaml)` are all refused. `cat .claude/requirements.yaml | head -5`, `(cd /tmp && cat .claude/requirements.yaml)` and `n="$(grep -c active .claude/requirements.yaml)"` pass. `n=.claude/requirements.yaml; rm $n` is refused.
 
 The allowed commands:
 
 | Command | Condition |
 |---|---|
-| `cat`, `grep`, `head`, `tail`, `wc`, `ls`, `test`, `stat`, `diff`, `cmp` | none |
+| `cat`, `grep`, `head`, `tail`, `wc`, `ls`, `test`, `stat`, `diff`, `cmp`, `cut`, `tr`, `nl`, `jq` | none |
+| `sort` | No `-o`, `--output` or `--compress-program`. They write a file or run a program. |
+| `uniq` | One file at most, since a second one is its output. |
+| `sed` | The script prints a line or a range, like `1,5p` or `$p`, and the only flags are `-n`, `-E`, `-r`, `--quiet` or `--silent`. sed's `w` and `e` write and run. |
+| `less` | Only the flags `-R`, `-N`, `-S`, `-X`, `-F`, `-K` and `-i`. `-o` writes a log file. |
 | `echo`, `printf`, `bd` | A word that names the record must also hold whitespace, as prose in a quoted argument does. A bare path word is refused, since it could be a file argument. |
 | `bd` | Also, no file flag may take the record as its value. That's `-o`, `--output`, `--db`, `--file`, `--path`, `--mem-profile`, `--agents-file`, and any other flag ending in `-file`, `-path` or `profile`. bd writes the file some of these name. |
 | `python3` | The script, after an optional `-I`, is `plugin/intent/check.py` or `plugin/intent/generate.py`, matched by path, and no `--out` names the record. Both only read it. |
 | `yq` | No `-i` or `--inplace`, no `-s` or `--split-exp`, no `--security-enable-system-operator`. |
-| `git` | The next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. |
+| `git` | After any `--no-pager`, `-P` or `-C <dir>`, the next word is `add`, `diff`, `show`, `status`, `log`, `blame` or `commit`, with no `--output`. A `GIT_PAGER=cat` or `PAGER=cat` prefix may come first. |
 
-So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
+So `git checkout`, `git restore`, `git stash`, `sed -i`, `cp`, `rm` and `python3 -c` code on the record are all refused. So is `awk`, which can run a program. A path like `./cat` or a prefix like `FOO=1 cat` is refused too. A note that only mentions the path, like `bd update <id> --notes "landed in .claude/requirements.yaml"`, passes.
 
 Quoted text is one word, so `yq '.requirements | length'` and `grep -nE 'REQ-(1|2)'` pass. A quoted operator is a word too, so `grep ';'` passes. Three more rules keep the scan closed:
 
-- A `$(...)` or backtick inside double quotes still runs, so what's inside it gets the same check. The prose around it is part of the word, so `git commit -m "Record has $(grep -c id .claude/requirements.yaml) items"` passes.
+- A `$(...)` or backtick inside double quotes still runs, so what's inside it gets the same check. The prose around it is part of the word, so `git commit -m "Record has $(grep -c id .claude/requirements.yaml) items"` passes. In a pipeline that names the record, it reads the pipe, so every command inside it must pass. `ls .claude/requirements.yaml | echo "$(xargs rm)"` is refused.
 - A command with an unbalanced quote is refused.
 - Heredoc bodies get a stricter scan that reads every quote as a literal. It links commands within a body line the same way, and a line ending in `|`, `|&`, `&&`, `||` or a backslash joins the next.
 
-The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A `<<` inside quotes or a comment doesn't start a heredoc.
+The heredoc rule lets an apostrophe sit in a commit message body. It also means a body line that names the record counts as a command. A body that names the record feeds it to the command that opened the heredoc. So every command in the call must pass, along with each substitution in the body. `xargs rm` reading a body of `$(ls .claude/requirements.yaml)` is refused. A `<<` inside quotes or a comment doesn't start a heredoc.
 
 ### Deny lines
 

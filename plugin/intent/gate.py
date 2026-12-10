@@ -50,7 +50,21 @@ SESSION = re.compile(r"(?<![\w-])session\s+([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 RECORD = "requirements.yaml"
 # Commands that can't write a file they name, except through a redirect,
 # which the redirect rule catches.
-READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "grep")
+READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "grep",
+           "cut", "tr", "nl", "jq")
+# NAME= at the start of a word. Alone it's an assignment, before a command an
+# environment prefix.
+ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# The only environment prefixes allowed, and only before git. Any other value
+# could name a program the pager or a loader runs.
+SAFE_ENV = ("GIT_PAGER=cat", "PAGER=cat", "GIT_PAGER=", "PAGER=")
+# git options that come before the subcommand and only change where it looks
+# or whether it pages.
+GIT_GLOBAL = ("--no-pager", "-P")
+# sed scripts that only print a line or a range.
+SED_PRINT = re.compile(r"^(?:\d+|\$)(?:,(?:\d+|\$))?p$")
+SED_FLAGS = re.compile(r"^-[nEr]+$|^--(?:quiet|silent)$")
+LESS_FLAGS = re.compile(r"^-[RNSXFKi]+$")
 # Commands that may mention the record in prose but not take it as a file.
 # A bare path word could be a file argument, so only a word with whitespace
 # in it, as in a quoted note, may name the record.
@@ -64,7 +78,7 @@ GIT_OK = ("add", "diff", "show", "status", "log", "blame", "commit")
 READ_SCRIPTS = ("plugin/intent/check.py", "plugin/intent/generate.py")
 # The quote-blind scan, used only on heredoc bodies, where bash reads every
 # quote as a literal. Quiet redirects drop out first, since `&` splits.
-QUIET = re.compile(r"(?<!\S)(?:2>&1|2>/dev/null|>/dev/null)(?!\S)")
+QUIET = re.compile(r"(?<!\S)(?:[0-9]?>&[0-9]|2>/dev/null|>/dev/null)(?!\S)")
 # A chain ends at these. Within one, pipes, parentheses and backticks link
 # commands that can feed each other.
 SEQ = re.compile(r"&&|\|\||[;&\n]")
@@ -194,7 +208,78 @@ def _prose_ok(cmd, args):
     return True
 
 
-def _allowed(toks):
+def _long_prefix(arg, *names):
+    """True when arg's option name is an abbreviation of one of names."""
+    name = arg.split("=", 1)[0]
+    return len(name) > 2 and any(n.startswith(name) for n in names)
+
+
+def _sort_ok(args):
+    """sort without -o or --compress-program, which write or run."""
+    for a in args:
+        if a.startswith("--"):
+            if _long_prefix(a, "--output", "--compress-program"):
+                return False
+        elif a.startswith("-") and len(a) > 1:
+            for ch in a[1:]:
+                if ch == "o":
+                    return False
+                if ch in "ktTS":
+                    break
+    return True
+
+
+def _uniq_ok(args):
+    """uniq with one file at most, since a second one is its output."""
+    files, opts = 0, True
+    for a in args:
+        if opts and a == "--":
+            opts = False
+        elif opts and a.startswith("-") and a != "-":
+            continue
+        else:
+            files += 1
+    return files < 2
+
+
+def _sed_ok(args):
+    """sed printing a line or a range, with no other script or flag."""
+    scripts = [a for a in args if not a.startswith("-")]
+    flags = [a for a in args if a.startswith("-")]
+    return (bool(scripts) and SED_PRINT.match(scripts[0]) is not None
+            and all(SED_FLAGS.match(f) for f in flags))
+
+
+def _git_ok(args):
+    i = 0
+    while i < len(args):
+        if args[i] in GIT_GLOBAL:
+            i += 1
+        elif args[i] == "-C" and i + 1 < len(args):
+            i += 2
+        else:
+            break
+    rest = args[i:]
+    return (bool(rest) and rest[0] in GIT_OK
+            and not any(a.startswith("--output") for a in rest))
+
+
+def _allowed(toks, assign=True):
+    """True when the simple command can't write the record.
+
+    With assign, an assignment alone passes, and GIT_PAGER=cat or PAGER=cat
+    may come before git. The heredoc scan passes assign=False."""
+    n = 0
+    while n < len(toks) and ASSIGN.match(toks[n]):
+        n += 1
+    if n:
+        if not assign:
+            return False
+        if n == len(toks):
+            return True
+        if toks[n] != "git" or not all(t in SAFE_ENV for t in toks[:n]):
+            return False
+        toks = toks[n:]
     cmd, args = toks[0], toks[1:]
     if cmd in PROSE:
         return _prose_ok(cmd, args)
@@ -205,9 +290,28 @@ def _allowed(toks):
     if cmd == "yq":
         return _yq_ok(args)
     if cmd == "git":
-        return (bool(args) and args[0] in GIT_OK
-                and not any(a.startswith("--output") for a in args))
+        return _git_ok(args)
+    if cmd == "sort":
+        return _sort_ok(args)
+    if cmd == "uniq":
+        return _uniq_ok(args)
+    if cmd == "sed":
+        return _sed_ok(args)
+    if cmd == "less":
+        return all(LESS_FLAGS.match(a) for a in args if a.startswith(("-", "+")))
     return False
+
+
+def _assigns(words):
+    """True when the simple command sets a variable: only assignments, or printf -v."""
+    if words[:1] == ["printf"] and any(w.startswith("-v") for w in words[1:]):
+        return True
+    return bool(words) and all(ASSIGN.match(w) for w in words)
+
+
+def _loose(words):
+    """In a strict check, a word that expands a variable might be the path."""
+    return [w + RECORD if ("$" in w or "`" in w) else w for w in words]
 
 
 def _blind_line(text):
@@ -223,7 +327,7 @@ def _blind_line(text):
             continue
         # Every command linked to one that names the record must pass too.
         for piece, toks in zip(pieces, segs):
-            if toks and (">" in piece or not _allowed(toks)):
+            if toks and (">" in piece or not _allowed(toks, assign=False)):
                 return BASH_DENY
     return None
 
@@ -258,16 +362,38 @@ def _data_heredoc(line, rest, ndocs, command):
             and parts[-1].lower() not in STEERING)
 
 
+def _inners_deny(text, depth, strict):
+    """True when a substitution in text fails the check."""
+    if "$(" not in text and "`" not in text:
+        return False
+    try:
+        inners = shellwords.substitutions(text)
+    except (ValueError, RecursionError):
+        return True
+    return any(_check(inner, depth + 1, strict) for inner in inners)
+
+
 def bash_line(command, depth=0):
     """The deny line for a Bash command that names the record, or None."""
+    return _check(command, depth, False)
+
+
+def _check(command, depth, strict):
+    """The deny line, or None. A strict check holds every command to the
+    allowlist, whether or not it names the record."""
     if not isinstance(command, str) or depth > MAX_DEPTH:
         return BASH_DENY
     rest, docs = shellwords.heredocs(command)
     # A heredoc body gets the quote-blind scan, which reads every quote as a
     # literal, the way bash does there. A body that only feeds cat or tee is
     # data, so it isn't scanned.
-    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest, len(docs), command)):
+    live = [body for body, line in docs if not _data_heredoc(line, rest, len(docs), command)]
+    if any(_blind_line(body) for body in live):
         return BASH_DENY
+    # A body that names the record feeds it to the command that opened the
+    # heredoc, so the whole call is held to the allowlist.
+    if any(_names_record(body) for body in live):
+        strict = True
     # A command the reader can't parse is refused. That covers an unbalanced
     # quote, nesting past the reader's limit, and a `$((` that bash would read
     # as a command rather than arithmetic.
@@ -279,23 +405,27 @@ def bash_line(command, depth=0):
         chains = shellwords.chains(marked)
     except (ValueError, RecursionError):
         return BASH_DENY
-    for chain in chains:
-        if not any(_names_record(w) for words, _ in chain for w in words):
+    named = [any(_names_record(w) for words, _ in chain for w in words) for chain in chains]
+    # A variable set from the record can carry its path to any later command
+    # in the call, so the whole call is held to the allowlist.
+    if any(_assigns(words) for chain, hit in zip(chains, named) if hit for words, _ in chain):
+        strict = True
+    for chain, hit in zip(chains, named):
+        if not (hit or strict):
             continue
         for words, redirect in chain:
-            if redirect or (words and not _allowed(words)):
+            if redirect or (words and not _allowed(_loose(words) if strict else words)):
+                return BASH_DENY
+            # A quoted $(...) or backtick reads its holder's pipe too.
+            if len(chain) > 1 and any(_inners_deny(w, depth, True) for w in words):
                 return BASH_DENY
     # A $(...) or backtick inside double quotes still runs, so check what's
     # inside it. The prose around it is part of the word, not a command.
-    for t, _ in marked:
-        if "$(" in t or "`" in t:
-            try:
-                inners = shellwords.substitutions(t)
-            except (ValueError, RecursionError):
-                return BASH_DENY
-            for inner in inners:
-                if bash_line(inner, depth + 1):
-                    return BASH_DENY
+    if any(_inners_deny(t, depth, strict) for t, _ in marked):
+        return BASH_DENY
+    # An unquoted body runs its substitutions too.
+    if strict and any(_inners_deny(body, depth, True) for body in live):
+        return BASH_DENY
     return None
 
 
