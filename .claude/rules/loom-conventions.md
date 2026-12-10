@@ -113,17 +113,20 @@ after a wave returns.
 Your project's `.claude/rules/dispatched-agents.md` carries the battery
 itself and the project-specific hazards. Read it before any dispatch.
 
-**Freshness is measured against the remote's tip, not the local ref.** A
-local default-branch ref is a *cache* — it moves only when somebody
-fetches, so it can trail the remote by days without anything saying so.
-Both halves of the discipline above take it as ground truth, and both
-break the same way when it is stale: the base-freshness check compares a
-stale ref against itself and reports fresh, and the leak check lists the
-intervening commits' files as though the worker had touched them. So
-fetch first and compare against the **remote-tracking ref**. When the
-project has no remote configured, that is the solo case, not a failure —
-the local ref is the only ground truth there is, so the comparison
-degrades to it and the report says so.
+**Freshness is measured against the remote-tracking ref, not the local ref
+alone.** A local default-branch ref is a *cache*. It moves only when
+somebody fetches, so it can trail the remote by days without anything
+saying so. Both halves of the discipline above take it as ground truth,
+and both break the same way when it is stale. The base-freshness check
+compares a stale ref against itself and reports fresh. The leak check
+lists the intervening commits' files as though the worker had touched
+them. So fetch first and compare the local ref against the
+**remote-tracking ref**. The local ref can also lead the remote, when
+merges haven't been pushed yet. So the fresh base is
+whichever ref is the descendant, meaning the one that contains the other.
+When the project has no remote configured, that is the solo case, not a failure. The local ref
+is the only ground truth there is, so the comparison degrades to it and
+the report says so.
 
 ### Cross-repo dispatch is unsupported
 
