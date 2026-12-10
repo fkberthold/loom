@@ -165,7 +165,12 @@ Paths are expanded (`~`, `$HOME`), resolved against the call's `cwd`, then run t
 1. Edit, Write or MultiEdit on a protected path is denied.
 2. A Bash simple command of `loom off` is denied. Owner `!` commands never reach PreToolUse (Q10), so the deny line tells the agent to ask the owner to run `! loom off`.
 3. Bash that writes a protected path is denied. A write is a `>`, `>>`, `>|` or `&>` redirect, `tee` or `truncate` on the path, `cp` or `mv` with the path as the destination, `dd of=`, or `sed -i`. An input redirect and its file, like `</dev/null` or `<&0`, drop out before `cp` takes its last argument. A `cp` or `mv` into `~/.loom/state`, `~/.loom/logs` or `~/.claude/projects` itself counts too.
-4. Bash that removes or moves a protected folder is denied. That's `rm` or `mv` on one of those three folders, on a protected file under them, or on a folder that holds them, like `~/.loom`, `~/.claude` or `~`. Wiping the state would drop the "used" marks on exception records, so one `loom allow` could be spent twice.
+4. Bash that removes or moves a protected folder is denied. That's `rm`, `unlink`, `shred` or `mv` on one of those three folders, on a protected file under them, or on a folder that holds them, like `~/.loom`, `~/.claude` or `~`. It also covers `rm -r` on one project folder directly under `~/.claude/projects`, and any of those commands on a repo's `.claude` folder when it holds `workflow.json`. Wiping the state would drop the "used" marks on exception records, so one `loom allow` could be spent twice. These shapes are denied too:
+    - `ln` with a protected file or folder as the link
+    - `find` with `-delete`, or `-exec rm`, starting at a protected file or folder
+    - `rsync` into a protected path, or with `--delete` into a folder above one
+    - `xargs rm` with a protected path on its command line, a pipe or a here-string
+    - `rm $(...)` or a backtick that names a protected path
 5. Any other Bash that names a protected path or one of the three folders is allowed, and the check logs a `note` record (`names-protected`). The report counts these as `noted`.
 6. Everything else is allowed silently.
 
@@ -180,7 +185,17 @@ Other heredoc bodies, like a commit message or a file that `cat` writes, are tex
 
 A command with an unbalanced quote, or one longer than 200,000 characters, gets the older quote-blind scan. So does any command if Python's `shlex` ever drops the private lookahead buffer the guard reads to tell a quoted `>` from a real one. A quoted `$((` that bash would read as a command, like `"$((loom off) )"`, and nesting past 50 levels get the same scan. It splits at separators, `$(`, parentheses and backticks, even inside quotes, so it errs toward denying. The note pass (rule 5) is always quote-blind, so prose that names a protected file still counts.
 
-A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a path built from a variable or a command substitution, a glob, and a `cd` into the directory followed by a bare filename are all outside what a string scan can see. Removing a single project folder under `~/.claude/projects/`, or a repo's whole `.claude` folder, isn't caught either. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
+A payload the check can't read is allowed, since a crash here would deny every call. A disguised write gets past it (decision 22). A script that builds the path at run time, a path built from a variable or a command substitution, a glob, and a `cd` into the directory followed by a bare filename are all outside what a string scan can see. The guard stops the accidental and the casual write, and the `note` records are how a human finds the rest.
+
+Known limits, none of them denied:
+
+- a heredoc fed to a shell by a pipe, like `cat <<EOF ... EOF | sh`, and `. /dev/stdin <<EOF`
+- `find` that deletes from a folder above a protected one, like `find ~ -name '*.jsonl' -delete`
+- `rm -r` on a folder two or more levels under `~/.claude/projects`
+- `rsync --remove-source-files` from a protected folder
+- a path that only a variable, a glob or a `cd` makes protected
+
+The other way, `xargs rm` is denied when the same command line names a protected path only to read it.
 
 ### intent-apply-gate
 
@@ -369,6 +384,10 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, split from hooks/constitution-enforce.sh (loom-27ft.4)
 # priority: 60
 ```
+
+### claim-provenance
+
+`plugin/checks/35-claim-provenance.py` reads the main transcript at session start through `plugin/guards/provenance.py` (standard library only, a port of `loom/scripts/loom-claim-provenance --central`). On resume, compact and clear it prints one `Provenance:` line for each command a final reply cited that no tool call ran, up to five. It never blocks and prints nothing when the transcript is missing. It can't see claims made from memory, where no command was run.
 
 ## Exceptions
 

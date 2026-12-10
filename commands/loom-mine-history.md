@@ -30,8 +30,9 @@ Design source:
    git toplevel. Wing = `--wing <name>` if given, else the sanitized
    basename of the repo root (`-`→`_`, e.g. `liza-base` → `liza_base`).
    Mined drawers land in `<wing>/decisions`, distinguished from
-   natively-captured decisions by the `provenance:mined` tag (not a
-   separate room).
+   natively-captured decisions by a `provenance: mined` line at the top of the
+   drawer body (not a tag, since upstream has none, and not a separate
+   room).
 2. **Read the watermark (zero spend).** Before the dry-run, the skill
    queries the repo's `history_mined_through` KG fact. If one exists, it
    passes `--since-sha=<that SHA>` so only history added since the last
@@ -49,11 +50,13 @@ Design source:
    `--synthesize` was passed, and `watermark` — the HEAD mined through);
    the wrapper records the resolved wing alongside it.
 7. **File the manifest.** Per-unit drafts FIRST: dedup-check, then add
-   the drawer to `<wing>/decisions` and tag it `provenance:mined`,
+   the drawer to `<wing>/decisions` with `provenance: mined` as the
+   first body line,
    recording each `source_id → drawer_id`. THEN, when `--synthesize`
    ran, file the arcs: rewrite each arc's constituents from source
    anchor → the per-unit `drawer_id` just filed, then add the arc drawer
-   tagged `provenance:mined` + `synthesis:arc`. Per KG triple: add it to
+   with `provenance: mined` and `synthesis: arc` as its first two body
+   lines. Per KG triple: add it to
    the graph.
 8. **Advance the watermark.** After the filing loop completes, the skill
    reads `<out>/watermark` (the new HEAD) and files the repo's
@@ -99,9 +102,9 @@ Design source:
   Nothing spends silently.
 - **Project's own wing.** Mined decisions belong to the repo they came
   from — never loom's wing (unless loom is the repo being mined).
-- **`provenance:mined` tag, shared room.** Mined drawers live in the
-  same `decisions` room as native captures, tagged so provenance stays
-  legible and a future sweep can find them.
+- **`provenance: mined` body line, shared room.** Mined drawers live in
+  the same `decisions` room as native captures. The first body line
+  keeps provenance legible, and a search for that phrase finds them.
 - **Dedup before file.** Each draft is checked against existing drawers
   before it's added, so re-running the mine is close to idempotent.
 - **Arcs link real drawers, not anchors (`--synthesize`).** Per-unit

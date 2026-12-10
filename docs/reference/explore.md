@@ -60,10 +60,11 @@ discipline, `loom-5m94`):
 ## The exploration drawer
 
 An exploration's entire memory is ONE drawer in the `loom` wing,
-`decisions` room, tagged **`exploration`**. The tag — not a dedicated
-room — is deliberate: it keeps the drawer inside the `decisions` room
-where **bug-family search** reaches it, while still being filterable.
-(The precedent is `loom-mine-history`'s `provenance:mined` tag.)
+`explorations` room (loom-j2kc). Upstream MemPalace has no tag tool, so
+the room marks the drawer and its status field (`active`, `rested` or
+`promoted`) says where it stands. **Bug-family search** reaches
+explorations by searching the `explorations` room alongside
+`decisions`. This reverses the earlier tag-not-room choice (loom-ld1q).
 
 The drawer is created at open (seeded with the question) and updated
 incrementally after each research round. It is prose-light: a machine-
