@@ -11,6 +11,12 @@
     "language",
     "canonical_commands"
   ],
+  "$defs": {
+    "package_manager_name": {
+      "type": "string",
+      "enum": ["pnpm", "npm", "yarn", "uv", "poetry", "pip", "go", "cargo", "none"]
+    }
+  },
   "properties": {
     "shell": {
       "type": "object",
@@ -29,9 +35,16 @@
       }
     },
     "package_manager": {
-      "type": "string",
-      "description": "The single package manager that owns dependency resolution for this project. Mixing managers (e.g. pnpm and npm, uv and pip) is the canonical failure this field guards against.",
-      "enum": ["pnpm", "npm", "yarn", "uv", "poetry", "pip", "go", "cargo", "none"]
+      "description": "The package manager that owns dependency resolution for this project, or a non-empty list of them for a polyglot project (for example uv for the backend and pnpm for the front end). Every listed manager is exempt from the competing-manager block. Mixing unlisted managers (e.g. pnpm and npm, uv and pip) is the canonical failure this field guards against.",
+      "oneOf": [
+        {"$ref": "#/$defs/package_manager_name"},
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/package_manager_name", "not": {"const": "none"}}
+        }
+      ]
     },
     "language": {
       "type": "object",

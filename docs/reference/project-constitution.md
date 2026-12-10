@@ -70,12 +70,22 @@ shell:
 
 ### `package_manager`
 
-The single package manager that owns dependency resolution. Mixing
+The package manager that owns dependency resolution. Mixing
 managers (pnpm + npm, uv + pip) is the canonical failure this
 field guards against.
 
 Allowed values: `pnpm`, `npm`, `yarn`, `uv`, `poetry`, `pip`, `go`,
-`cargo`, `none`.
+`cargo`, `none`. A polyglot project can give a non-empty list of those
+values instead. The enforce check exempts every listed manager from the
+competing-manager block and still blocks any unlisted one. A plain string
+works as before. When the check names a manager to use, it names the first
+one listed.
+
+**Example (Python backend, JS front end):**
+
+```yaml
+package_manager: [uv, pnpm]
+```
 
 **Example (uv-only Python project):**
 

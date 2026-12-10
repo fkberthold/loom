@@ -24,6 +24,8 @@ shell:
 
 # The single package manager that owns dependency resolution.
 # One of: pnpm | npm | yarn | uv | poetry | pip | go | cargo | none
+# A polyglot project may list several, e.g. [uv, pnpm]. Every listed
+# manager is exempt from the competing-manager block.
 package_manager: <pnpm | npm | yarn | uv | poetry | pip | go | cargo | none>
 
 language:
