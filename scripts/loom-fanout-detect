@@ -41,6 +41,8 @@
 #
 # Usage:
 #   scripts/loom-fanout-detect            # uses live `bd`
+#   scripts/loom-fanout-detect --check-actual <branch> <branch>...
+#                                         # merge-time footprint check
 #   BD_FIXTURE_DIR=... (tests stub bd)    # see lib/tests/loom-fanout-detect.test.sh
 #
 # Requires: jq (for robust JSON parsing of bd output).
@@ -48,6 +50,46 @@
 set -uo pipefail
 
 err() { echo "loom-fanout-detect: $*" >&2; }
+
+# --- 0. --check-actual: compare ACTUAL branch footprints (loom-4bvc) ---
+# Declared `Files:` is intent at dispatch time. A worker can legitimately
+# expand its footprint, which retroactively breaks wave disjointness.
+# Central runs this before merging a wave: for each branch it lists the
+# files changed since the merge-base with the base ref (default `main`,
+# override with LOOM_FANOUT_BASE), then prints every pairwise overlap.
+# Unlike the detector below this IS a gate: exit 1 on any overlap, 2 on
+# a usage error or unknown branch. It never predicts, it only notices.
+if [ "${1:-}" = "--check-actual" ]; then
+  shift
+  base="${LOOM_FANOUT_BASE:-main}"
+  if [ "$#" -lt 2 ]; then
+    err "usage: --check-actual <branch> <branch>... (at least two)"
+    exit 2
+  fi
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  n=0
+  for br in "$@"; do
+    n=$((n + 1))
+    if ! git diff --name-only "$base...$br" > "$tmp/$n" 2>"$tmp/err"; then
+      err "cannot diff $base...$br: $(cat "$tmp/err")"
+      exit 2
+    fi
+    sort -u "$tmp/$n" -o "$tmp/$n"
+  done
+  names=("$@")
+  found=0
+  for ((i = 1; i <= n; i++)); do
+    for ((j = i + 1; j <= n; j++)); do
+      shared=$(comm -12 "$tmp/$i" "$tmp/$j")
+      [ -n "$shared" ] || continue
+      found=1
+      printf 'OVERLAP %s %s\n' "${names[$((i - 1))]}" "${names[$((j - 1))]}"
+      printf '%s\n' "$shared" | sed 's/^/  /'
+    done
+  done
+  exit "$found"
+fi
 
 if ! command -v jq >/dev/null 2>&1; then
   err "jq not found on PATH — required for JSON parsing"

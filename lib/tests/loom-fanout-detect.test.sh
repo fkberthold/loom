@@ -562,6 +562,61 @@ rm -rf "$FDIR"
 rm -rf "$STUB"
 
 # =====================================================================
+# --check-actual: merge-time footprint overlap (loom-4bvc)
+# =====================================================================
+echo "=== --check-actual: actual footprints of wave branches ==="
+
+REPO=$(mktemp -d)
+(
+  cd "$REPO" || exit 1
+  git init -q -b main . && git config user.email t@t && git config user.name t
+  mkdir docs
+  echo base > docs/ref.md; echo base > a.txt; echo base > b.txt
+  git add -A && git commit -qm base
+  git checkout -q -b bead-a && echo a >> a.txt && echo a >> docs/ref.md
+  git commit -qam a
+  git checkout -q main && git checkout -q -b bead-b && echo b >> b.txt
+  git commit -qam b
+  git checkout -q main && git checkout -q -b bead-c && echo c >> docs/ref.md
+  git commit -qam c
+  git checkout -q main
+  # main moves on after the branches fork: must not count as a branch touch.
+  echo more >> b.txt && git commit -qam main-moves
+) >/dev/null 2>&1
+
+out=$(cd "$REPO" && bash "$BIN" --check-actual bead-a bead-b 2>&1); rc=$?
+if [ "$rc" = "0" ] && [ -z "$out" ]; then
+  pass "disjoint branches: exit 0, no output (main's later commits ignored)"
+else
+  fail "disjoint branches should exit 0 silently, rc=$rc" "$out"
+fi
+
+out=$(cd "$REPO" && bash "$BIN" --check-actual bead-a bead-b bead-c 2>&1); rc=$?
+if [ "$rc" != "0" ] && printf '%s' "$out" | grep -q 'bead-a' \
+   && printf '%s' "$out" | grep -q 'bead-c' \
+   && printf '%s' "$out" | grep -q 'docs/ref.md' \
+   && ! printf '%s' "$out" | grep -q 'bead-b.*bead-c'; then
+  pass "overlapping pair: non-zero exit, names both branches and the shared file"
+else
+  fail "overlap should exit non-zero naming bead-a, bead-c, docs/ref.md; rc=$rc" "$out"
+fi
+
+out=$(cd "$REPO" && bash "$BIN" --check-actual bead-a nope 2>&1); rc=$?
+if [ "$rc" != "0" ]; then
+  pass "unknown branch: non-zero exit"
+else
+  fail "unknown branch should not exit 0" "$out"
+fi
+
+out=$(cd "$REPO" && bash "$BIN" --check-actual bead-a 2>&1); rc=$?
+if [ "$rc" != "0" ]; then
+  pass "single branch: usage error, non-zero exit"
+else
+  fail "single branch should be a usage error" "$out"
+fi
+rm -rf "$REPO"
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo ""
