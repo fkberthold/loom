@@ -159,6 +159,21 @@ check ".beads remains" '[ -d .beads ]'
 check "state is off" '[ "$(state_of .)" = off ]'
 check "shim removed" '[ ! -e .git/hooks/pre-commit ]'
 
+echo "==> off_restores_replaced_values"
+newrepo replaced
+mkdir -p .claude
+python3 -I -c '
+import json
+d = {"enabledPlugins": {"superpowers@claude-plugins-official": False},
+     "extraKnownMarketplaces": {"beadpowers-dev": {"source": {"source": "github", "repo": "someone/fork"}}}}
+open(".claude/settings.json", "w").write(json.dumps(d, indent=2) + "\n")'
+BEFORE="$(sums .claude/settings.json)"
+"$LOOM_BIN" adopt > /dev/null 2>&1
+check "adopt overwrote the false value" 'grep -q "\"superpowers@claude-plugins-official\": true" .claude/settings.json'
+"$LOOM_BIN" off --remove-tracked > /dev/null 2>&1
+AFTER="$(sums .claude/settings.json)"
+check "old values back byte-identical" '[ "$BEFORE" = "$AFTER" ]'
+
 echo "==> off_when_off"
 newrepo alreadyoff
 printf '#!/usr/bin/env bash\n# loom-shim v1. stale\nexit 0\n' > .git/hooks/pre-commit

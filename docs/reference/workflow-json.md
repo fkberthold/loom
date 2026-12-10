@@ -131,6 +131,22 @@ file alone. Adopt writes the record before it touches the settings.
 
 With no record, `loom off` removes all of Loom's own keys. Don't hand-edit it.
 
+### `.loom_replaced`
+
+The old values of keys that `loom adopt` or `loom guest` overwrote, such as
+a plugin set to `false` or a forked marketplace. `loom off` puts them back
+instead of deleting the key. The earliest recorded value wins when you
+adopt again, because the value on disk by then is Loom's own.
+
+```json
+"loom_replaced": {
+  "enabledPlugins": {"superpowers@claude-plugins-official": false}
+}
+```
+
+It has the same sub-fields as `loom_added`, but each holds a map of key to
+old value. It's absent when Loom replaced nothing. Don't hand-edit it.
+
 ### `.deploy`
 
 A surface-only deploy hint: a shell command that `/wrap-up` surfaces

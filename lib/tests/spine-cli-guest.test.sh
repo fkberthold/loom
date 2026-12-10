@@ -141,6 +141,20 @@ check "guest changed the file" '[ "$BEFORE" != "$MID" ]'
 check "byte-identical after off" '[ "$BEFORE" = "$AFTER" ]'
 check "workflow.json gone" '[ ! -e .claude/workflow.json ]'
 
+echo "==> guest_off_restores_replaced_values"
+newrepo replaced
+mkdir -p .claude
+python3 -I -c '
+import json
+d = {"enabledPlugins": {"loom@loom": False, "superpowers@claude-plugins-official": False}}
+open(".claude/settings.local.json", "w").write(json.dumps(d, indent=2) + "\n")'
+BEFORE="$(sums .claude/settings.local.json)"
+"$LOOM_BIN" guest --beads=none > /dev/null 2>&1
+check "guest set them true" 'grep -q "\"loom@loom\": true" .claude/settings.local.json'
+"$LOOM_BIN" off > /dev/null 2>&1
+AFTER="$(sums .claude/settings.local.json)"
+check "false values restored byte-identical" '[ "$BEFORE" = "$AFTER" ]'
+
 echo "==> guest_refuses_in_adopted"
 newrepo adopted
 "$LOOM_BIN" adopt > /dev/null 2>&1
