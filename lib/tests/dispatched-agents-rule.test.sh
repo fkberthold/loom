@@ -679,6 +679,14 @@ assert_contains "step 5 has a rebase onto local main for the leading case" \
 assert_not_contains "step 5 no longer names origin/main authoritative unconditionally" \
   'Treat `origin/main` as the authoritative tip'
 assert_contains "cites loom-jaod" 'loom-jaod'
+# The owned downstream template must not claim the remote is always ahead
+# (loom-xgxl): it names the descendant ref instead.
+assert_file_contains "owned template compares by descendant ref (loom-xgxl)" \
+  "$LOOM_ROOT/templates/rules/loom-conventions.md" \
+  'whichever ref is the descendant'
+assert_file_contains "owned template says local ref can lead the remote (loom-xgxl)" \
+  "$LOOM_ROOT/templates/rules/loom-conventions.md" \
+  'can also lead the remote'
 
 # =====================================================================
 # Summary
