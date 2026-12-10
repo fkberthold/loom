@@ -55,10 +55,6 @@ READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "gr
 # A bare path word could be a file argument, so only a word with whitespace
 # in it, as in a quoted note, may name the record.
 PROSE = ("bd", "echo", "printf")
-# Commands that only write a heredoc body to a file or stdout. Their body is data.
-DATA_SINKS = ("cat", "tee")
-# The only commands that may share a call with a data heredoc. None runs a file.
-QUIET_CMDS = ("cat", "tee", "echo", "printf", "ls", "true", "mkdir", "cd")
 # bd flags that write the file they're given, such as --mem-profile.
 BD_FILE_FLAG = re.compile(
     r"^(?:-o|--output|--db|--(?:[\w-]*-)?file|--(?:[\w-]*-)?path|--[\w-]*profile)$")
@@ -232,49 +228,32 @@ def _blind_line(text):
     return None
 
 
-MARKER = re.compile(r"<<-?\s*(?:'([^']*)'|\"([^\"]*)\"|([^\s;&|<>]+))")
 DOC_EXT = (".md", ".txt", ".json", ".jsonl", ".csv", ".log")
+# Files that steer the agent or the tools, so they never count as plain docs.
+STEERING = ("claude.md", "agents.md", ".mcp.json", "settings.json", "settings.local.json")
+# The whole call, as one data heredoc: cat > FILE or tee FILE, quoted marker.
+DATA_CALL = re.compile(
+    r"""(?:cat\s*>\s*|tee\s+)([^\s'"`$;&|<>()*?\[\]~\\]+)\s*<<\s*(?:'[^'\s]+'|"[^"\s]+")""")
 
 
-def _data_heredoc(line, rest):
-    """True when the heredoc a line opens is plain data in a doc file.
+def _data_heredoc(line, rest, ndocs):
+    """True when the whole call is one cat or tee feeding a quoted heredoc.
 
-    Every command on the line must be cat or tee writing a file, so a pipe
-    into python3 or sh doesn't qualify, and no word on the line may name the
-    record, so a redirect into it doesn't either. Each target file must have
-    a doc extension and sit outside .git. A body can be a script that a later
-    command runs without naming it, so the rest of the command (heredoc
-    bodies removed) may hold only non-executing commands and no glob or
-    expansion. A line or rest the reader can't parse isn't data."""
-    if any(c in rest for c in "*?[`$"):
+    Nothing else may share the call: no second command, separator, pipe or
+    heredoc. The single target needs a doc extension and a path with no `..`,
+    `~`, `$` or glob, nothing under .git or .claude, and a name that isn't
+    one of the files that steer the agent. An unquoted marker is never data,
+    since bash runs `$(...)` and backticks in that body."""
+    if ndocs != 1 or rest.strip() != line.strip():
         return False
-    try:
-        for chain in shellwords.chains(shellwords.marked_tokens(rest)):
-            for words, _ in chain:
-                if words and words[0] not in QUIET_CMDS:
-                    return False
-    except (ValueError, RecursionError):
+    m = DATA_CALL.fullmatch(line.strip())
+    if not m:
         return False
-    try:
-        chains = shellwords.chains(shellwords.marked_tokens(line))
-    except (ValueError, RecursionError):
-        return False
-    markers = {g for m in MARKER.findall(line) for g in m if g}
-    for chain in chains:
-        for words, redirect in chain:
-            if not words:
-                continue
-            if words[0] not in DATA_SINKS or any(_names_record(w) for w in words):
-                return False
-            # It has to write a file: a redirect, or a tee with a file word
-            # besides the heredoc marker. A bare cat only prints the body.
-            targets = [w for w in words[1:] if not w.startswith("-") and w not in markers]
-            if not (redirect or (words[0] == "tee" and targets)):
-                return False
-            for t in targets:
-                if not t.lower().endswith(DOC_EXT) or ".git" in t.split("/"):
-                    return False
-    return True
+    t = m.group(1)
+    parts = t.split("/")
+    return (t.lower().endswith(DOC_EXT)
+            and not {"..", ".git", ".claude"} & set(parts)
+            and parts[-1].lower() not in STEERING)
 
 
 def bash_line(command, depth=0):
@@ -285,7 +264,7 @@ def bash_line(command, depth=0):
     # A heredoc body gets the quote-blind scan, which reads every quote as a
     # literal, the way bash does there. A body that only feeds cat or tee is
     # data, so it isn't scanned.
-    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest)):
+    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest, len(docs))):
         return BASH_DENY
     # A command the reader can't parse is refused. That covers an unbalanced
     # quote, nesting past the reader's limit, and a `$((` that bash would read

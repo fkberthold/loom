@@ -671,12 +671,14 @@ class GateTest(unittest.TestCase):
         F = ".claude/requirements.yaml"
         body = "see " + F + " for the rules"
         for ok in ("cat > notes.md <<'EOF'\n" + body + "\nEOF",
-                   "cat >> notes.md <<EOF\n" + body + "\nEOF",
+                   'cat > notes.md <<"EOF"\n' + body + "\nEOF",
                    "tee notes.md <<'EOF'\n" + body + "\nEOF",
-                   "cat > a.md <<'A'\n" + body + "\nA\ncat > b.md <<'B'\nx\nB",
-                   "cat > a.md <<'EOF'\n" + body + "\nEOF\necho done"):
+                   "cat > notes.md <<'EOF'\n" + body + "\nEOF\n"):
             self.assertIsNone(gate.bash_line(ok), ok)
-        for bad in ("python3 - <<'EOF'\n" + body + "\nEOF",
+        for bad in ("cat >> notes.md <<EOF\n" + body + "\nEOF",
+                    "cat > a.md <<'A'\n" + body + "\nA\ncat > b.md <<'B'\nx\nB",
+                    "cat > a.md <<'EOF'\n" + body + "\nEOF\necho done",
+                    "python3 - <<'EOF'\n" + body + "\nEOF",
                     "bash <<'EOF'\n" + body + "\nEOF",
                     "cat <<'EOF'\n" + body + "\nEOF",
                     "cat <<'EOF' | python3 -\n" + body + "\nEOF",
@@ -713,11 +715,30 @@ class GateTest(unittest.TestCase):
                      "python3 -c 'exec(open(\"x\"+\".md\").read())'",
                      "echo `cat n.md` | sh", "echo $HOME", "ls *.md"):
             self.assertEqual(gate.bash_line(head + tail), BASH_DENY, tail)
+        # Round 4. The exemption is one lone cat or tee with a quoted marker.
         for tail in ("echo done", "ls", "true", "mkdir d", "cd d", "printf x"):
-            self.assertIsNone(gate.bash_line(head + tail), tail)
-        for ext in ("md", "txt", "json", "jsonl", "csv", "log"):
-            ok = "cat > notes." + ext + " <<'EOF'\nsee " + F + "\nEOF"
-            self.assertIsNone(gate.bash_line(ok), ok)
+            self.assertEqual(gate.bash_line(head + tail), BASH_DENY, tail)
+        sub = "x $(rm " + F + ") y"
+        tick = "x `rm " + F + "` y"
+        for bad in ("cat > n.md <<EOF\n" + sub + "\nEOF", "cat > n.md <<EOF\n" + tick + "\nEOF",
+                    'cat > n.md <<"EOF"\n' + F + "\nEOF\ncat n.md > x.sh",
+                    head + "cat n.md > x.sh", head + "cat n.md > .git/hooks/pre-commit",
+                    head + "cat n.md >> ~/.bashrc", head + "tee x.sh < n.md",
+                    head + "cat n.md | tee x.sh", head + "echo y >> .envrc",
+                    "cd .git\ncat > hooks/pre-commit.md <<'EOF'\nrm " + F + "\nEOF",
+                    "cat > ~/.claude/settings.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > .mcp.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > CLAUDE.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > AGENTS.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > d/settings.local.json <<'EOF'\n" + F + "\nEOF",
+                    "cat > .claude/x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > ../x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > $D/x.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > *.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > a.md b.md <<'EOF'\n" + F + "\nEOF",
+                    "tee -a a.md <<'EOF'\n" + F + "\nEOF",
+                    "cat > n.md <<'EOF' ; sh n.md\n" + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
     def test_bash_line_word_containing_the_path(self):
         # loom-luvy final review, I3. A word that holds the path names the
