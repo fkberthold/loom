@@ -135,6 +135,11 @@ exploration's findings surface in prior-art searches the same way
 decision drawers do. (Precedent: `loom-mine-history`'s
 `provenance:mined` tag — capability via tag, not via a separate room.)
 
+The project wing is the repo's
+base name in lowercase, with `-` turned to `_`,
+unless `mempalace.yaml` or the project constitution names one
+(see `.claude/rules/loom-process.md`, Memory).
+
 Seed the drawer from `templates/exploration/EXPLORATION.md.template`
 (plain `sed` substitution of `{{ question }}` / `{{ wing }}`, mirroring
 the `templates/design-doc/` mechanism):
