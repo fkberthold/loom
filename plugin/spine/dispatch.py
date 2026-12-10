@@ -25,6 +25,9 @@ Result = namedtuple("Result", "kind text")
 SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
 CUT_MARK = "[cut]"
+# A deny record keeps this much of its target, so a false deny can be
+# replayed from the log. target_sha always covers the whole target.
+TARGET_CAP = 2000
 
 # Every deny ends with a file-a-bead line (loom-1n9g, loom-REQ-64). A check
 # owns its route. The spine owns the way to report a block that's wrong.
@@ -223,7 +226,7 @@ def run_tool_event(event, payload, st):
                    ms=_now_ms() - t0)
         if outcome in ("deny", "exception"):
             full = registry.target(payload)
-            rec["target"] = full[:200]
+            rec["target"] = full[:TARGET_CAP]
             rec["target_sha"] = exceptions.target_sha(full)
         _safe_log(st.repo_key, rec)
         if outcome == "exception":

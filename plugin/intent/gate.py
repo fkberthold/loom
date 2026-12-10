@@ -166,11 +166,18 @@ VAR_REF = re.compile(r"\$[{(\w@*#?!-]|`")
 # Shell special parameters, like $? or ${#}. They're never a path, so they're
 # taken out before the glob and $-path checks read a word.
 SPECIAL = re.compile(r"\$(?:[?#$!*@0-9-]|\{[?#$!*@0-9-]\})")
+# An array element or count, like ${a[0]} or ${#a[@]}. Its brackets are a
+# subscript, not a glob, so it reads as the plain variable $a.
+SUBSCRIPT = re.compile(r"\$\{#?([A-Za-z_]\w*)\[[^\]{}$`\\]*\]\}")
+# A variable in the last part of a glob path, unless a backslash escapes its $.
+LIVE_VAR = re.compile(r"(?<!\\)\$[{(\w@*#?!-]|(?<!\\)`")
 
 
 def _plain(tok):
-    """tok with its special parameters taken out."""
-    return SPECIAL.sub("", tok) if "$" in tok else tok
+    """tok with its special parameters taken out and its subscripts folded."""
+    if "$" not in tok:
+        return tok
+    return SUBSCRIPT.sub(r"$\1", SPECIAL.sub("", tok))
 # Commands that write or remove a file they're given.
 WRITERS = ("rm", "mv", "cp", "tee", "truncate", "sed", "perl", "dd", "install", "ln",
            "touch", "shred", "rsync", "patch", "ed", "ex", "unlink", "chmod", "chown",
@@ -249,8 +256,9 @@ def _glob_hit(a):
     parts = a.split("/")
     base = parts[-1]
     # A variable in the last part could expand to anything. A bare `$`, as
-    # at the end of a regex, isn't one.
-    if VAR_REF.search(base):
+    # at the end of a regex, isn't one, and nor is an escaped `\$` in a sed
+    # script.
+    if LIVE_VAR.search(base):
         return True
     if not fnmatch.fnmatchcase(RECORD, base):
         return False

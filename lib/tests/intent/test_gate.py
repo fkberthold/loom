@@ -1206,6 +1206,55 @@ class PathFormsTest(unittest.TestCase):
                     "cat " + F + "; rm $_"):
             self.assertEqual(gate.bash_line(bad, cwd=self.repo), BASH_DENY, bad)
 
+    def test_sed_edits_of_ordinary_files_pass(self):
+        # loom-mqfw live false denies. A sed script's $, [ and { aren't a
+        # path, and neither is a ${name[...]} subscript in an echo.
+        R = self.repo
+        for ok in ("sed -i 's/a/b/' script/test", "sed -i 's/x$/y/' script/test",
+                   "sed -i -e 's/a/b/' -e 's/c/d/' script/test",
+                   "sed -i.bak 's/a/b/' script/test", "sed -i '/^$/d' script/test",
+                   "sed -i '3,$d' script/test", "sed -i -E 's/(a|b)+$/c/' script/test",
+                   "sed -i 's/[0-9]*/N/g' script/test", "sed -i \"s/a/b/\" script/test",
+                   "sed -i 's/{a,b}/c/' script/test", "sed -i 's/\\$HOME/~/' script/test",
+                   "cd " + R + " && sed -i 's|echo \"script/test: ran \\$ran test file(s); "
+                   "ALL GREEN\"|echo \"script/test: ran $ran test file(s); ALL GREEN in "
+                   "${SECONDS}s\"|; s|FAILURES PRESENT (\\${#failed_files\\[@\\]} of \\$ran):\""
+                   "|FAILURES PRESENT (${#failed_files[@]} of $ran) in ${SECONDS}s:\"|' "
+                   "script/test && grep -n \"SECONDS\" script/test",
+                   "sed -i 's|^for f in \"\\$LOOM_ROOT\"/lib/tests/\\*.test.sh; do|for f in "
+                   "\"$LOOM_ROOT\"/lib/tests/*.test.sh; do\\n  [ \"$f\" = \"${BASH_SOURCE[0]}\" ] "
+                   "\\&\\& continue\\n  case \"$f\" in */x.test.sh) continue ;; esac|' "
+                   "lib/tests/x.test.sh",
+                   "cd lib/tests && sed -i '34,35d' x.test.sh; cd ../.. ; for f in a b; do "
+                   "echo \"== $f: $(bash lib/tests/$f.test.sh </dev/null 2>&1 | tail -2 | "
+                   "tr '\\n' ' ') rc=${PIPESTATUS[0]}\"; done",
+                   'echo "${arr[@]} ${#arr[@]} ${arr[0]}"'):
+            self.assertIsNone(gate.bash_line(ok, cwd=R), ok)
+
+    def test_sed_on_the_record_denied(self):
+        R = self.repo
+        F = ".claude/requirements.yaml"
+        for bad in ("sed -i 's/a/b/' " + F, "sed -i.bak 's/a/b/' " + F,
+                    "sed -i -e 's/a/b/' -e 's/c/d/' " + F, "sed -e 's/a/b/' -i " + F,
+                    "sed --in-place 's/a/b/' " + F, "sed -i 's/x$/y/' " + F,
+                    "sed -i 's/a/b/' ./" + F, "sed -i 's/a/b/' " + R + "/" + F,
+                    "sed -i 's/a/b/' .CLAUDE/REQUIREMENTS.YAML",
+                    "sed -i 's/a/b/' .claude/*.yaml", "sed -i 's/a/b/' .claude/r*",
+                    "sed -i 's/a/b/' .claude/?equirements.yaml",
+                    "sed -i 's/a/b/' .claude/[r]equirements.yaml",
+                    "sed -i 's/a/b/' .claude/{requirements,x}.yaml",
+                    "cd .claude && sed -i 's/a/b/' requirements.yaml",
+                    "cd .claude && sed -i 's/a/b/' r*.yaml",
+                    'sed -i \'s/a/b/\' "$PWD/' + F + '"',
+                    "f=" + F + "; sed -i 's/a/b/' \"$f\"",
+                    "sed -i 's/a/b/' $(echo " + F + ")",
+                    "sed -i 's/a/b/' script/test " + F,
+                    "sed 's/a/b/w " + F + "' x", "sed '1e rm .claude/r*' x",
+                    "sed 's/a/b/' x > " + F, "sed 's/a/b/' x | tee " + F,
+                    "sed -i 's/${a[0]}/b/' .claude/r*",
+                    "rm .claude/${a[0]}*", "rm .claude/r${a[0]}*"):
+            self.assertEqual(gate.bash_line(bad, cwd=R), BASH_DENY, bad)
+
     def test_long_cd_chain_and_deep_braces_stay_fast(self):
         # loom-6518.10 review F2 and F3. Past 64 folders the cwd is unknown,
         # and brace nesting too deep to expand counts as naming the record.
