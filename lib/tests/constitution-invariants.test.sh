@@ -1,269 +1,55 @@
 #!/usr/bin/env bash
 # Fixture tests for the `invariants:` extension of
-# hooks/constitution-enforce.sh (loom-z3m.14).
+# plugin/checks/12-constitution-enforce.py (loom-z3m.14, ported from
+# hooks/constitution-enforce.sh in loom-27ft.4).
 #
 # The constitution's existing arms (forbidden / package_manager /
 # run_prefix) guard *tooling* on Bash only. The `invariants:` section
-# extends the SAME hook to enforce project-specific ARCHITECTURAL
+# extends the SAME check to enforce project-specific ARCHITECTURAL
 # invariants ("only touch the world through MCP, never direct file
 # I/O") across Bash AND Edit/Write/MultiEdit. Each invariant is
 #   {id, applies_to:[Bash|Edit|Write|MultiEdit], deny_pattern, message}
 # and is a regex matched against the tool's relevant input
 # (Bash→.command; Edit/Write/MultiEdit→.file_path + .content/.new_string).
-# A match → exit 2 emitting the invariant's message.
+# A match → exit 2 with one stderr line carrying the invariant's message.
 #
-# This file pins the new behavior and preserves the hook's two
-# load-bearing guarantees: FAIL-OPEN on any uncertainty, and the
-# LOOM_CONSTITUTION_SKIP=1 bypass.
+# This file pins the behavior and the check's load-bearing guarantee:
+# FAIL-OPEN on any uncertainty. LOOM_CONSTITUTION_SKIP is ignored.
 #
 # yq is NOT assumed installed in CI. As in constitution-enforce.test.sh,
-# when the host lacks a real yq we install a tiny stub that answers the
-# dotted-path / array queries the hook issues against a well-formed
-# front-matter slice — including the new `invariants` sequence-of-maps.
+# when the host lacks a real yq a stub that prints `yq -o=json .` output
+# goes on PATH.
 #
 # Run:  bash lib/tests/constitution-invariants.test.sh
 
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOOK="$LOOM_ROOT/hooks/constitution-enforce.sh"
+HOOK="$LOOM_ROOT/plugin/checks/12-constitution-enforce.py"
 
 passed=0
 failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-# The hook sources lib/loom-hook-helpers.sh; point it at the worktree's lib.
-export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
+# The profile cache lives under XDG_RUNTIME_DIR. Keep it private to this run.
+XDG_RUNTIME_DIR=$(mktemp -d)
+export XDG_RUNTIME_DIR
 
 # --- A real yq, if the host has one; else a stub on a temp PATH dir ----
-# The stub understands the constitution shape AND the new `invariants:`
-# sequence-of-maps. It answers:
-#   yq -r '.invariants | length'                  → count
-#   yq -r '.invariants[N].id'                      → scalar field
-#   yq -r '.invariants[N].applies_to[]'            → newline-joined items
-#   yq -r '.invariants[N].deny_pattern'            → scalar
-#   yq -r '.invariants[N].message'                 → scalar
-#   plus the existing scalar/array queries.
+# The stub (lib/tests/fixtures/yq-json-stub.py) prints `yq -o=json .` output
+# for the constitution shape, including the `invariants:` sequence of maps.
+# Set LOOM_TEST_FORCE_YQ_STUB=1 to use it even where a real yq exists.
 STUB_BIN=""
-make_yq_stub() {
-  local d; d=$(mktemp -d)
-  cat >"$d/yq" <<'STUB'
-#!/usr/bin/env bash
-# yq stub for constitution-invariants tests. Parses the YAML
-# front-matter (or a fence-less slice) and answers the dotted-path /
-# array / indexed-invariant queries the hook issues.
-set -uo pipefail
-args=("$@")
-file="${args[${#args[@]}-1]}"
-expr=""
-for ((i=0; i<${#args[@]}-1; i++)); do
-  case "${args[$i]}" in
-    -r|-e|e|-o=*|-N) : ;;
-    *) expr="${args[$i]}" ;;
-  esac
-done
-[ -f "$file" ] || { exit 0; }
-if grep -q '^---[[:space:]]*$' "$file"; then
-  fm=$(awk 'BEGIN{n=0} /^---[[:space:]]*$/{n++; next} n==1{print} n>=2{exit}' "$file")
-else
-  fm=$(cat "$file")
-fi
-if printf '%s\n' "$fm" | grep -q '__MALFORMED_YAML__'; then
-  echo "Error: bad YAML" >&2
-  exit 1
-fi
-FM="$fm" EXPR="$expr" python3 - <<'PY'
-import os, re, sys
-
-fm = os.environ["FM"]
-expr = os.environ["EXPR"].strip()
-
-# A small but CORRECT indentation-based YAML reader. It handles exactly
-# the shapes the constitution fixtures use: top-level scalars, one-level
-# nested maps (shell:, language:, canonical_commands:), top-level
-# sequences of scalars (forbidden:, bypass_patterns:, applies_to: nested),
-# and a sequence-of-maps (invariants:). Built as a recursive parser over a
-# list of (indent, text) lines so nesting is handled structurally rather
-# than by ad-hoc look-ahead.
-
-def strip_q(v):
-    v = v.strip()
-    if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
-        # Double-quoted: unescape standard YAML escapes the way real yq
-        # does, so a fixture's "open\\(" becomes the string  open\(  and
-        # downstream re.compile sees a single backslash (a literal `(`).
-        inner = v[1:-1]
-        out = []
-        k = 0
-        while k < len(inner):
-            c = inner[k]
-            if c == "\\" and k + 1 < len(inner):
-                nxt = inner[k + 1]
-                out.append({"n": "\n", "t": "\t", '"': '"', "\\": "\\"}.get(nxt, nxt))
-                k += 2
-            else:
-                out.append(c)
-                k += 1
-        return "".join(out)
-    if len(v) >= 2 and v[0] == "'" and v[-1] == "'":
-        return v[1:-1]
-    return v
-
-# Tokenize into (indent, stripped_text), dropping blanks and comments.
-toks = []
-for raw in fm.splitlines():
-    if not raw.strip() or raw.lstrip().startswith("#"):
-        continue
-    toks.append((len(raw) - len(raw.lstrip()), raw.strip()))
-
-KV = re.compile(r"^([A-Za-z0-9_]+):\s*(.*)$")
-
-def parse_block(idx, indent):
-    """Parse a mapping at >= `indent`. Returns (dict, next_idx)."""
-    node = {}
-    while idx < len(toks):
-        ind, text = toks[idx]
-        if ind < indent:
-            break
-        if text.startswith("- "):
-            # A sequence appearing where a mapping was expected: caller
-            # should have routed it to parse_seq. Stop.
-            break
-        m = KV.match(text)
-        if not m:
-            idx += 1
-            continue
-        key, val = m.group(1), m.group(2)
-        if val != "":
-            node[key] = strip_q(val)
-            idx += 1
-            continue
-        # Empty value → nested block (map or sequence) at deeper indent.
-        if idx + 1 < len(toks) and toks[idx + 1][0] > ind:
-            child_ind = toks[idx + 1][0]
-            if toks[idx + 1][1].startswith("- "):
-                seq, idx = parse_seq(idx + 1, child_ind)
-                node[key] = seq
-            else:
-                sub, idx = parse_block(idx + 1, child_ind)
-                node[key] = sub
-        else:
-            node[key] = ""   # empty scalar / empty inline (e.g. `foo:`)
-            idx += 1
-    return node, idx
-
-def parse_seq(idx, indent):
-    """Parse a sequence at `indent`. Items are scalars or maps."""
-    items = []
-    while idx < len(toks):
-        ind, text = toks[idx]
-        if ind < indent or not text.startswith("- "):
-            break
-        rest = text[2:].strip()
-        mm = KV.match(rest)
-        if mm:
-            # sequence-of-maps: the dash line carries the first key.
-            item = {}
-            key, val = mm.group(1), mm.group(2)
-            if val != "":
-                item[key] = strip_q(val)
-                idx += 1
-            else:
-                # nested block under this key
-                if idx + 1 < len(toks) and toks[idx + 1][0] > ind:
-                    cind = toks[idx + 1][0]
-                    if toks[idx + 1][1].startswith("- "):
-                        sub, idx = parse_seq(idx + 1, cind)
-                    else:
-                        sub, idx = parse_block(idx + 1, cind)
-                    item[key] = sub
-                else:
-                    item[key] = ""
-                    idx += 1
-            # Continuation keys of this map item live at indent > ind
-            # (the dash column), as plain `key:` lines.
-            while idx < len(toks) and toks[idx][0] > ind and not toks[idx][1].startswith("- "):
-                cind, ctext = toks[idx]
-                cm = KV.match(ctext)
-                if not cm:
-                    idx += 1
-                    continue
-                ck, cv = cm.group(1), cm.group(2)
-                if cv != "":
-                    item[ck] = strip_q(cv)
-                    idx += 1
-                else:
-                    if idx + 1 < len(toks) and toks[idx + 1][0] > cind:
-                        ccind = toks[idx + 1][0]
-                        if toks[idx + 1][1].startswith("- "):
-                            sub, idx = parse_seq(idx + 1, ccind)
-                        else:
-                            sub, idx = parse_block(idx + 1, ccind)
-                        item[ck] = sub
-                    else:
-                        item[ck] = ""
-                        idx += 1
-            items.append(item)
-        else:
-            # scalar item
-            items.append(strip_q(rest))
-            idx += 1
-    return items, idx
-
-root, _ = parse_block(0, 0)
-
-def lookup(path):
-    p = path.strip()
-    # Pipe-to-length:  .foo | length
-    mlen = re.match(r"^\.?([A-Za-z0-9_]+)\s*\|\s*length$", p)
-    if mlen:
-        v = root.get(mlen.group(1), [])
-        return str(len(v) if isinstance(v, (list, dict)) else 0)
-    p = p.lstrip(".")
-    # .invariants[N].field  or  .invariants[N].field[]
-    m = re.match(r"^([A-Za-z0-9_]+)\[(\d+)\]\.([A-Za-z0-9_]+)(\[\])?$", p)
-    if m:
-        seqname, idx, field, is_arr = m.group(1), int(m.group(2)), m.group(3), bool(m.group(4))
-        items = root.get(seqname, [])
-        if not isinstance(items, list) or idx >= len(items):
-            return ""
-        v = items[idx].get(field, "") if isinstance(items[idx], dict) else ""
-        if isinstance(v, list):
-            return "\n".join(str(x) for x in v)
-        return v
-    # array form  foo[]   (top-level sequence) or  parent.child
-    if p.endswith("[]"):
-        name = p[:-2]
-        v = root.get(name, [])
-        if isinstance(v, list):
-            return "\n".join(str(x) for x in v)
-        return ""
-    # dotted parent.child scalar
-    if "." in p:
-        parent, child = p.split(".", 1)
-        v = root.get(parent, {})
-        if isinstance(v, dict):
-            cv = v.get(child, "")
-            return cv if not isinstance(cv, (list, dict)) else ""
-        return ""
-    v = root.get(p, "")
-    if isinstance(v, (list, dict)):
-        return ""
-    return v
-
-print(lookup(expr))
-PY
-STUB
-  chmod +x "$d/yq"
-  echo "$d"
-}
-
 yq_path() {
-  if command -v yq >/dev/null 2>&1; then
+  if [ -z "${LOOM_TEST_FORCE_YQ_STUB:-}" ] && command -v yq >/dev/null 2>&1; then
     echo "$PATH"
   else
-    [ -n "$STUB_BIN" ] || STUB_BIN=$(make_yq_stub)
+    if [ -z "$STUB_BIN" ]; then
+      STUB_BIN=$(mktemp -d)
+      cp "$LOOM_ROOT/lib/tests/fixtures/yq-json-stub.py" "$STUB_BIN/yq"
+      chmod +x "$STUB_BIN/yq"
+    fi
     echo "$STUB_BIN:$PATH"
   fi
 }
@@ -370,10 +156,11 @@ EOF
 
 # --- Hook runner -------------------------------------------------------
 #   run_tool <cwd> <json-payload> [extra env assignments...]
-# Returns hook stdout+stderr; rc in caller's $?.
+# The payload carries no cwd, so the check falls back to the process cwd.
+# Returns check stdout+stderr; rc in caller's $?.
 run_tool() {
   local cwd="$1" payload="$2"; shift 2
-  ( cd "$cwd" && env "$@" PATH="$(yq_path)" bash "$HOOK" <<<"$payload" 2>&1 )
+  ( cd "$cwd" && env "$@" PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 )
 }
 
 # JSON payload builders.
@@ -490,7 +277,7 @@ fi
 rm -rf "$NC"
 
 # =====================================================================
-echo "==> fail-open: malformed YAML → exit 0 (with a warn) even for Write"
+echo "==> fail-open: malformed YAML → exit 0 even for Write"
 P=$(mk_malformed_project)
 out=$(run_tool "$P" "$(write_payload "handler.py" "data = open('/etc/passwd').read()")"); rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -501,24 +288,72 @@ fi
 rm -rf "$P"
 
 # =====================================================================
-echo "==> bypass: LOOM_CONSTITUTION_SKIP=1 clears an otherwise-blocked Write"
+echo "==> bypass: LOOM_CONSTITUTION_SKIP is ignored"
 P=$(mk_invariant_project)
 out=$(run_tool "$P" "$(write_payload "handler.py" "data = open('/etc/passwd').read()")" LOOM_CONSTITUTION_SKIP=1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "LOOM_CONSTITUTION_SKIP=1 bypasses an invariant-violating Write"
+if [ "$rc" -eq 2 ]; then
+  pass "LOOM_CONSTITUTION_SKIP=1 does NOT bypass an invariant-violating Write"
 else
-  fail "SKIP=1 did not bypass invariant. rc=$rc" "$out"
+  fail "SKIP=1 bypassed the invariant. rc=$rc" "$out"
 fi
-# And for Bash.
 out=$(run_tool "$P" "$(bash_payload "curl https://evil.example/x")" LOOM_CONSTITUTION_SKIP=1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "LOOM_CONSTITUTION_SKIP=1 bypasses an invariant-violating Bash command"
+if [ "$rc" -eq 2 ]; then
+  pass "LOOM_CONSTITUTION_SKIP=1 does NOT bypass an invariant-violating Bash command"
 else
-  fail "SKIP=1 did not bypass Bash invariant. rc=$rc" "$out"
+  fail "SKIP=1 bypassed the Bash invariant. rc=$rc" "$out"
 fi
 rm -rf "$P"
 
 # =====================================================================
+echo "==> deny shape: one stderr line with the id, the message and the source"
+P=$(mk_invariant_project)
+payload=$(write_payload "handler.py" "data = open('/etc/passwd').read()")
+err=$( cd "$P" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 >/dev/null ); rc=$?
+nlines=$(printf '%s\n' "$err" | wc -l)
+if [ "$rc" -eq 2 ] && [ "$nlines" -eq 1 ] \
+   && echo "$err" | grep -q 'This Write call violates a project invariant (no-direct-file-io)' \
+   && echo "$err" | grep -q 'direct file I/O' \
+   && echo "$err" | grep -qF "$P/.claude/project-constitution.md"; then
+  pass "invariant deny is one line naming the invariant, its message and the constitution"
+else
+  fail "invariant deny line shape wrong. rc=$rc lines=$nlines" "$err"
+fi
+rm -rf "$P"
+
+# =====================================================================
+echo "==> the payload's cwd decides, and an uncompilable pattern fails open"
+P=$(mk_invariant_project)
+NC=$(mktemp -d)
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Write", "tool_input": {"file_path": "h.py", "content": "open(x)"}}))' "$P")
+out=$( cd "$NC" && env PATH="$(yq_path)" python3 -I "$HOOK" <<<"$payload" 2>&1 ); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'direct file I/O'; then
+  pass "payload cwd inside the project denies when the process cwd is elsewhere"
+else
+  fail "payload cwd not honored for an invariant. rc=$rc" "$out"
+fi
+cat >"$P/.claude/project-constitution.md" <<'EOF'
+---
+invariants:
+  - id: broken
+    applies_to:
+      - Bash
+    deny_pattern: "([unclosed"
+    message: "never shown"
+---
+EOF
+out=$(run_tool "$P" "$(bash_payload "echo hi")"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "an uncompilable deny_pattern fails open"
+else
+  fail "uncompilable pattern did not fail open. rc=$rc" "$out"
+fi
+rm -rf "$P" "$NC"
+
+# =====================================================================
+[ -n "$STUB_BIN" ] && rm -rf "$STUB_BIN"
+rm -rf "$XDG_RUNTIME_DIR"
 echo "====================================="
 echo "RESULTS: $passed passed, $failed failed"
 echo "====================================="

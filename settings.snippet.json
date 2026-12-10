@@ -40,8 +40,7 @@
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-preflight-docs-strict.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/context-budget-sensor.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/worktree-bg-inventory.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"}
+          {"type": "command", "command": "bash $HOME/.claude/hooks/worktree-bg-inventory.sh"}
         ]
       },
       {
@@ -49,8 +48,7 @@
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/main-checkout-edit-guard.sh"},
           {"type": "command", "command": "bash $HOME/.claude/hooks/edit-after-failure-guard.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/dispatch-nudge.sh"},
-          {"type": "command", "command": "bash $HOME/.claude/hooks/constitution-enforce.sh"}
+          {"type": "command", "command": "bash $HOME/.claude/hooks/dispatch-nudge.sh"}
         ]
       },
       {

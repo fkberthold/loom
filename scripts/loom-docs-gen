@@ -31,9 +31,8 @@
 #
 # The curated registry is EXPLICIT (loom-9z1.7 lesson: a hard-coded map is
 # honest about where truth lives; fuzzy matching introduces silent bugs).
-# It absorbs the two naming irregularities: constitution-enforce maps to
-# constitution-enforce-hook.md, and two hook pages live in the hooks/
-# subdir rather than at the reference/ top level.
+# It absorbs the naming irregularity that two hook pages live in the
+# hooks/ subdir rather than at the reference/ top level.
 #
 # Root resolves from this script's location; LOOM_DOCS_ROOT overrides it
 # (the fixture-override shape script/test uses with LOOM_TEST_DIR).
@@ -91,7 +90,6 @@ curated_page() {
     skills:loom-adopt)                                   echo "loom-adopt.md" ;;
     skills:loom-mine-history|commands:loom-mine-history) echo "loom-mine-history.md" ;;
     skills:upstream-a-bead|commands:upstream-a-bead)     echo "upstream-a-bead.md" ;;
-    hooks:constitution-enforce)     echo "constitution-enforce-hook.md" ;;
     hooks:main-checkout-edit-guard) echo "main-checkout-edit-guard.md" ;;
     hooks:bd-remember-guest-guard)  echo "bd-remember-guest-guard.md" ;;
     hooks:pytest-tempdir-prune)     echo "pytest-tempdir-prune.md" ;;
