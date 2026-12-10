@@ -7,10 +7,12 @@
 # added: 2026-11-29, intent layer phase 1 (loom-ypqm)
 """Deny agent writes to Loom's own state files.
 
-This check is fail closed and runs on every Edit, Write, MultiEdit and Bash
-call, so a crash here denies all of them. Every path that can't prove a
-violation allows instead. The caller is the dispatcher, which only needs the
-exit code and one stderr line.
+This check is declared fail closed and runs on every Edit, Write, MultiEdit
+and Bash call. An exception inside the scan is caught in main() and allows, so
+a bug here can't block all work. Only a crash outside that, like a failed
+interpreter start, counts as a crash to the dispatcher, which then denies.
+Every path that can't prove a violation allows. The caller is the dispatcher,
+which only needs the exit code and one stderr line.
 
 Bash is read with shell quoting rules (plugin/spine/shellwords.py), so quoted
 prose and heredoc bodies aren't commands. A command it can't read that way,
@@ -280,9 +282,17 @@ def extra_deny(fn, guard, args, plain):
         return None
 
 
-def names_any(guard, tok):
-    """A token that names a protected file, a protected folder or one above."""
-    return guard.protected(tok) or guard.root(tok) or guard.above(tok)
+def feed_names(guard, tok):
+    """A protected file or folder, or a folder that holds one but sits below
+    HOME. A search root like ~ or / is too broad to count."""
+    hit = guard.protected(tok) or guard.root(tok)
+    if hit:
+        return hit
+    hit = guard.above(tok)
+    home = os.path.realpath(guard.raw_home) if guard.raw_home else ""
+    if hit and home and hit.startswith(home + "/"):
+        return hit
+    return None
 
 
 def remover_extra(guard, args, plain):
@@ -379,7 +389,7 @@ def substitution_feed(guard, command):
         return None
     for m in SUBST_ARG.finditer(command):
         for t in re.split(r"[\s$()`'\"]+", m.group(1)):
-            hit = names_any(guard, t)
+            hit = feed_names(guard, t)
             if hit:
                 return TREE % hit
     return None
@@ -404,7 +414,7 @@ def xargs_feed(guard, command):
         return None
     for toks in segs:
         for t in toks:
-            hit = names_any(guard, REDIRECT.sub("", t, count=1))
+            hit = feed_names(guard, REDIRECT.sub("", t, count=1))
             if hit:
                 return TREE % hit
     return None

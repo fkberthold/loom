@@ -385,6 +385,21 @@ class GuardTest(unittest.TestCase):
         for c in cases:
             self.assertEqual(self.bash(c).returncode, 0, c)
 
+    def test_broad_search_roots_dont_deny_feeds(self):
+        cases = [
+            "rm -rf $(find ~ -name node_modules -prune)",
+            "rm $(ls ~)",
+            "rm -f $(find / -name core 2>/dev/null)",
+            "find ~ -name '*.pyc' | xargs rm",
+            "find / -name '*.tmp' | xargs rm -f",
+            "find $HOME -name '*.pyc' | xargs rm",
+            "mv foo $(dirname ~)/bar",
+        ]
+        for c in cases:
+            self.assertEqual(self.bash(c).returncode, 0, c)
+        self.assertEqual(self.bash("rsync -a --delete /tmp/x/ ~/").returncode, 2)
+        self.assertEqual(self.bash("echo ~/.loom | xargs rm -rf").returncode, 2)
+
     def test_new_shapes_survive_odd_input(self):
         cases = ["xargs -", "xargs --", "xargs -n", "find -delete", "find ( -delete",
                  "rsync --delete", "ln -t", "rm $(", "rm `", "unlink", "shred",
