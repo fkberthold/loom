@@ -34,6 +34,9 @@ ORDER_DENY = ("loom-REQ-1's anchor comes from a message typed after its text was
               "said before.")
 UNNAMED = ("loom-REQ-1's anchor quote isn't in this session's transcript. Name the session "
            "it came from in anchor.where, as `session <id>`.")
+REPLY_DENY = ("loom-REQ-1's anchor matches the owner's reply to this change, so the reply "
+              "would be its own anchor. An earlier reply in the same words counts too. "
+              "Anchor it to what the owner said before.")
 
 
 def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):
@@ -515,7 +518,7 @@ class GateTest(unittest.TestCase):
             self.assertIsNone(gate.verify_all(changes, t), where)
             self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t),
                               where)
-            self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY, where)
+            self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY, where)
 
     def test_anchor_before_showing_passes(self):
         t = self.transcript(human("That feels right.", ts(9, 30)),
@@ -578,7 +581,7 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
         self.assertEqual(gate.verify_anchor_order(after, changes, t),
-                         ORDER_DENY.replace("loom-REQ-1", "loom-REQ-2"))
+                         REPLY_DENY.replace("loom-REQ-1", "loom-REQ-2"))
 
     def test_other_session_reply_as_anchor_denied(self):
         # "Accept." typed in another session can't anchor today's activation
@@ -593,7 +596,7 @@ class GateTest(unittest.TestCase):
         changes = gate.binding_changes(before, after)
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
-        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY)
 
     def test_reply_containing_anchor_passes(self):
         # Equality is the rule, not containment.
@@ -608,6 +611,113 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(gate.verify_all(changes, t))
         self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
         self.assertIsNone(gate.verify_anchor_order(after, changes, t))
+
+    def test_trimmed_reply_as_anchor_denied(self):
+        # loom-6518.7. "Accept all" trims the reply "Accept all." and matches
+        # batch 1's identical reply, which came before batch 2 was shown.
+        t = self.transcript(assistant("Batch 1. 1. loom-REQ-2@1: " + TEXT2, ts(10)),
+                            human("Accept all.", ts(10, 5)),
+                            assistant("Batch 2. 1. loom-REQ-1@1: " + TEXT1, ts(11)),
+                            human("Accept all.", ts(11, 5)))
+        done = active(2, text=TEXT2, source="agreed", anchor=anchor("Let's review the batch."))
+        before = record([done, item(1)])
+        for quote in ("Accept all", "ACCEPT ALL", " Accept all. "):
+            after = record([done, item(1, "active", source="agreed", anchor=anchor(quote),
+                                       history=[propose(), entry("activate", reply="Accept all.")])])
+            changes = gate.binding_changes(before, after)
+            self.assertIsNone(gate.verify_all(changes, t))
+            self.assertIsNone(gate.verify_anchors(after, gate.anchor_changes(before, after), t))
+            self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY, quote)
+
+    def anchor_update(self, quote, reply):
+        """The changes for an active item whose update moves its anchor to quote."""
+        base = active(1, source="agreed", anchor=anchor("Let's review the batch."))
+        moved = copy.deepcopy(base)
+        moved.update(rev=2, anchor=anchor(quote))
+        moved["history"].append(entry("update", rev=2, reply=reply))
+        after = record([moved])
+        changes = gate.binding_changes(record([base]), after)
+        self.assertEqual([(c.kind, c.needle) for c in changes], [("update", "loom-REQ-1@2")])
+        return after, changes
+
+    def test_update_anchor_order_checked(self):
+        # loom-6518.7. An update that moves the anchor gets the order check.
+        t = self.transcript(assistant("loom-REQ-1@2 moves its anchor.", ts(10)),
+                            human("Keep it short and plain.", ts(10, 5)),
+                            human("Yes.", ts(10, 6)))
+        after, changes = self.anchor_update("Keep it short and plain.", "Keep it short and plain.")
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), REPLY_DENY)
+        after, changes = self.anchor_update("Keep it short and plain.", "Yes.")
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), ORDER_DENY)
+        after, changes = self.anchor_update("Let's review the batch now", "Yes.")
+        self.assertEqual(gate.verify_anchor_order(after, changes, t), UNNAMED)
+
+    def test_update_keeping_anchor_skips_order(self):
+        # A text update keeps an anchor from long ago, which this session needn't hold.
+        base = active(1, source="agreed", anchor=anchor("Words from another day."))
+        moved = copy.deepcopy(base)
+        moved.update(rev=2, text=TEXT2)
+        moved["history"].append(entry("update", rev=2, reply="Yes."))
+        t = self.transcript(assistant("1. " + TEXT2, ts(10)), human("Yes.", ts(10, 5)))
+        changes = gate.binding_changes(record([base]), record([moved]))
+        self.assertIsNone(gate.verify_all(changes, t))
+        self.assertIsNone(gate.verify_anchor_order(record([moved]), changes, t))
+
+    def test_reinstate_order_checked(self):
+        retired = item(1, "retired", source="agreed", anchor=anchor("Let's review the batch."),
+                       history=[propose(), entry("activate"), entry("retire")])
+        t = self.transcript(assistant("Bring back: " + TEXT1, ts(10)),
+                            human("Bring it back.", ts(10, 5)))
+        for quote, want in (("Let's review the batch.", None), ("Bring it back.", REPLY_DENY)):
+            back = copy.deepcopy(retired)
+            back.update(status="active", rev=2, anchor=anchor(quote))
+            back["history"].append(entry("reinstate", rev=2, reply="Bring it back."))
+            changes = gate.binding_changes(record([retired]), record([back]))
+            self.assertEqual([c.kind for c in changes], ["reinstate"])
+            self.assertIsNone(gate.verify_all(changes, t))
+            self.assertEqual(gate.verify_anchor_order(record([back]), changes, t), want, quote)
+
+    def test_rewrapped_anchor_not_rechecked(self):
+        # loom-6518.7. Whitespace or case alone doesn't change an anchor.
+        before = record([item(1, source="owner", anchor=anchor("Log every\n  search."))])
+        for quote in ("Log every search.", "log every SEARCH.", " Log every search. "):
+            after = record([item(1, source="owner", anchor=anchor(quote))])
+            self.assertEqual(gate.anchor_changes(before, after), [], quote)
+        for changed in (anchor("Log each search."), anchor("Log every search.", date="2026-11-28"),
+                        anchor("Log every search.", where="chat, session " + OTHER)):
+            after = record([item(1, source="owner", anchor=changed)])
+            self.assertEqual(gate.anchor_changes(before, after), ["loom-REQ-1"], changed)
+
+    def test_new_item_created_retired(self):
+        # A rejected proposal written straight in as retired never binds, but
+        # its anchor is still checked.
+        self.transcript(human("Log every search.", ts(9, 30)))
+        it = item(1, "retired", source="owner",
+                  history=[propose(), entry("retire", reply=None, reason="rejected")])
+        for quote, want in (("Log every search.", None), ("Never said.", quote_deny("Never said."))):
+            it["anchor"] = anchor(quote)
+            after = record([it])
+            self.assertEqual(gate.binding_changes(record(), after), [])
+            keys = gate.anchor_changes(record(), after)
+            self.assertEqual(keys, ["loom-REQ-1"])
+            self.assertEqual(gate.verify_anchors(after, keys, self.t), want)
+
+    def test_malformed_items(self):
+        self.transcript(human("Log every search.", ts(9, 30)))
+        for bad in (["not", "a", "dict"], {"quote": 5, "date": DAY}, {"quote": "Log every search."},
+                    {"quote": "Log every search.", "date": 20261129}, "Log every search."):
+            after = record(["junk", 7, item(1, source="owner", anchor=bad)])
+            self.assertEqual(gate.binding_changes(record(), after), [])
+            keys = gate.anchor_changes(record(), after)
+            self.assertEqual(keys, ["loom-REQ-1"])
+            self.assertEqual(gate.verify_anchors(after, keys, self.t), NO_ANCHOR, bad)
+        # An activation with no history list needs the entry.
+        after = record([item(1, "active", history="activate")])
+        with self.assertRaises(gate.GateDeny) as cm:
+            gate.binding_changes(record([item(1)]), after)
+        self.assertIn("needs a new 'activate' history entry", cm.exception.line)
 
     def test_after_text_edit_multiedit_write(self):
         cur = "a: 1\nb: 2\nc: 2\n"

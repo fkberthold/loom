@@ -309,12 +309,8 @@ def main(argv):
         return 1
     for p in probs:
         print(p)
-    try:
-        for w in warnings(rec):
-            print("warning: " + w)
-    except Exception as e:  # backstop, a warning never crashes the CLI
-        print(f"check.py crashed: {type(e).__name__}: {e}")
-        return 1
+    for w in warnings(rec):
+        print("warning: " + w)
     return 1 if probs else 0
 
 

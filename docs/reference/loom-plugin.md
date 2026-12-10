@@ -207,7 +207,16 @@ A crash denies. [The intent record](intent-record.md) has the fields, the full r
 
 ### intent-candidates
 
-`plugin/checks/20-intent-candidates.py` runs on SessionStart. Its header is `# event: SessionStart`, `# fail: open` and `# priority: 50`. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`.
+`plugin/checks/20-intent-candidates.py` runs on SessionStart. It never blocks a session start. The logic lives in `plugin/intent/candidates.py`. Its header:
+
+```
+# check: intent-candidates
+# event: SessionStart
+# fail: open
+# reason: Candidates the owner hasn't answered come back when the next session starts.
+# added: 2026-12-02, intent capture
+# priority: 50
+```
 
 It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adopted`, so a Guest repo never sees it. With no readable record it prints nothing too. Otherwise it prints up to two lines:
 

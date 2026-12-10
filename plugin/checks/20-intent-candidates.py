@@ -17,11 +17,11 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "intent"))
 
-import candidates  # noqa: E402
-import record  # noqa: E402
-
 
 def main():
+    # Imported here so a missing module stays inside the fail-open guard.
+    import candidates
+    import record
     try:
         payload = json.loads(sys.stdin.read() or "{}")
     except ValueError:

@@ -93,7 +93,7 @@ cp "$FIX/over-budget.yaml" .claude/requirements.yaml
 git add .claude/requirements.yaml
 commit rec
 check "commit succeeds" '[ $RC -eq 0 ]'
-check "stderr holds the budget warning" 'printf "%s" "$ERR" | grep -q "41 active items exceed budget 40"'
+check "stderr holds the budget warning" 'printf "%s" "$ERR" | grep -q "warning: record: 41 active items exceed budget 40"'
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

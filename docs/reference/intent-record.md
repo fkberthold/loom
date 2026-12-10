@@ -94,7 +94,7 @@ The apply gate checks every new item, and every item whose `anchor` or `source` 
 
 The anchor's `where` can name the session the quote came from, as `session <id>`. Without one, the gate reads the current session's transcript. A session from an earlier day or an earlier task needs that name, since the current transcript won't hold the words.
 
-On activation, the anchor's owner message must come before the item's text was last shown. The owner's yes/no reply can't be its own anchor. This order check skips an anchor from another session, with one exception. An anchor equal to the activation's `reply.text` is always refused, whatever session it names. The comparison folds case and whitespace.
+On an activation, a reinstatement or an update that moves the anchor, the anchor's owner message must come before the change was last shown. The owner's yes/no reply can't be its own anchor. This order check skips an anchor from another session, with one exception. An anchor equal to the change's `reply.text` is always refused, whatever session it names. The comparison folds case and whitespace and trims punctuation at either end, so `Accept all` matches a reply of `Accept all.`. An anchor whose quote changes only in whitespace or case hasn't moved, so it isn't checked again.
 
 ## Capture
 
@@ -136,7 +136,7 @@ It runs these steps in order, and the first failure denies.
 8. **A missing or mismatched history entry.** The entry is the item's last history entry. It must be new, its `change` must match the move, and on an item its `rev` must equal the item's new rev.
 9. **A reply the transcript doesn't back.** See [How it checks a reply](#how-it-checks-a-reply).
 10. **An anchor the owner didn't type.** A new item, or one whose `anchor` or `source` changed, needs an anchor quoting the owner. See [Where items come from](#where-items-come-from).
-11. **An activation whose anchor is its own reply.** The anchor's owner message must come before the item's text was last shown, and it can't equal the reply. See [Where items come from](#where-items-come-from).
+11. **A change whose anchor is its own reply.** That covers an activation, a reinstatement and an update that moves the anchor. The anchor's owner message must come before the change was last shown, and it can't equal the reply. See [Where items come from](#where-items-come-from).
 
 ### How it finds binding changes
 
@@ -225,7 +225,7 @@ Each deny line names the next step. The dispatcher wraps it with the exception s
 | `<key> is gone from .claude/requirements.yaml.` | Retire the item or term instead. |
 | `<key> appears twice` | Keep one entry per key. |
 | `<key> can't leave active except by retiring.` | Retire it with a `retire` entry. |
-| `<key> changed a binding field, so its rev must go up by one` | Bump `rev` by one and give the new entry that rev. |
+| `<key> changed a binding field` or `<key> is reinstated`, then `so its rev must go up by one` | Bump `rev` by one and give the new entry that rev. |
 | `<key> needs a new '<change>' history entry` | Add that entry at the end of the history. |
 | `<key> rev <n> was never shown` | Show the owner the change, then record their reply word for word. |
 | `<key> rev <n> has no owner reply` | Same. Check that `reply.date` is the local date they typed it. |
@@ -233,6 +233,7 @@ Each deny line names the next step. The dispatcher wraps it with the exception s
 | `<ID>'s anchor quote "<quote>" isn't in anything the owner typed on <date> in session <session>.` | Quote the owner's words exactly, or ask the owner to state the intent. |
 | `<ID>'s anchor names session <session>, and Loom can't find its transcript in this project.` | Name a session from this project, or quote the owner from this one. |
 | `<ID>'s anchor comes from a message typed after its text was last shown` | Anchor it to what the owner said before. |
+| `<ID>'s anchor matches the owner's reply to this change` | Same. An earlier reply in the same words, like a previous batch's "Accept all.", counts as the reply. |
 | `<ID>'s anchor quote isn't in this session's transcript.` | Name the session it came from in `anchor.where`, as `session <id>`. |
 | `Loom can't read this transcript's format` | Ask the owner. Loom's transcript reading needs updating. |
 

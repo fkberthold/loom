@@ -9,8 +9,10 @@
 """Refuse a binding change to the requirements record without the owner's reply.
 
 It also refuses a new item, or a changed anchor or source, whose anchor doesn't
-quote words the owner typed. On an activation it refuses an anchor that isn't
-older than the item's last showing, or that equals the owner's reply.
+quote words the owner typed. On an activation, a reinstatement or an update
+that moves the anchor, it refuses an anchor that equals the owner's reply. When
+the anchor names no session or this one, it also refuses one that isn't older
+than the change's last showing.
 This check is fail closed, so a crash denies. The
 logic lives in plugin/intent/gate.py. This file reads the payload, loads the
 record before and after the call, and turns each refusal into one stderr line

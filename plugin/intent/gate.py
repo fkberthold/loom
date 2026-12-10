@@ -39,6 +39,9 @@ NO_SESSION = ("%s's anchor names session %s, and Loom can't find its transcript 
 ORDER_DENY = ("%s's anchor comes from a message typed after its text was last shown, "
               "so the reply can't be its own anchor. Anchor it to what the owner said "
               "before.")
+REPLY_DENY = ("%s's anchor matches the owner's reply to this change, so the reply would be "
+              "its own anchor. An earlier reply in the same words counts too. Anchor it to "
+              "what the owner said before.")
 # `session <id>` stays literal. It shows the form, not a real id.
 UNNAMED = ("%s's anchor quote isn't in this session's transcript. Name the session it "
            "came from in anchor.where, as `session <id>`.")
@@ -105,6 +108,8 @@ class Change:
     needle: Optional[str]
     entry: Optional[dict]
     term: bool = False
+    # True when an update moves the item's anchor, so its order is checked.
+    anchor_moved: bool = False
 
 
 # ---------------------------------------------------------------- after_text
@@ -564,7 +569,9 @@ def binding_changes(before, after):
             if not term:
                 _check_rev(key, kind, b, a)
             entry = _check_entry(key, kind, b, a, term)
-            changes.append(Change(kind, key, _needle(key, kind, b, a, term), entry, term))
+            moved = not term and kind == "update" and _anchor_moved(b, a)
+            changes.append(Change(kind, key, _needle(key, kind, b, a, term), entry, term,
+                                  moved))
     return changes
 
 
@@ -652,7 +659,31 @@ def _session_id(path):
 
 
 def _items(rec):
+    """Items by id, read leniently: a keyless entry or a repeat doesn't raise.
+
+    Call it only after binding_changes has passed the after record, which
+    refuses those. The lenient read keeps a broken current record from
+    blocking its own repair."""
     return _before_entries(rec, "requirements", "id")
+
+
+def _anchor_form(it):
+    """The anchor with its quote folded, so whitespace and case alone don't move it."""
+    a = it.get("anchor") if isinstance(it, dict) else None
+    if not isinstance(a, dict) or not isinstance(a.get("quote"), str):
+        return a
+    a = dict(a)
+    a["quote"] = owner._norm(a["quote"])
+    return a
+
+
+def _anchor_moved(b, a):
+    return _anchor_form(b) != _anchor_form(a)
+
+
+def _core(s):
+    """Folded text with outer punctuation trimmed, for the reply-equality rule."""
+    return re.sub(r"^\W+|\W+$", "", owner._norm(s))
 
 
 def _anchor(it):
@@ -667,12 +698,14 @@ def _anchor(it):
 
 
 def anchor_changes(before, after):
-    """Keys of items that are new, or whose anchor or source changed, in record order."""
+    """Keys of items that are new, or whose anchor or source changed, in record order.
+
+    A quote that changes only in whitespace or case hasn't changed."""
     bmap = _items(before)
     keys = []
     for key, a in _items(after).items():
         b = bmap.get(key)
-        if b is None or any(b.get(f) != a.get(f) for f in ("anchor", "source")):
+        if b is None or b.get("source") != a.get("source") or _anchor_moved(b, a):
             keys.append(key)
     return keys
 
@@ -714,15 +747,18 @@ def verify_anchors(after, keys, transcript):
 
 
 def verify_anchor_order(after, changes, transcript):
-    """The deny line for an activation whose anchor isn't older than its showing, or None.
+    """The deny line for an item change whose anchor isn't older than its showing, or None.
 
-    An anchor equal to the activation's reply, both folded, is always denied,
-    whatever session it names. Otherwise only item activations whose anchor
-    names no session, or the current one, get this check. The owner's earliest
-    message matching the anchor must come before the latest showing of the
-    item's text, so the reply can't be its own anchor. With no match here, the
-    anchor likely came from an earlier session that its where doesn't name."""
-    todo = [c for c in changes if c.kind == "activate" and not c.term]
+    It checks an activation, a reinstatement and an update that moves the
+    anchor. An anchor equal to the change's reply, both folded and trimmed of
+    outer punctuation, is always denied, whatever session it names. Otherwise
+    only anchors that name no session, or the current one, get this check.
+    The owner's earliest message matching the anchor must come before the
+    latest showing of the change, so the reply can't be its own anchor. With
+    no match here, the anchor likely came from an earlier session that its
+    where doesn't name."""
+    todo = [c for c in changes if not c.term and (
+        c.kind in ("activate", "reinstate") or (c.kind == "update" and c.anchor_moved))]
     if not todo:
         return None
     t = _read(transcript)
@@ -738,8 +774,8 @@ def verify_anchor_order(after, changes, transcript):
         # the time order, so equality to the reply is denied first.
         reply = c.entry.get("reply") if isinstance(c.entry, dict) else None
         text = reply.get("text") if isinstance(reply, dict) else None
-        if isinstance(text, str) and owner._norm(quote) == owner._norm(text):
-            return ORDER_DENY % label
+        if isinstance(text, str) and _core(quote) == _core(text):
+            return REPLY_DENY % label
         sid = anchor_session(where)
         if sid is not None and sid != cid:
             continue
