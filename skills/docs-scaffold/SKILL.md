@@ -247,6 +247,14 @@ For each `[NEW]` file:
    intact. (No substitution needed; the glob is project-agnostic.)
 4. For the generated `mkdocs.yml`, remove nav entries for any
    catalog pages dropped at M2.
+5. For the copied `docs/reference/index.md`, delete the row of the
+   Auto-discovered primitives table for each catalog page dropped at
+   M2 (the row whose link ends in `<thing>/index.md`). Otherwise the
+   table links a page that doesn't exist and `mkdocs build --strict`
+   fails. If no row is left, delete the whole section, from the
+   `## Auto-discovered primitives` heading up to (not including) the
+   `## Static reference pages` heading, so no empty table or orphan
+   intro stays behind. (loom-b79a.)
 
 Substitution mechanism: use the same four-line `sed` pass documented
 in `templates/diataxis-README.md` — `cp -r` the staged subset, then
