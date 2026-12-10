@@ -15,7 +15,7 @@
 #         the capture;
 #     (c) the REST and PROMOTE exits, with PROMOTE wiring a `grounded_in`
 #         edge to the spawned `/design-a-cycle`;
-#     (d) the `exploration` drawer tag.
+#     (d) the `explorations` drawer room (loom-j2kc).
 #
 # Primary target: skills/explore/SKILL.md (the orchestrator prose).
 # Secondary: commands/explore.md (the thin slash-command wrapper) — where
@@ -112,10 +112,10 @@ assert_contains "PROMOTE wires a grounded_in edge" \
   'grounded_in'
 
 # ---------------------------------------------------------------------------
-echo "==> Clause (d): the 'exploration' drawer tag (tag, not a dedicated room)"
-# Memory is ONE drawer tagged 'exploration' so bug-family search reaches it.
-assert_contains "drawer tagged 'exploration'" \
-  'tag[^a-z]*exploration|exploration[^a-z]*tag|tagged .exploration.|`exploration`'
+echo "==> Clause (d): the 'explorations' drawer room (upstream has no tag tool)"
+# Memory is ONE drawer in room 'explorations'.
+assert_contains "drawer filed in room 'explorations'" \
+  '`explorations`'
 
 # ---------------------------------------------------------------------------
 echo "==> Wrapper: commands/explore.md exists as the thin slash-command"

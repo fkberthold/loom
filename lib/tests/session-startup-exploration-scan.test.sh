@@ -4,7 +4,7 @@
 #
 # An exploration (opened via `/explore <idea>`) is a NEW above-bead, SUB-design
 # primitive — NOT a bead, NOT a design cycle (no soundness gate). Its memory is
-# ONE drawer in wing `loom` room `decisions`, tagged `exploration`, carrying a
+# ONE drawer in wing `loom` room `explorations` (loom-j2kc), carrying a
 # STATUS of `active` | `rested` | `promoted`. Like a `/design-a-cycle` (step 1d),
 # an exploration is above-bead, so `bd ready` / `bd list --status=in_progress`
 # will NEVER surface it — a cold-start needs a dedicated MemPalace scan or an
@@ -14,7 +14,7 @@
 # MemPalace scan that surfaces resumable above-bead context at cold start.
 #
 # Contract:
-#   - A dedicated substep scans MemPalace for drawers tagged `exploration` with
+#   - A dedicated substep scans the MemPalace `explorations` room for drawers with
 #     STATUS `active`, and prints an "ACTIVE EXPLORATION:" header — one line per
 #     active exploration (topic + open-threads count + current-understanding
 #     snippet), analogous to 1d's "ACTIVE DESIGN CYCLE:" line.
@@ -76,9 +76,9 @@ echo "==> Exploration scan exists with ACTIVE EXPLORATION header"
 assert_contains "ACTIVE EXPLORATION header label appears in skill" \
   'ACTIVE EXPLORATION'
 
-echo "==> Scan targets MemPalace drawers tagged 'exploration'"
-assert_contains "scan references the 'exploration' tag" \
-  'tag[^a-z]*exploration|exploration[^a-z]*tag|tagged .exploration.|`exploration`'
+echo "==> Scan targets the MemPalace 'explorations' room"
+assert_contains "scan references the 'explorations' room" \
+  'room="explorations"'
 assert_contains "scan uses MemPalace search/list" \
   'mempalace_search|mempalace_list_drawers'
 

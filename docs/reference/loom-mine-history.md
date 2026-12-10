@@ -53,22 +53,27 @@ re-preview before committing any spend.
 
 Mined drawers land in **the project's own wing**, in the **same
 `decisions` room** as native captures — distinguished by the
-`provenance:mined` tag, **not** a separate room. This is deliberate:
+`provenance: mined` line at the top of the drawer body (upstream has
+no tag tool, loom-j2kc), **not** a separate room. This is deliberate:
 
 - The wing defaults to the repo basename, lowercased, with `-` turned to `_`. `--wing`
   overrides it. The skill reads it from `<out>/wing` and never
   re-derives it.
 - Keeping mined drawers in the `decisions` room (rather than a
   dedicated `mined` room) means **bug-family search reaches them** the
-  same way it reaches native decisions. The tag is what carries
-  provenance, so you can still filter to mined-only when you want to.
+  same way it reaches native decisions. The body line carries
+  provenance, so a search for `provenance: mined` narrows to mined-only.
 - Mined drawers are **never** filed into loom's own wing — they belong
   to the project they came from. (The exception is when loom itself is
   the repo being mined.)
 
+Mined drawers filed before 2026-12-09 carry the `provenance:mined` tag
+only and have no body line, so a search for `provenance: mined` won't
+find them. Find those through the tag metadata or by wing and date.
+
 To find mined drawers afterward, search filtered to `<wing>/decisions`
-or filter by the `provenance:mined` tag. With `--synthesize` (below),
-`synthesis:arc` narrows further to the narrative-arc drawers.
+or search for `provenance: mined`. With `--synthesize` (below),
+`synthesis: arc` narrows further to the narrative-arc drawers.
 
 ## Incremental re-mining — the watermark
 
@@ -117,7 +122,7 @@ units and narrates one **narrative-arc** drawer per cluster, emitting
 per-unit drawers (the arcs cross-reference the per-unit drawers, so
 those must exist first), rewriting each arc's constituent references
 from the source anchor (PR#/SHA) to the real filed `drawer_id`. Arc
-drawers carry both `provenance:mined` and `synthesis:arc` tags. Without
+drawers carry both a `provenance: mined` and a `synthesis: arc` body line. Without
 `--synthesize`, no `arcs.jsonl` is emitted and that step is skipped.
 
 ## Flags

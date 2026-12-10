@@ -523,10 +523,15 @@ else
   fail "draft missing room=decisions" "$draft"
 fi
 
-if echo "$draft" | grep -q "provenance:mined"; then
-  pass "draft tagged provenance:mined"
+if echo "$draft" | grep -q '"drawer_body":"provenance: mined\\n'; then
+  pass "draft body opens with a provenance: mined line"
 else
-  fail "draft missing provenance:mined tag" "$draft"
+  fail "draft body missing provenance: mined first line" "$draft"
+fi
+if echo "$draft" | grep -q '"tags"'; then
+  fail "draft still emits a tags field (upstream has no tag tool)" "$draft"
+else
+  pass "draft emits no tags field"
 fi
 
 # Anchor: source SHA (40-hex or abbrev), author, date present.
@@ -1190,10 +1195,15 @@ if printf '%s' "$arc" | grep -qi "schema moved from single-table"; then
 else
   fail "arc missing narrative" "$arc"
 fi
-if printf '%s' "$arc" | grep -q "provenance:mined" && printf '%s' "$arc" | grep -qi "arc"; then
-  pass "arc tagged provenance:mined + synthesis/arc"
+if printf '%s' "$arc" | grep -q '"drawer_body":"provenance: mined\\nsynthesis: arc\\n'; then
+  pass "arc body opens with provenance: mined + synthesis: arc lines"
 else
-  fail "arc missing tags" "$arc"
+  fail "arc body missing provenance lines" "$arc"
+fi
+if printf '%s' "$arc" | grep -q '"tags"'; then
+  fail "arc still emits a tags field" "$arc"
+else
+  pass "arc emits no tags field"
 fi
 
 unset CLAUDE_REPLY_FILE CLAUDE_ARC_REPLY_FILE

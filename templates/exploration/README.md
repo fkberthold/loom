@@ -60,7 +60,7 @@ An exploration ends one of two ways, recorded in `status`:
 
 Unlike the diataxis tree (which becomes a `docs/` site built by
 mkdocs), a populated exploration is the **body of a MemPalace drawer**
-in the `<wing>/decisions` room, tagged `exploration` (tag-not-room).
+in the `<wing>/explorations` room.
 There is no build step — copy the populated body into a drawer via
 `mempalace_add_drawer`, then keep it current with
 `mempalace_update_drawer` as the four tiers come in.
