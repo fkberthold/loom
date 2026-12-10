@@ -122,11 +122,11 @@ audit. This is a deliberately user-pulled workflow.
   independent of the stamp entirely. (loom-f59h.)
 - `--apply-drift` — for each file `--check=drift` reports as drifted,
   sync it from loom's current template via `scripts/loom-drift-
-  resolve`. The skill approves every item itself, since each one
-  copies a loom-owned file to a path loom owns. It never auto-applies
-  without an explicit `approve`. An item with no approval is left
-  untouched, and `~/.claude/scripts/loom-drift-resolve` enforces that
-  mechanically, even when a human drives it by hand (see "Step 3.5 —
+  resolve`. Each item copies a loom-owned file to a path loom owns,
+  so the skill writes the `approve` decisions itself. The engine
+  (`~/.claude/scripts/loom-drift-resolve`) refuses any write without
+  one, even when a human drives it by hand, so nothing is ever
+  auto-applied unapproved (see "Step 3.5 —
   --apply-drift" below for the exact item-construction + apply
   procedure). Implies `--check=drift` if no other `--check=` was
   given. (loom-ig3p.4.)
@@ -2206,7 +2206,8 @@ The detection heuristics (all filesystem-marker based, relative to
   `<root>/go.mod` → `go`; any of `pyproject.toml` / `setup.py` /
   `setup.cfg` / `requirements*.txt` → `python`; `<root>/package.json`
   (with a non-`none` package_manager) → `node`; a `<root>/script/` or
-  `<root>/scripts/` directory containing `*.sh` and no other language marker → `bash`;
+  `<root>/scripts/` directory containing `*.sh` and no other language
+  marker → `bash`;
   otherwise `unknown` (polyglot or undetected — never guess).
   `language.version` is left EMPTY (version pins are a human choice,
   not a filesystem signal).

@@ -9,8 +9,8 @@
 > `CLAUDE.md` and your own `.claude/rules/*.md`, which loom never
 > touches.
 >
-> Resync with `/audit-project --apply-drift` (the skill approves each
-> drifted file, and the engine writes nothing without an approval). Disagree with something
+> Resync with `/audit-project --apply-drift`, which syncs each drifted
+> file from loom's current template. Disagree with something
 > here? Take it up with loom rather than patching the copy — a local
 > patch reverts silently and takes the disagreement with it.
 

@@ -1352,6 +1352,17 @@ if grep -q 'Queue the drifted files for review' "$HOWTO_FILE"; then
 else
   pass "resync how-to step 3 heading says sync, not queue for review"
 fi
+assert_flat_has() {
+  if tr '\n' ' ' <"$2" | tr -s ' ' | grep -qF -- "$3"; then pass "$1"; else fail "$1" "(missing: $3)"; fi
+}
+assert_flat_has "SKILL blurb says the skill writes the approve decisions" \
+  "$SKILL_FILE" 'the skill writes the `approve` decisions itself'
+assert_flat_has "SKILL blurb says the engine refuses a write without one" \
+  "$SKILL_FILE" 'refuses any write without one'
+for f in templates/rules/loom-conventions.md .claude/rules/loom-conventions.md; do
+  assert_flat_has "$f header says --apply-drift syncs each drifted file" \
+    "$LOOM_ROOT/$f" 'which syncs each drifted file from loom'"'"'s current template'
+done
 for f in templates/rules/loom-conventions.md .claude/rules/loom-conventions.md; do
   if grep -q 'per-item review' "$LOOM_ROOT/$f"; then
     fail "$f header no longer says per-item review"
