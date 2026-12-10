@@ -74,6 +74,25 @@ realpath .
 git rev-parse --show-toplevel
 ```
 
+**Step 2b (linked worktree, loom-fl2f).** Step 2 only proves the cwd is
+a repo root. It passes in the main checkout too. Read the two git-dir
+paths. In a linked worktree they differ. In the main checkout they match.
+
+```bash
+git rev-parse --git-dir
+```
+
+```bash
+git rev-parse --git-common-dir
+```
+
+If the two outputs are identical, you are in the main checkout and the
+dispatch gave you no worktree. STOP writing, then follow "Linked-worktree
+check" below. This step assumes step 2 passed. From a subdirectory of a
+main checkout the two strings differ (`.git` against `../.git`) though
+they name the same place, so fix the cwd first. A worker that creates its
+own worktree re-runs the whole battery inside it.
+
 **Step 3 — import.** The project's Python (if any) must resolve inside
 the worktree. Substitute `<project_name>`; skip entirely if the
 project has no Python. **The printed path must start with the step-2
@@ -93,10 +112,11 @@ bd list -n 1
 ```
 
 **Step 5 — base freshness.** The branch base must match the tip of the
-default branch — and that tip is the **remote's**, not the local ref's.
-A local `main` is a CACHE: it only moves when somebody fetches, so it can
-trail `origin/main` by days (loom-vlb9). Fetch first, then read three
-SHAs. **All three must be identical**; any difference is STALE.
+default branch. Two refs name that tip, and **either can be ahead**. A
+local `main` is a CACHE that only moves when somebody fetches, so it can
+trail `origin/main` by days (loom-vlb9). It can also LEAD it, when
+merges sit unpushed (loom-jaod). Fetch first, then read the two tips,
+ask git which one is the descendant, and read the merge-bases.
 
 ```bash
 git fetch origin
@@ -111,33 +131,62 @@ git rev-parse main
 ```
 
 ```bash
+git merge-base --is-ancestor main origin/main
+```
+
+```bash
+git merge-base --is-ancestor origin/main main
+```
+
+```bash
 git merge-base HEAD main
 ```
 
-Read the three outputs and compare them yourself — the comparison is the
-agent's job, not the shell's:
+```bash
+git merge-base HEAD origin/main
+```
 
-- **All three identical** → fresh. Proceed.
-- **`origin/main` differs from `main`** → the LOCAL REF is stale, whatever
-  the merge-base says. Treat `origin/main` as the authoritative tip:
-  rebase onto it, and use `origin/main` in place of `main` for the rest
-  of the session — including the leak check. Say so in your report; a
-  worker cannot fast-forward local `main` from inside a linked worktree
-  (it is checked out in the main worktree), so refreshing it is central's
-  move, not yours.
-- **`merge-base` differs from `origin/main`** → the branch base is stale.
-  Rebase, then re-run the three reads to confirm they now agree.
+Check the identical case first. Then read the `--is-ancestor` calls.
+They print nothing, so read each exit code: 0 means yes and 1 means no.
+Compare the outputs yourself. The comparison is the agent's job, not the
+shell's:
+
+- **The two tips are identical.** Both refs agree, so the tip is that
+  SHA. Fresh when `merge-base HEAD main` equals it. Proceed.
+- **`main` is an ancestor of `origin/main`.** The local ref trails. The
+  descendant is `origin/main`. Rebase onto it, and use `origin/main` in
+  place of `main` for the rest of the session, including the leak
+  check. Say so in your report. A worker can't fast-forward local `main`
+  from inside a linked worktree (it is checked out in the main
+  worktree), so refreshing it is central's move.
+- **`origin/main` is an ancestor of `main`.** The local `main` leads, with
+  merges nobody has pushed. The descendant is `main`. Rebase onto
+  `main`, and keep `main` for the leak check. `origin/main` here is an
+  ancestor of your base, so a rebase onto it would drop the unpushed
+  merges your bead may depend on.
+- **Neither is an ancestor of the other.** The refs diverged. Stop and
+  report. Central picks the tip.
+
+The base is stale when the `merge-base` against the descendant ref
+differs from that ref's SHA. Rebase onto the descendant, then re-run the
+reads to confirm.
 
 ```bash
 git rebase origin/main
 ```
 
-**The solo case — no remote configured.** `git fetch origin` errors and
+When local `main` is the descendant, the same step reads:
+
+```bash
+git rebase main
+```
+
+**The solo case: no remote configured.** `git fetch origin` errors and
 `git rev-parse origin/main` reports an unknown revision. That is not a
-failure (the loom-hsb solo-workspace precedent): with no remote there is
-no fresher tip to be had, so the local ref IS ground truth. Fall back to
-comparing the remaining two SHAs — `main` against `merge-base` — and say
-in your report that the remote comparison was unavailable.
+failure (the loom-hsb solo-workspace precedent). With no remote there is
+no fresher tip to be had, so the local ref IS ground truth. Skip both
+`--is-ancestor` calls and `merge-base HEAD origin/main`, compare `main` against `merge-base HEAD main`,
+and say in your report that the remote comparison was unavailable.
 
 (Use `scripts/loom-rebase-worktree origin/main` instead of a plain
 rebase when untracked WIP from a prior crash needs preserving; see
@@ -146,7 +195,8 @@ the Base-freshness section below.)
 Each section below documents the failure mode that motivates one
 smoke test, plus the mechanical-fix hook that backstops it. The
 sections form a single pre-flight battery: step 0 (constitution
-read) + repo identity + pwd + import + bd state + base-freshness.
+read) + repo identity + pwd + linked worktree (2b) + import + bd state +
+base-freshness.
 
 ## Step 0 — read the constitution (loom-ld4)
 
@@ -321,6 +371,54 @@ worktree and denies any target that resolves outside the worktree root.
 No env var bypasses it. A worker reports the block to the main session,
 and the owner's `loom allow edit-write-pwd-guard` is the escape. See
 [`docs/reference/edit-write-pwd-guard.md`](../../docs/reference/edit-write-pwd-guard.md).
+
+## Linked-worktree check (loom-fl2f)
+
+**Risk (Mode 8, no worktree at all).** On 2026-09-03 central dispatched
+ten workers on the loom-42cw wave. Every brief opened "in an isolated
+git worktree of the loom repo" and none passed an isolation flag.
+The harness gave none of them a worktree, correctly, because none was
+asked for. The dispatch did not request isolation. Step 2 passed for
+all ten, since `realpath .` and `git rev-parse --show-toplevel` both
+return the repo root in the main checkout. The property the isolation rules rest on is a LINKED
+worktree, and nothing read it.
+
+**The signal.** `git rev-parse --git-dir` and
+`git rev-parse --git-common-dir` return the same path in the main
+checkout and different paths in a linked worktree. `git branch
+--show-current` returning the default branch instead of
+`frank/<bead-id>` agrees with it. Step 2b reads the first two.
+
+**The cwd reset makes it a leak.**
+An agent thread's cwd resets to the session root between Bash calls.
+So a `cd` in one call does not hold for the next. A worker that makes its own worktree, runs one `cd` and
+assumes it stuck writes every later edit into main. One of the ten did
+that and left 36 insertions across two files in the shared tree.
+After you create a worktree, prefix every Bash call with
+`cd <worktree> && ` and give every Edit and Write an absolute path under
+the worktree. Then re-run the battery inside it.
+
+**The pwd guard can't help.** The `edit-write-pwd-guard` check is inert
+when there is no worktree. It refuses writes that resolve outside the
+worktree root, and with no worktree there is no root to be outside of.
+
+**Prescribed response: recover, don't abort.** When the repo is right
+and only the isolation is missing, create your own worktree on
+`frank/<bead-id>` and continue in it.
+That is the opposite of the wrong-repo response under "Repo identity",
+which is ABORT. Wrong repo means the brief and the checkout disagree
+about what the work is. Missing isolation means they agree and only the
+sandbox is absent. Say in your report that you made the worktree yourself. Nine of ten workers guessed
+this right and the tenth didn't, so the file says it.
+
+**Brief authors.** A brief may only assert isolation the dispatch actually requested.
+This parallels the loom-stdi rule to state the repo from
+`git rev-parse --show-toplevel`. Both fail the same way, by asserting
+an environment fact nothing checked. If you didn't pass
+`isolation: "worktree"`, don't write "in an isolated worktree".
+
+This is per-dispatch, so like repo identity it earns a battery step
+instead of a gate.
 
 ## Python import resolution
 
@@ -502,8 +600,8 @@ local `main` trailing, use the remote form for the rest of the session:
 git diff --stat origin/main HEAD
 ```
 
-**Pre-flight smoke test** (battery step 5 — four separate calls, whose
-SHAs the worker compares; then the remediation):
+**Pre-flight smoke test** (battery step 5, seven separate calls whose
+outputs the worker compares, then the remediation):
 
 ```bash
 git fetch origin
@@ -518,16 +616,36 @@ git rev-parse main
 ```
 
 ```bash
+git merge-base --is-ancestor main origin/main
+```
+
+```bash
+git merge-base --is-ancestor origin/main main
+```
+
+```bash
 git merge-base HEAD main
 ```
 
-All three SHAs must be identical. If `origin/main` differs from `main`,
-the local ref is stale and `origin/main` is the authoritative tip; if
-`merge-base` differs from `origin/main`, the branch base is stale. Either
-way, rebase onto the remote tip and re-read to confirm:
+```bash
+git merge-base HEAD origin/main
+```
+
+Whichever of `main` and `origin/main` is the descendant is the tip. If
+`main` is an ancestor of `origin/main`, the local ref is stale. If
+`origin/main` is an ancestor of `main`, the local ref leads and is the
+right tip. If neither is, stop and report. When the merge-base against
+the tip differs from the tip, the branch base is stale. Either way,
+rebase onto the descendant and re-read to confirm:
 
 ```bash
 git rebase origin/main
+```
+
+or, when local `main` is the descendant:
+
+```bash
+git rebase main
 ```
 
 For an empty branch the rebase fast-forwards the branch tip; for a
@@ -917,7 +1035,7 @@ also catch it mechanically; the convention is the read-only
 diagnostic.
 
 The hook composes with the worker-side battery: workers use the
-six-step pre-flight smoke battery above; central uses the
+pre-flight smoke battery above (steps 0 to 5, with 2b); central uses the
 cwd-drift hook on returning from each dispatch wave. Defense in
 depth.
 
