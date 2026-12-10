@@ -38,10 +38,7 @@ CRASH_LINE = "Check {name} crashed. Ask the owner to look at the Loom log."
 
 
 def checks_dir():
-    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
-    if not root:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(root, "checks")
+    return registry.checks_dir()
 
 
 def check_env(state, payload):

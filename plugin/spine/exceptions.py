@@ -162,10 +162,7 @@ def grant(repo_key, check, target, transcript, session):
 
 
 def _checks_dir():
-    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
-    if not root:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(root, "checks")
+    return registry.checks_dir()
 
 
 def _known(check):
