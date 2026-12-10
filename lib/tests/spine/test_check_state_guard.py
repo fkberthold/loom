@@ -331,6 +331,68 @@ class GuardTest(unittest.TestCase):
         with mock.patch.object(shellwords, "_lexer", lexer_without):
             self.assertIn(want, guard.bash_deny(g, cmd) or "")
 
+    def test_more_deletion_shapes_denied(self):
+        os.makedirs(self.cwd + "/.claude")
+        with open(self.cwd + "/.claude/workflow.json", "w") as f:
+            f.write("{}")
+        cases = [
+            "xargs rm <<< ~/.loom/state/k/e.jsonl",
+            "echo ~/.loom/state/k/e.jsonl | xargs rm",
+            "echo ~/.loom/state | xargs -r rm -rf",
+            "xargs -I {} rm {} <<< ~/.loom/logs/k/hooks.jsonl",
+            "xargs rm ~/.loom/state/k/e.jsonl",
+            "rm $(echo ~/.loom/state)",
+            "rm -rf `echo ~/.loom/state`",
+            "unlink ~/.loom/state/k/e.jsonl",
+            "shred -u ~/.loom/state/k/e.jsonl",
+            "ln -sf /dev/null ~/.loom/state/k/e.jsonl",
+            "ln -sf /dev/null ~/.claude/projects/p/s.jsonl",
+            "find ~/.loom/state -delete",
+            "find ~/.loom/state -name '*.jsonl' -exec rm {} +",
+            "rsync -a --delete /tmp/x/ ~/.loom/state/",
+            "rsync -a --delete /tmp/x/ ~/.loom/",
+            "rm -rf .claude",
+            "rm -rf %s/.claude" % self.cwd,
+            "rm -rf ~/.claude/projects/p",
+        ]
+        for c in cases:
+            self.assertEqual(self.bash(c).returncode, 2, c)
+
+    def test_ordinary_rm_find_rsync_allowed(self):
+        os.makedirs(self.cwd + "/.claude")
+        cases = [
+            "rm -rf .claude",
+            "rm -rf build $(echo dist)",
+            "rm ~/.claude/projects/p/memory/note.md",
+            "rm -rf ~/.claude/projects/p/memory",
+            "unlink /tmp/x",
+            "shred -u /tmp/x",
+            "ln -sf /tmp/a /tmp/b",
+            "find /tmp/x -name '*.pyc' -delete",
+            "find ~/.loom/state -name '*.jsonl'",
+            "find . -exec grep x {} +",
+            "rsync -a --delete /tmp/x/ /tmp/y/",
+            "rsync -a ~/.loom/state/ /tmp/backup/",
+            "echo /tmp/a | xargs rm",
+            "echo ~/.loom/state | xargs ls",
+            "xargs",
+            "xargs -I",
+            "find",
+            "rsync",
+            "ln -s",
+            "rm -rf ~/.claude/projects/p/memory/$(date)",
+        ]
+        for c in cases:
+            self.assertEqual(self.bash(c).returncode, 0, c)
+
+    def test_new_shapes_survive_odd_input(self):
+        cases = ["xargs -", "xargs --", "xargs -n", "find -delete", "find ( -delete",
+                 "rsync --delete", "ln -t", "rm $(", "rm `", "unlink", "shred",
+                 "xargs rm \x00", "find \x00 -delete", "rm -rf $(" * 50,
+                 "xargs " * 5000 + "rm"]
+        for c in cases:
+            self.assertIn(self.bash(c).returncode, (0, 2), c[:40])
+
     def test_malformed_payloads_never_crash(self):
         cases = [
             {"tool_name": "Bash"},
