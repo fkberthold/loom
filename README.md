@@ -80,7 +80,9 @@ shellcheck --version   # confirm ~/.local/bin is on PATH
 mikefarah `yq` v4, `jq`, `shellcheck`, `bd`, `git`, `zsh`, `python3`
 and the python modules `jsonschema` and `pyyaml`. A missing tool fails
 the run with one `MISSING:` line per tool and its install command.
-A single test file run directly refuses the same way. To opt out for
+A single test file run directly refuses the same way. The two tests
+that exercise the constitution check fall back to a yq stub on purpose,
+because that check must work without yq. To opt out for
 one run, name the tool, as in `LOOM_TEST_ALLOW_MISSING=zsh,yq`. The
 file `lib/tests/tool-preflight.sh` holds the list and the hints.
 

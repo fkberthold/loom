@@ -82,8 +82,8 @@ loom_tool_hint() {
       echo "uv tool install --force mkdocs --with mkdocs-material --with mkdocs-include-markdown-plugin" ;;
     yq) echo "add yq-go (mikefarah v4) to your NixOS user packages" ;;
     jq) echo "add jq to your NixOS user packages" ;;
-    shellcheck) echo "add shellcheck to your NixOS user packages" ;;
-    bd) echo "install the beads CLI (bd) and put it on PATH" ;;
+    shellcheck) echo "download the release binary into ~/.local/bin (see 'Developing loom' in README.md)" ;;
+    bd) echo "download the release binary into ~/.local/bin (https://github.com/steveyegge/beads)" ;;
     git) echo "add git to your NixOS user packages" ;;
     zsh) echo "add zsh to your NixOS user packages" ;;
     python3) echo "add python3 to your NixOS user packages (python3.withPackages with jsonschema and pyyaml)" ;;
