@@ -677,15 +677,13 @@ Verdicts the onboarder emits, and the skill's response:
   ```
   Item 13: this looks like a <lang> project (<marker>). bd's
   `bd preflight --check` runs a built-in Go checklist and bd has no
-  setting to change it, so expect failures from the Go checks. Run
-  `bd preflight --check --skip-lint` or read those rows as not
-  applicable. Wanting a configurable checklist is an upstream bd
-  feature request.
+  setting to change it. The Go checks don't apply to a <lang>
+  project, so failures there aren't findings. `--skip-lint` skips
+  only the lint check, so the other Go checks still run. Wanting a
+  configurable checklist is an upstream bd feature request.
   ```
 
-- **PASS** (language=`go`, or a skip memo for
-  `preflight-language-match` exists in
-  `<root>/.claude/loom-audit-state.json`).
+- **PASS** (language=`go`).
 
 Items 17 and 18 are the sibling handoff rows. This row has no
 prompt, no write and no AUTOFIX tag.
@@ -879,8 +877,8 @@ Verdicts the onboarder emits, and the skill's response:
 explicit blank opt-out); there is no deterministic command to write,
 so the fix stays in the per-item conversational gate. The
 `LOOM_AUDIT_PROMPT_ANSWER` env var injects the answer
-non-interactively under tests (same mocking surface as items
-13/14): `LOOM_AUDIT_PROMPT_ANSWER='./install.sh'` simulates a typed
+non-interactively under tests (same mocking surface as
+item 14): `LOOM_AUDIT_PROMPT_ANSWER='./install.sh'` simulates a typed
 command, `LOOM_AUDIT_PROMPT_ANSWER=''` simulates the blank opt-out,
 `LOOM_AUDIT_PROMPT_ANSWER=skip` writes the skip memo.
 
@@ -904,8 +902,7 @@ respect "user said no". Schema:
 }
 ```
 
-Recognised check-names: `preflight-language-match`,
-`claude-md-solo-aware`, `upstream-loom-label-suggest`,
+Recognised check-names: `claude-md-solo-aware`, `upstream-loom-label-suggest`,
 `workflow-deploy-hint` (item 21 — skip memo when the user declines to
 set or opt out of `.deploy`), `script-convention` (item 23 — memo that
 suppresses the `script/`-skeleton scaffold and the `.deploy` →
@@ -1733,7 +1730,7 @@ form), apply the recipe:
   loses nothing. Emit `AUTOFIX:dedup-hook-commit: contributors are
   mixed, took the per-user route`. The `LOOM_AUDIT_PROMPT_ANSWER` env
   var injects the answer non-interactively under tests (same mocking
-  surface as items 13/14).
+  surface as item 14).
 
   The reason a resolution path is needed at all: Claude Code hook
   layering is **additive across all four layers** (plugin +
@@ -2223,7 +2220,7 @@ The detection heuristics (all filesystem-marker based, relative to
   `script/server` → dev (or the same names under `scripts/`). The
   Makefile target wins over the script for the same verb. Skip a
   script whose body byte-matches `templates/scripts/<verb>`, since
-  that is the unedited stub and it exits 2 by design (loom-w3uy).
+  that's the unedited stub and it exits 2 by design (loom-w3uy).
   The probe then tries the other spelling. Verbs with no wired
   script and no Makefile target stay EMPTY.
 - **`forbidden`** / **`bypass_patterns`** — NOT auto-detected. These
@@ -2301,7 +2298,7 @@ distinct from the TOOL-permission gate, and
 `--dangerously-skip-permissions` does NOT auto-resolve either.
 
 Test mocking surface: the `LOOM_AUDIT_PROMPT_ANSWER` env var (same
-surface as items 13/14) injects the policy-field answers
+surface as item 14) injects the policy-field answers
 non-interactively for fixtures.
 
 #### Step 7d — write the file UNSTAGED + stub the prose body

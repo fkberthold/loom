@@ -532,13 +532,12 @@ assert_contains "script documents LOOM_FIND_HOOK_DUPS_PLUGIN_BASE override" \
 #
 # /audit-project gained a 13th check: detect project language via canonical
 # markers (pyproject.toml/setup.py/etc; go.mod; Cargo.toml; package.json;
-# scripts/+*.sh fallback). When language is determinable AND the bd
-# preflight.template ships Go-shaped but the project isn't Go, emit a WARN
-# with offer-fix. When language is unknown AND preflight.template is unset
-# or bd-default, emit a PROMPT and let the user pick.
+# scripts/+*.sh fallback). Since loom-h8vx the row is an INFO handoff.
+# bd has no preflight template, so a non-Go language gets INFO and Go gets
+# PASS. Nothing is prompted or written.
 #
 # Onboarder owns the detection prose (read-only). The audit-project skill
-# owns the prompt/write half (interactive caller).
+# reports the handoff.
 
 echo "==> loom-r6g: project-onboarder declares language detection (item 13)"
 assert_contains "onboarder item 13 heading" \
@@ -894,7 +893,7 @@ mkdir -p "$TMP_STATE/.claude"
 # Round 1: write skip memo
 cat >"$TMP_STATE/.claude/loom-audit-state.json" <<'EOF'
 {
-  "preflight-language-match": {
+  "claude-md-solo-aware": {
     "skipped_at": "2026-05-23T00:00:00Z",
     "reason": "user-skipped"
   }
@@ -905,7 +904,7 @@ EOF
 if python3 -c "
 import json,sys
 d = json.load(open('$TMP_STATE/.claude/loom-audit-state.json'))
-sys.exit(0 if 'preflight-language-match' in d and d['preflight-language-match'].get('reason') == 'user-skipped' else 1)
+sys.exit(0 if 'claude-md-solo-aware' in d and d['claude-md-solo-aware'].get('reason') == 'user-skipped' else 1)
 " 2>/dev/null; then
   pass "state-file: skip memo round-trips through JSON parse"
 else

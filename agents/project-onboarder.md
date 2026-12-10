@@ -109,8 +109,8 @@ Each item produces one report line (`PASS` / `WARN` / `MISS` plus one-sentence r
       - `unknown` → none of the above OR polyglot (multiple language markers; **never guess**)
     - bd has no preflight template (loom-h8vx). `bd preflight --help` lists no template option and the checklist is built into bd as Go tooling. Don't read or recommend `.beads/preflight.template` or a `config.yaml` field. bd reads neither.
     - **Verdict matrix:**
-      - INFO = language is not `go` (including `unknown`) → report the detected language and the handoff: `bd preflight --check` runs Go checks that don't apply, so read those rows as not applicable or pass `--skip-lint`. A configurable checklist is an upstream bd feature request.
-      - PASS = language is `go`; OR a skip memo for `preflight-language-match` exists in `.claude/loom-audit-state.json`.
+      - INFO = language is not `go` (including `unknown`) → report the detected language and the handoff: `bd preflight --check` runs Go checks that don't apply, so failures there aren't findings. `--skip-lint` skips only the lint check, so the other Go checks still run. A configurable checklist is an upstream bd feature request.
+      - PASS = language is `go`.
     - **No AUTOFIX tag** and no write. The row resolves by handoff, like items 17 and 18. The skill doesn't prompt and doesn't write a template.
     - Lineage: loom-r6g (2026-05-21). Surfaced when /audit-project against fresh ~/repos/mforth (Python, solo) passed all checks while leaving a Go-shaped preflight template on a Python project.
 
@@ -197,7 +197,7 @@ Each item produces one report line (`PASS` / `WARN` / `MISS` plus one-sentence r
       - **`shell`** — `<root>/devbox.json` → `shell.enter: "devbox shell"`, `run_prefix: "devbox run"`. Else `<root>/flake.nix` → `shell.enter: "nix-shell"`, `run_prefix: "nix-shell --run"`. Else both empty. `devbox.json` wins over `flake.nix` when both exist.
       - **`package_manager`** — first decisive lockfile/manifest wins: `pnpm-lock.yaml` → `pnpm`; `yarn.lock` → `yarn`; `package-lock.json` → `npm`; `uv.lock` → `uv`; `poetry.lock` → `poetry`; `Cargo.toml` → `cargo`; `go.mod` → `go`; none → `none`.
       - **`language.runtime`** — `Cargo.toml` → `rust`; `go.mod` → `go`; `pyproject.toml`/`setup.py`/`setup.cfg`/`requirements*.txt` → `python`; `package.json` (with non-`none` pkg) → `node`; `scripts/` dir with `*.sh` and no other marker → `bash`; else `unknown` (never guess on polyglot). `language.version` stays empty (a human pin, not a filesystem signal).
-      - **`canonical_commands`** — `Makefile` `build:`/`test:`/`lint:` targets → `make build`/`make test`/`make lint`; an executable `script/<verb>` fills any verb the Makefile does not cover, checked first, then `scripts/<verb>` (`build`→build, `test`→test, `lint`→lint, `gen`→gen, `server`→dev). Skip a script whose body byte-matches `templates/scripts/<verb>`, since that is the unedited exit-2 stub (loom-w3uy). Makefile target wins over the script for the same verb. Uncovered verbs stay empty.
+      - **`canonical_commands`** — `Makefile` `build:`/`test:`/`lint:` targets → `make build`/`make test`/`make lint`; an executable `script/<verb>` fills any verb the Makefile does not cover, checked first, then `scripts/<verb>` (`build`→build, `test`→test, `lint`→lint, `gen`→gen, `server`→dev). Skip a script whose body byte-matches `templates/scripts/<verb>`, since that's the unedited exit-2 stub (loom-w3uy). Makefile target wins over the script for the same verb. Uncovered verbs stay empty.
       - **`forbidden`** / **`bypass_patterns`** — NOT auto-detected (a human lock-in judgment); reported as empty lists for the human to fill.
     - **Verdict matrix:**
       - PASS = `<root>/.claude/project-constitution.md` already exists AND the freshly-detected fingerprint matches its captured front-matter (no drift).
