@@ -35,12 +35,6 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {"type": "command", "command": "bash $HOME/.claude/hooks/askuserquestion-option-cap.sh"}
-        ]
-      },
-      {
         "matcher": "Bash",
         "hooks": [
           {"type": "command", "command": "bash $HOME/.claude/hooks/bd-claim-research.sh"},

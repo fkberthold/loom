@@ -153,7 +153,6 @@ nav:
           - All subagents (verbatim): reference/subagents/all-subagents.md
       - Hooks:
           - reference/hooks/index.md
-          - askuserquestion-option-cap: reference/askuserquestion-option-cap-hook.md
           - bd-claim-research: reference/hooks/bd-claim-research.md
           - bd-preflight-docs-strict: reference/hooks/bd-preflight-docs-strict.md
           - bd-remember-guest-guard: reference/bd-remember-guest-guard.md
@@ -174,6 +173,7 @@ nav:
           - All hooks (verbatim): reference/hooks/all-hooks.md
       # LOOM-DOCS-GEN:END
       - Spine guard checks:
+          - askuserquestion-option-cap: reference/askuserquestion-option-cap-hook.md
           - cwd-drift-guard: reference/cwd-drift-guard.md
           - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
       - Helper scripts:

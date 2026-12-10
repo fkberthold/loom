@@ -295,6 +295,19 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, ported from hooks/edit-write-pwd-guard.sh (loom-27ft.2)
 ```
 
+### askuserquestion-option-cap
+
+`plugin/checks/16-askuserquestion-option-cap.py` denies an `AskUserQuestion` call whose largest `options` list holds 3 or more authored options. The cap is per question. The deny names both readings of a third option, more research or more than one problem. See [askuserquestion-option-cap](askuserquestion-option-cap-hook.md). Its header:
+
+```
+# check: askuserquestion-option-cap
+# event: PreToolUse
+# tools: AskUserQuestion
+# fail: open
+# reason: A question with three or more authored options hides a research gap or a second problem (decision-routing D3 and D7).
+# added: 2026-12-09, ported from hooks/askuserquestion-option-cap.sh (loom-27ft.2)
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
