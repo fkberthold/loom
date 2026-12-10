@@ -54,20 +54,22 @@ For each Edit, Write or MultiEdit call, in order. Every step fails open.
 7. The path isn't source or test eligible: pass. See below.
 8. The target, resolved with `realpath`, is outside the main checkout: pass.
 9. The resolved target is under `.worktrees/` or `.claude/worktrees/`: pass. That edit is worktree work issued with a main-rooted path.
-10. `bd` isn't on `PATH`, or `bd list --status=in_progress` prints nothing: pass. With no claimed bead there's no worktree to ask for.
+10. `bd` isn't on `PATH`: pass. The check runs `bd list --status=in_progress --json --limit 0` with a 4 second timeout. A timeout, output that isn't a JSON list or an empty list passes. With no claimed bead there's no worktree to ask for. A non-zero exit from `bd` doesn't pass on its own. If stdout still parses and lists a bead, the check goes on, as the old hook did.
 11. Otherwise the check exits 2 with one stderr line.
+
+The old hook ran `bd list --status=in_progress` as text. Real bd prints `No issues found.` with exit 0 for an empty result, so the text form can't tell "none" from "some". The JSON form can.
 
 `realpath` folds `..` even after a folder that doesn't exist yet. The old hook compared the unfolded text, so `newdir/../../x` could look inside main when it sat outside. The check follows the real path.
 
 ### Source and test eligibility
 
-Step 7 uses `plugin/guards/pathclass.py`, the Python copy of `loom_path_class` in `lib/loom-hook-helpers.sh` (loom-p5ee). A marketplace install carries only `plugin/`, so the check can't source the bash one. `lib/tests/pathclass-parity.test.sh` runs both classifiers over `lib/tests/fixtures/pathclass.tsv` and fails on any difference. The bash copy stays until `dispatch-nudge.sh` is ported or retired (loom-ltnw).
+Step 7 uses `plugin/guards/pathclass.py`, the Python copy of `loom_path_class` in `lib/loom-hook-helpers.sh` (loom-p5ee). A marketplace install carries only `plugin/`, so the check can't source the bash one. `lib/tests/pathclass-parity.test.sh` runs both classifiers over the rows of `lib/tests/fixtures/pathclass.tsv`. It fails when a row's bash or Python class differs from the fixture, and when the two differ on a row that doesn't name an intended divergence. It covers those rows only, not every possible path. The bash copy stays until `dispatch-nudge.sh` is ported or retired (loom-ltnw).
 
-The class comes from the constitution's `language.runtime` when one is readable, else from a widened built-in list for py, sh, go, js, ts, rb and rs. Python reads the front matter itself and doesn't need `yq`. Markdown, JSON and anything under `docs/` classify as `other` whatever the runtime, so docs and config edits in main are never gated. Test files are eligible next to sources, since central hand-writing the RED test in main is the liza_base incident.
+The class comes from the constitution's `language.runtime` when one is readable, else from a widened built-in list for py, sh, go, js, ts, rb and rs. Python reads the front matter itself and doesn't need `yq`. It models plain block mappings only. Where `yq` can't parse a file cleanly the bash version falls back, and the Python reader falls back on more shapes than that: flow style, block scalars, multi-line scalars, anchors, aliases, tags, tabs, duplicate keys, an odd quote count on a line, a `runtime:` deeper than the first child of `language:` and `runtime:` with no space. `yq` reads some of those fine, so on them the two copies differ on purpose. The fixture rows for them name the Python class. Markdown, JSON and anything under `docs/` classify as `other` whatever the runtime, so docs and config edits in main are never gated. Test files are eligible next to sources, since central hand-writing the RED test in main is the liza_base incident.
 
 ### Which bead gets named
 
-The deny names the bead from `.claude/workflow-state.json` when its `bead` field is set. That's the bead central is working. The first line of `bd list --status=in_progress` is the fallback when the field is unset or null. The fallback id pattern admits `_` and `-` inside the prefix, so `liza_base-` and `tla-puzzles-` survive whole (loom-p5ee D2 and D3).
+The deny names the bead from `.claude/workflow-state.json` when its `bead` field is set and that bead is in the in-progress list. That's the bead central is working. Nothing clears the field when a bead closes, so a bead that isn't in progress is stale and the check ignores it. Otherwise the first bead in the list is named. The ids come straight from the JSON, so `liza_base-` and `tla-puzzles-` prefixes survive whole (loom-p5ee D2 and D3).
 
 ## Deny message example
 
@@ -78,6 +80,15 @@ Loom check main-checkout-edit-guard blocked this. Write on /home/frank/repos/liz
 ## No bypass variable
 
 The old hook read `LOOM_MAIN_CHECKOUT_GUARD_SKIP=1`. The spine ignores every `LOOM_*_SKIP` variable. Legitimate inline work, meaning a change of about 15 lines or fewer to a single non-test file with no new test, still has an escape. The main session asks the owner, who types `loom allow main-checkout-edit-guard`. Then `loom exception main-checkout-edit-guard --last-deny` records the grant and the edit retries once. A worker reports the block to the main session instead.
+
+## Changes from the old hook
+
+- `LOOM_MAIN_CHECKOUT_GUARD_SKIP` is ignored.
+- It runs only when `LOOM_STATE` is `adopted`.
+- The cwd comes from the payload.
+- A `bd` that takes longer than 4 seconds allows the edit. The old hook waited for it.
+- A stale state bead with nothing in progress allows the edit. The old hook named the stale bead.
+- `..` after a missing folder is folded before the check against main.
 
 ## Tools matched
 

@@ -35,15 +35,16 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # --------------------------------------------------------------------
 # Fixture: a plain git repo (the "main checkout") plus a linked
 # worktree, and a stub `bd` on PATH whose `list --status=in_progress`
-# output is controlled per-case.
+# output is controlled per-case. The stub prints what real bd 1.3 prints:
+# a JSON array for --json, "No issues found." (rc 0) for an empty text
+# listing. BD_RC makes it exit non-zero after printing. BD_SLEEP delays it.
 #
-# mk_fixture <in_progress_line>
+# mk_fixture <space-separated in_progress ids>
 #   echoes "main_dir<TAB>worktree_dir<TAB>bin_dir"
-#   An EMPTY in_progress_line makes the stub print nothing (= no bead
-#   claimed).
+#   An EMPTY id list makes the stub report no bead claimed.
 # --------------------------------------------------------------------
 mk_fixture() {
-  local ip_line="${1:-}"
+  local ids="${1:-}"
   local root; root=$(mktemp -d)
   local main="$root/main"
   local wt="$root/wt"
@@ -59,9 +60,19 @@ mk_fixture() {
   # `bd` stub. Only `list --status=in_progress` matters to the check.
   {
     echo '#!/usr/bin/env bash'
-    printf 'IP_LINE=%q\n' "$ip_line"
+    printf 'IDS=%q\n' "$ids"
+    echo '[ -n "${BD_SLEEP:-}" ] && sleep "$BD_SLEEP"'
     echo 'case "$*" in'
-    echo '  *"--status=in_progress"*) [ -n "$IP_LINE" ] && printf "%s\\n" "$IP_LINE"; exit 0 ;;'
+    echo '  *"--status=in_progress"*"--json"*)'
+    echo '    if [ -z "$IDS" ]; then echo "[]"; else'
+    echo '      printf "["; sep=""'
+    echo '      for i in $IDS; do printf "%s{\"id\":\"%s\",\"title\":\"t\",\"status\":\"in_progress\"}" "$sep" "$i"; sep=","; done'
+    echo '      echo "]"'
+    echo '    fi'
+    echo '    exit "${BD_RC:-0}" ;;'
+    echo '  *"--status=in_progress"*)'
+    echo '    if [ -z "$IDS" ]; then echo "No issues found."; else for i in $IDS; do echo "◐ $i ● P1 [bug] t"; done; fi'
+    echo '    exit "${BD_RC:-0}" ;;'
     echo 'esac'
     echo 'exit 0'
   } > "$bin/bd"
@@ -82,7 +93,7 @@ print(json.dumps({"cwd": sys.argv[3], "tool_name": sys.argv[1], "tool_input": {"
   (cd "$cwd" && env PATH="$bin:$PATH" LOOM_STATE=adopted "$@" python3 -I "$HOOK" <<<"$payload" 2>&1)
 }
 
-IP="◐ loom-vr6k ● P1 [bug] main-checkout edit guard"
+IP="loom-vr6k"
 
 # ====================================================================
 echo "==> 1. MAIN checkout + in_progress bead + SOURCE file -> BLOCK"
@@ -403,37 +414,77 @@ out=$(cd "$MAIN" && env PATH="$BIN:$PATH" LOOM_STATE=adopted python3 -I "$HOOK" 
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================
-echo "==> 11. workflow-state's bead field wins over the bd-list scan"
+echo "==> 11. The state bead counts only while it is in progress"
 # ====================================================================
 
-FX=$(mk_fixture "$IP")
+# Both beads in progress: the state bead wins over the first listed one.
+FX=$(mk_fixture "loom-vr6k loom-xyz9")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 mkdir -p "$MAIN/.claude"
 echo '{"v":1,"bead":"loom-xyz9"}' > "$MAIN/.claude/workflow-state.json"
 out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-xyz9' && ! echo "$out" | grep -q 'loom-vr6k'; then
-  pass "message names the workflow-state bead, not the bd-list one"
+  pass "message names the state bead when it is in progress"
 else
-  fail "workflow-state bead not preferred. rc=$rc" "$out"
+  fail "state bead not preferred. rc=$rc" "$out"
+fi
+# A state bead that isn't in progress is stale. The first listed bead is named.
+echo '{"v":1,"bead":"loom-old1"}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-vr6k' && ! echo "$out" | grep -q 'loom-old1'; then
+  pass "stale state bead is ignored, the in-progress bead is named"
+else
+  fail "stale state bead named. rc=$rc" "$out"
 fi
 echo '{"v":1,"bead":null}' > "$MAIN/.claude/workflow-state.json"
 out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-vr6k'; then
-  pass "null bead falls back to the bd-list scan"
+  pass "null state bead falls back to the in-progress list"
 else
   fail "null bead did not fall back. rc=$rc" "$out"
 fi
 rm -rf "$(dirname "$MAIN")"
 
-# Prefixes with an underscore or dash keep the whole id (loom-p5ee D2).
-FX=$(mk_fixture "◐ liza_base-6r49 ● P0 [bug] something")
+# A stale state bead with NOTHING in progress must allow. Real bd prints
+# "No issues found." with rc 0, so nothing about the listing looks empty.
+FX=$(mk_fixture "")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+mkdir -p "$MAIN/.claude"
+echo '{"v":1,"bead":"loom-old1"}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "stale state bead + no bead in progress: allowed"
+else
+  fail "stale state bead caused a deny. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# The listed id keeps its whole prefix (liza_base-6r49, dotted children).
+FX=$(mk_fixture "liza_base-6r49")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 2 ] && echo "$out" | grep -qF '.worktrees/liza_base-6r49'; then
-  pass "bd-list fallback keeps the full liza_base-6r49 id"
+  pass "message keeps the full liza_base-6r49 id"
 else
   fail "bead id truncated. rc=$rc" "$out"
 fi
+rm -rf "$(dirname "$MAIN")"
+
+# bd exits non-zero but prints a bead: the old hook still blocked, so does the check.
+FX=$(mk_fixture "$IP")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" BD_RC=1); rc=$?
+[ "$rc" -eq 2 ] && pass "bd rc=1 with a bead on stdout: still blocks" || fail "non-zero bd rc allowed. rc=$rc" "$out"
+
+# bd slower than the 4 s timeout: the check allows (the old hook waited).
+start=$SECONDS
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" BD_SLEEP=6); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ] && [ $((SECONDS - start)) -lt 6 ]; then
+  pass "bd slower than 4 s: allowed after the timeout"
+else
+  fail "slow bd not cut off. rc=$rc" "$out"
+fi
+# bd output that isn't JSON: fail open.
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================

@@ -297,7 +297,7 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 
 ### main-checkout-edit-guard
 
-`plugin/checks/08-main-checkout-edit-guard.py` denies an Edit, Write or MultiEdit on a source or test file in the main checkout while a bead is in progress. It runs only when `LOOM_STATE` is `adopted`, since it calls `bd`. A linked worktree cwd, docs, markdown and JSON targets, and a repo with no bead in progress pass. The deny is one line that names the expected worktree and the `git worktree add` command. It classifies paths with `plugin/guards/pathclass.py`. See [main-checkout-edit-guard](main-checkout-edit-guard.md). Its header:
+`plugin/checks/08-main-checkout-edit-guard.py` denies an Edit, Write or MultiEdit on a source or test file in the main checkout while a bead is in progress. It runs only when `LOOM_STATE` is `adopted`, since it calls `bd`. A linked worktree cwd, docs, markdown and JSON targets or a repo with no bead in progress pass. So does a `bd` that takes longer than 4 seconds. The deny is one line that names the expected worktree and the `git worktree add` command. It classifies paths with `plugin/guards/pathclass.py`. See [main-checkout-edit-guard](main-checkout-edit-guard.md). Its header:
 
 ```
 # check: main-checkout-edit-guard
