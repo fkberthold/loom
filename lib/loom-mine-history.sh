@@ -105,6 +105,26 @@ _lmh_resolve_wing() {
 # JSON-string escaping (jq-free). Escapes backslash, quote, newline,
 # tab, carriage-return so a value can be embedded in our flat records.
 # ---------------------------------------------------------------------
+_lmh_reply_field() {
+  # Reads the model reply on stdin, prints the decoded string value of
+  # top-level field $1. Prints nothing when the reply or field is
+  # missing or isn't a string. Tolerates prose around the JSON object.
+  python3 -I -c '
+import sys, json
+text = sys.stdin.read()
+try:
+    obj = json.loads(text)
+except Exception:
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+    except Exception:
+        sys.exit(0)
+v = obj.get(sys.argv[1]) if isinstance(obj, dict) else None
+if isinstance(v, str):
+    sys.stdout.write(v)
+' "$1" 2>/dev/null
+}
+
 _lmh_json_escape() {
   # Reads stdin, prints the escaped string (no surrounding quotes).
   local s
@@ -827,10 +847,20 @@ Files touched: $files"
     fi
 
     local verbatim synthesis decision
-    verbatim=$(printf '%s' "$reply"  | sed -n 's/.*"verbatim":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-    synthesis=$(printf '%s' "$reply" | sed -n 's/.*"synthesis":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
-    decision=$(printf '%s' "$reply"  | sed -n 's/.*"decision":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+    # Parse with a real JSON decoder. The old sed `[^"]*` stopped at an
+    # escaped quote and kept raw escapes (loom-o0hc).
+    verbatim=$(printf '%s' "$reply"  | _lmh_reply_field verbatim)
+    synthesis=$(printf '%s' "$reply" | _lmh_reply_field synthesis)
+    decision=$(printf '%s' "$reply"  | _lmh_reply_field decision)
     [ -z "$decision" ] && decision="$title"
+
+    # A draft with no synthesis is half a record. Skip it and drop its
+    # checkpoint so --resume retries it.
+    if [ -z "$synthesis" ]; then
+      echo "loom-mine-history: empty synthesis for $id, draft skipped" >&2
+      sed -i "\|^${id}\$|d" "$processed_file" 2>/dev/null || true
+      continue
+    fi
 
     local anchor="${url:-$id}"
 

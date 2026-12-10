@@ -879,7 +879,7 @@ rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT"
 #     one source_id per claude call regardless of salient outcome) are
 #     skipped on a --resume run. (loom-bn7.3)
 # =====================================================================
-echo "==> 13. --resume skips already-processed survivors (no re-spend)"
+echo "==> 24. --resume skips already-processed survivors (no re-spend)"
 
 # 13a. Full run then --resume re-run → ZERO new claude calls; drafts
 #      unchanged (idempotent).
@@ -954,7 +954,7 @@ rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY"
 # 14. --resume without --out → error (exit 2 + diagnostic). Resume has
 #     nowhere to checkpoint without a persistent --out dir. (loom-bn7.3)
 # =====================================================================
-echo "==> 14. --resume without --out aborts (exit 2)"
+echo "==> 25. --resume without --out aborts (exit 2)"
 
 STUBS=$(mk_stubs_dir)
 REPO=$(mk_fixture_repo)
@@ -1504,6 +1504,60 @@ fi
 
 unset CLAUDE_REPLY_FILE CLAUDE_CALLS_FILE CLAUDE_STDIN_FILE
 rm -rf "$STUBS" "$WORK" "$OUT" "$REPLY" "$CALLS" "$STDINCAP"
+
+# =====================================================================
+# 26. Backslash and escaped quote in the model reply (loom-o0hc).
+#     The sed field extraction stopped at an escaped quote and kept the
+#     raw escapes, so verbatim bodies came out cut or double-escaped.
+# =====================================================================
+echo "==> 26. Backslash and escaped quote survive extraction"
+
+STUBS=$(mk_stubs_dir)
+REPO=$(mk_fixture_repo)
+OUT=$(mktemp -d)
+REPLY=$(mktemp)
+printf '%s' '{"salient":true,"verbatim":"a new elif catches \\ then \"quoted\" tail end","synthesis":"kept \"all\" of it","decision":"elif fix"}' > "$REPLY"
+export GH_AUTH_OK=0
+export CLAUDE_REPLY_FILE="$REPLY"
+
+out=$(run_mine "$REPO" --out "$OUT" --yes --model fake); rc=$?
+if [ "$rc" -eq 0 ]; then pass "backslash reply run exits 0"; else fail "rc=$rc" "$out"; fi
+
+got=$(head -1 "$OUT/drafts.jsonl" 2>/dev/null | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.readline()); print(d["verbatim"] + "|" + d["synthesis"])')
+want='a new elif catches \ then "quoted" tail end|kept "all" of it'
+if [ "$got" = "$want" ]; then
+  pass "verbatim and synthesis keep backslash and quotes intact"
+else
+  fail "verbatim/synthesis mangled" "got: $got"
+fi
+
+unset CLAUDE_REPLY_FILE
+rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY"
+
+# =====================================================================
+# 27. Empty synthesis → no draft emitted (loom-o0hc).
+# =====================================================================
+echo "==> 27. Empty synthesis is not emitted"
+
+STUBS=$(mk_stubs_dir)
+REPO=$(mk_fixture_repo)
+OUT=$(mktemp -d)
+REPLY=$(mktemp)
+printf '%s' '{"salient":true,"verbatim":"some verbatim text","synthesis":"","decision":"d"}' > "$REPLY"
+export GH_AUTH_OK=0
+export CLAUDE_REPLY_FILE="$REPLY"
+
+out=$(run_mine "$REPO" --out "$OUT" --yes --model fake); rc=$?
+if [ "$rc" -eq 0 ]; then pass "empty-synthesis run exits 0"; else fail "rc=$rc" "$out"; fi
+
+if [ ! -s "$OUT/drafts.jsonl" ]; then
+  pass "empty synthesis → no draft emitted"
+else
+  fail "draft emitted with empty synthesis" "$(head -c 300 "$OUT/drafts.jsonl")"
+fi
+
+unset CLAUDE_REPLY_FILE
+rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY"
 
 # =====================================================================
 # Summary
