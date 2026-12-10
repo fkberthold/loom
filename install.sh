@@ -546,6 +546,39 @@ if "hooks" in snip:
     cur["hooks"]["PreToolUse"] = snip["hooks"]["PreToolUse"]
     cur["hooks"]["SessionStart"] = snip["hooks"]["SessionStart"]
 
+# Drop hook entries that point at a retired <claude>/hooks/<name>.sh
+# (loom-j53b). The prune above deletes the link, so a stale stanza would
+# error on every tool call. Entries for hooks still in the repo and
+# entries that aren't Loom's stay. Emptied groups and events go too.
+import os
+live_hooks = set(os.listdir("$LOOM_ROOT/hooks")) if os.path.isdir("$LOOM_ROOT/hooks") else set()
+marker = "/.claude/hooks/"
+
+def stale(cmd):
+    if not isinstance(cmd, str) or marker not in cmd:
+        return False
+    rest = cmd.split(marker, 1)[1]
+    name = rest.split()[0].strip("\"'") if rest.split() else ""
+    return name.endswith(".sh") and "/" not in name and name not in live_hooks
+
+if isinstance(cur.get("hooks"), dict):
+    for event in list(cur["hooks"].keys()):
+        groups = cur["hooks"][event]
+        if not isinstance(groups, list):
+            continue
+        kept_groups = []
+        for g in groups:
+            if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+                before = len(g["hooks"])
+                g["hooks"] = [h for h in g["hooks"] if not (isinstance(h, dict) and stale(h.get("command")))]
+                if before and not g["hooks"]:
+                    continue
+            kept_groups.append(g)
+        if groups and not kept_groups:
+            del cur["hooks"][event]
+        else:
+            cur["hooks"][event] = kept_groups
+
 # Replace statusLine with snippet version (loom owns it).
 if "statusLine" in snip:
     cur["statusLine"] = snip["statusLine"]
