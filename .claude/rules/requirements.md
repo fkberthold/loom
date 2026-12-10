@@ -38,3 +38,4 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-57@1 (ears, owner): If the LIVE PALACE is down, then the LOOM WORKFLOW shall run its stock recovery routines and give Frank instructions to fix it when they fail.
 - loom-REQ-58@1 (ears, owner): The LOOM WORKFLOW shall bring its memory behavior to every repo that runs the current Loom.
 - loom-REQ-59@1 (ears, agreed): If the machine has no LIVE PALACE configured, then the LOOM WORKFLOW shall report memory as not set up and let tasks proceed.
+- loom-REQ-61@1 (ears, owner): If a tool that Loom's test suite needs is missing, then the LOOM WORKFLOW shall install it or refuse to proceed until it is installed.

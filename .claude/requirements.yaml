@@ -866,7 +866,7 @@ requirements:
       - {rev: 1, date: 2026-12-03, change: activate, reason: "MemPalace in Loom delta, batch 3", reply: {text: "accept on all.", date: 2026-12-03}}
   - id: loom-REQ-61
     type: ears
-    status: proposed
+    status: active
     source: owner
     rev: 1
     text: "If a tool that Loom's test suite needs is missing, then the LOOM WORKFLOW shall install it or refuse to proceed until it is installed."
@@ -874,3 +874,4 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-fu1p"}
+      - {rev: 1, date: 2026-12-09, change: activate, reason: "yes/no once loom-fu1p was built", reply: {text: "accept.", date: 2026-12-09}}
