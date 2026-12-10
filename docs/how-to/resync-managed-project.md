@@ -69,7 +69,7 @@ For the mechanism underneath this flow, see
    project is not the same as remediating it (`loom-uh4i`). Only step 3
    can write the `last_synced` record.
 
-3. **Queue the drifted files for review.**
+3. **Sync the drifted files.**
 
    ```text
    /audit-project --apply-drift

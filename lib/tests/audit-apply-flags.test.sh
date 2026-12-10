@@ -1337,6 +1337,35 @@ else
 fi
 
 # =====================================================================
+# --apply-drift blurb matches Step 3 (loom-u9am)
+# =====================================================================
+echo "--apply-drift wording (loom-u9am)"
+flat_skill="$(tr '\n' ' ' < "$SKILL_FILE" | tr -s ' ')"
+if printf '%s' "$flat_skill" | grep -qE 'queue it for \*\*per-item human review\*\*|Never batch-applies'; then
+  fail "SKILL --apply-drift blurb no longer promises per-item review"
+else
+  pass "SKILL --apply-drift blurb no longer promises per-item review"
+fi
+HOWTO_FILE="$LOOM_ROOT/docs/how-to/resync-managed-project.md"
+if grep -q 'Queue the drifted files for review' "$HOWTO_FILE"; then
+  fail "resync how-to step 3 heading says sync, not queue for review"
+else
+  pass "resync how-to step 3 heading says sync, not queue for review"
+fi
+for f in templates/rules/loom-conventions.md .claude/rules/loom-conventions.md; do
+  if grep -q 'per-item review' "$LOOM_ROOT/$f"; then
+    fail "$f header no longer says per-item review"
+  else
+    pass "$f header no longer says per-item review"
+  fi
+done
+if cmp -s "$LOOM_ROOT/templates/rules/loom-conventions.md" "$LOOM_ROOT/.claude/rules/loom-conventions.md"; then
+  pass "owned template and live copy are identical"
+else
+  fail "owned template and live copy are identical"
+fi
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo

@@ -121,14 +121,15 @@ audit. This is a deliberately user-pulled workflow.
   `.claude/rules/loom-conventions.md` against loom's current copy,
   independent of the stamp entirely. (loom-f59h.)
 - `--apply-drift` — for each file `--check=drift` reports as drifted,
-  queue it for **per-item human review** via `scripts/loom-drift-
-  resolve`, mirroring `--apply-onboarding`'s per-item AUTOFIX gate.
-  **Never batch-applies, never auto-applies** — an item with no
-  explicit approval is left untouched, same invariant
-  `~/.claude/scripts/loom-drift-resolve`'s never-auto-apply behavior enforces
-  mechanically (see "Step 3.5 — --apply-drift" below for the exact
-  item-construction + apply procedure). Implies `--check=drift` if no
-  other `--check=` was given. (loom-ig3p.4.)
+  sync it from loom's current template via `scripts/loom-drift-
+  resolve`. The skill approves every item itself, since each one
+  copies a loom-owned file to a path loom owns. It never auto-applies
+  without an explicit `approve`. An item with no approval is left
+  untouched, and `~/.claude/scripts/loom-drift-resolve` enforces that
+  mechanically, even when a human drives it by hand (see "Step 3.5 —
+  --apply-drift" below for the exact item-construction + apply
+  procedure). Implies `--check=drift` if no other `--check=` was
+  given. (loom-ig3p.4.)
 - `--apply-trivial` — auto-apply doc-drift items the skill has tagged
   `[DOC FIX][TRIVIAL]`: cardinality count corrections (the loom-469
   class — single-numeral substitution at a known file:line) and dead
