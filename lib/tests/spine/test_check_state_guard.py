@@ -429,6 +429,8 @@ class GuardTest(unittest.TestCase):
 
 
 RESTORE = os.path.join(ROOT, "plugin", "checks", "05-loom-state-restore.py")
+RESTORE_FAILED = os.path.join(ROOT, "plugin", "checks", "05-loom-state-restore-failed.py")
+STOP = os.path.join(ROOT, "plugin", "checks", "05-loom-state-stop.py")
 WF = '{"state": "adopted"}\n'
 
 
@@ -500,6 +502,46 @@ class RestoreTest(unittest.TestCase):
             self.assertEqual(pre.returncode, 0, (cmd, pre.stderr))
             self.assertEqual(post.returncode, 0, (cmd, post.stderr))
             self.assertEqual(self.read(), WF, cmd)
+
+    def test_failed_call_restored(self):
+        cmd = "w=workflow; echo '{}' > .claude/$w.json; false"
+        self.n += 1
+        p = {"cwd": self.repo, "session_id": "s1", "tool_name": "Bash",
+             "tool_use_id": "toolu_f%d" % self.n, "tool_input": {"command": cmd}}
+        self.assertEqual(self.hook(CHECK, p).returncode, 0)
+        subprocess.run(["bash", "-c", cmd], cwd=self.repo, capture_output=True)
+        r = self.hook(RESTORE_FAILED, p)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(self.read(), WF)
+
+    def test_cancelled_call_swept_at_next_pre_and_at_stop(self):
+        for sweeper in ("pre", "stop"):
+            cmd = "w=workflow; echo '{}' > .claude/$w.json"
+            self.n += 1
+            p = {"cwd": self.repo, "session_id": "s1", "tool_name": "Bash",
+                 "tool_use_id": "toolu_c%d" % self.n, "tool_input": {"command": cmd}}
+            self.hook(CHECK, p)
+            subprocess.run(["bash", "-c", cmd], cwd=self.repo, capture_output=True)
+            if sweeper == "pre":
+                r = self.hook(CHECK, {"cwd": self.repo, "session_id": "s1",
+                                      "tool_name": "Read", "tool_use_id": "toolu_r",
+                                      "tool_input": {"file_path": "x"}})
+                self.assertEqual(r.returncode, 0)
+                self.assertIn(b"so Loom put back", r.stdout)
+            else:
+                r = self.hook(STOP, {"cwd": self.repo, "session_id": "s1"})
+                self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertEqual(self.read(), WF, sweeper)
+
+    def test_switch_to_a_branch_off_main_restored(self):
+        self.git("checkout", "-q", "-b", "x")
+        with open(self.wf, "w") as f:
+            f.write('{"state": "off"}\n')
+        self.git("commit", "-q", "-am", "x")
+        self.git("checkout", "-q", "main")
+        pre, post = self.call("git checkout -qf x")
+        self.assertEqual(post.returncode, 2, post.stderr)
+        self.assertEqual(self.read(), WF)
 
     def test_named_write_still_denied_before(self):
         pre, post = self.call("echo x > .claude/workflow.json")

@@ -1,14 +1,13 @@
 #!/usr/bin/env -S python3 -I
 # check: loom-state-guard
 # event: PreToolUse
-# tools: Edit|Write|MultiEdit|Bash
+# tools: .*
 # fail: closed
 # reason: An agent can't rewrite the files Loom trusts, which are session transcripts, exception records, hook logs and the repo state.
 # added: 2026-11-29, intent layer phase 1 (loom-ypqm)
 """Deny agent writes to Loom's own state files.
 
-This check is declared fail closed and runs on every Edit, Write, MultiEdit
-and Bash call. An exception inside the scan is caught in main() and allows, so
+This check is declared fail closed and runs on every tool call. An exception inside the scan is caught in main() and allows, so
 a bug here can't block all work. Only a crash outside that, like a failed
 interpreter start, counts as a crash to the dispatcher, which then denies.
 Every path that can't prove a violation allows. The caller is the dispatcher,
@@ -24,7 +23,12 @@ loom-state-restore puts it back if the call changed it anyway (loom-mqfw).
 The logs, the state folder and session transcripts get no copy. Loom and
 Claude Code append to them while a call runs, so a before and after hash
 can't tell those writes from the agent's, and a transcript runs to tens of
-megabytes. The command scan above stays their guard."""
+megabytes. The command scan above stays their guard.
+
+On every call, first, it sweeps the copies a call that never reported back
+left behind, and holds the requirements record to its approved baseline
+(plugin/guards/record_guard.py). What it puts back goes to the agent as one
+context line, and the call goes on."""
 import json
 import os
 import re
@@ -35,6 +39,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "spine"))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
 SNAPSHOT = "loom-state"
+RESTORED = ("A call changed %s, one of Loom's own state files, so Loom put back the "
+            "copy it saved before the call. Changing Loom's state is the owner's move.")
 
 WRITERS = ("tee", "truncate")
 SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
@@ -590,18 +596,51 @@ def workflow_paths(cwd):
 
 
 def save_workflow(payload, cwd):
-    """Save workflow.json before a Bash call, for loom-state-restore.
+    """Save workflow.json before a Bash call, for loom-state-restore, and note
+    HEAD and origin/main for the record's HEAD-move rule.
 
     A failure saves nothing, so the call goes on with the scan as its guard.
     This check allows on its own errors."""
+    key = os.environ.get("LOOM_REPO_KEY")
     try:
         from guards import snapshot
         paths = workflow_paths(cwd)
         if paths:
-            where = snapshot.folder(os.environ.get("LOOM_REPO_KEY"), SNAPSHOT, payload)
-            snapshot.take(where, paths)
+            snapshot.take(snapshot.folder(key, SNAPSHOT, payload), paths)
     except Exception:
         pass
+    try:
+        from guards import record_guard
+        path, repo = record_guard.locate(cwd)
+        if path is not None:
+            record_guard.before_bash(path, repo, key, payload)
+    except Exception:
+        pass
+
+
+def hold(payload, cwd):
+    """Every PreToolUse, before anything else. Sweep the copies a call that
+    never reported back left behind, and hold the requirements record to its
+    approved baseline (loom-mqfw). Returns report lines."""
+    key = os.environ.get("LOOM_REPO_KEY")
+    lines = []
+    try:
+        from guards import snapshot
+        back = snapshot.sweep(snapshot.root(key, SNAPSHOT))
+        if back:
+            lines.append(RESTORED % ", ".join(back))
+    except Exception:
+        pass
+    try:
+        from guards import record_guard
+        path, repo = record_guard.locate(cwd)
+        if path is not None:
+            line = record_guard.compare(path, repo, key)
+            if line:
+                lines.append(line)
+    except Exception:
+        pass
+    return lines
 
 
 def inspect(payload):
@@ -643,12 +682,18 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except ValueError:
         return 0
+    lines = []
+    if isinstance(payload, dict):
+        cwd = payload.get("cwd")
+        lines = hold(payload, cwd if isinstance(cwd, str) and cwd else os.getcwd())
     try:
         inspect(payload)
     except SystemExit:
         raise
     except Exception:
-        return 0
+        pass
+    if lines:
+        sys.stdout.write(" ".join(lines) + "\n")
     return 0
 
 

@@ -77,6 +77,9 @@ YAML
 }
 proposed > "$REPO/.claude/requirements.yaml"
 proposed > "$REPO/.worktrees/x/.claude/requirements.yaml"
+# The record's first baseline is the committed one (loom-mqfw).
+git -C "$REPO" add -f .claude/requirements.yaml
+git -C "$REPO" commit -q -m record
 
 # transcript PATH SHOWN: the owner's entries, then optionally the showing and the reply
 transcript() {
@@ -286,7 +289,7 @@ for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
   check "pre allows: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
   (cd "$REPO" && bash -c "$cmd" </dev/null >/dev/null 2>&1)
   post "$P"
-  check "post blocks: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "\"decision\": \"block\"" && printf "%s" "$OUT" | grep -q "so Loom put back the copy"'
+  check "post blocks: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "\"decision\": \"block\"" && printf "%s" "$OUT" | grep -q "so Loom put back its approved copy"'
   check "record restored: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml")" = "$(proposed)" ]'
 done
 P="$(bash_payload "echo rc=\$?")"

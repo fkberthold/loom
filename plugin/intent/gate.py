@@ -147,10 +147,9 @@ def after_text(tool_name, tool_input, current):
 # The Bash block is cheap on purpose (loom-mqfw). It refuses a call whose
 # text names the record and could write it. A path the shell builds, from a
 # glob, a variable or code, never shows the name, and each review found a
-# new one. intent-record-restore catches those after the call, by comparing
-# the record with the copy the check saved before it. A call that names the
-# record only to read it passes, since a read can't change the copy's hash
-# and an agent reads the record with git, grep or yq all the time.
+# new one. The record's approved baseline catches those at the next hook
+# event (plugin/guards/record_guard.py). A call that names the record only
+# to read it passes, since a read can't change the record and an agent reads the record with git, grep or yq all the time.
 
 
 def _names_record(tok):

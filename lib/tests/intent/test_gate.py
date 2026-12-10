@@ -1008,7 +1008,7 @@ class GateTest(unittest.TestCase):
     def test_bash_line_leaves_carried_paths_to_the_restore(self):
         # loom-mqfw. The block reads only what the text names. A variable,
         # $_ or a pipe that carries the name to a writer in a later command
-        # passes here. intent-record-restore puts the record back after the
+        # passes here. the approved baseline puts the record back after the
         # call (test_record_restore.py), so the block no longer chases these.
         F = ".claude/requirements.yaml"
         for passes in ("n=" + F + "; rm $n", "cat " + F + "; rm $_",
@@ -1099,7 +1099,7 @@ class PathFormsTest(unittest.TestCase):
         # loom-mqfw. Globs, braces, a cd into .claude, $-built paths and
         # array subscripts never show the record's name. Each review found a
         # new one, so the block stopped reading them. They pass here, and
-        # intent-record-restore puts the record back if the call changed it.
+        # the approved baseline puts the record back if the call changed it.
         R = self.repo
         for passes in ("cat <<EOF > .claude/req*.yaml\nx\nEOF", "rm .claude/*",
                        "rm .claude/req{a..z}*", "cd .claude; rm *.yaml",

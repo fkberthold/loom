@@ -6,8 +6,8 @@ import sys
 from dataclasses import dataclass
 from typing import Optional
 
-EVENTS = ("PreToolUse", "PostToolUse", "SessionStart")
-TOOL_EVENTS = ("PreToolUse", "PostToolUse")
+EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop", "SessionStart")
+TOOL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure")
 REQUIRED = ("check", "event", "fail", "reason", "added")
 KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
          "priority")

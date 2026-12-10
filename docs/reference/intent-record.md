@@ -254,9 +254,20 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **It stops accidents, not an adversary.** The gate keeps an agent from editing the record without the owner's reply by mistake. A deliberate bypass can get past it.
 
-**Built paths are caught after the call, not before.** The Bash block reads only the text, so a glob, a variable, an array subscript or code that builds the path passes it. The record's copy, saved before the call, is what catches those. `intent-record-restore` puts the copy back and blocks (loom-mqfw). It covers the record of the repo the call starts in. A call that `cd`s into another repo and writes that repo's record isn't compared. The copy is per call, so a Bash call that runs while an Edit of the record lands puts the Edit back too.
+**Built paths are caught after the call, not before.** The Bash block reads only the text, so a glob, a variable, an array subscript or code that builds the path passes it. The approved baseline below is what catches those (loom-mqfw).
 
-**A HEAD move onto a known record passes.** A git command that moved HEAD and left the record as the new commit has it isn't a write, when a commit from outside the call holds that same record. That's a ref tip from before the call or a remote-tracking ref after it, so a branch switch and a pull pass. A call that writes the record and commits it in one go is put back, though its commit stays. A merge that combines two sides' changes to the record makes a record no commit held, so it's put back too. A `git stash` that drops an uncommitted Edit of the record doesn't move HEAD, so its change is put back.
+**A deliberate bypass can still get through.** Wiping both baseline witnesses and committing the change in the same step, or forging `refs/remotes/origin/main` in one call and merging it in the next, gets past the baseline. A call that `cd`s into another repo isn't compared either.
+
+### The approved baseline
+
+Loom keeps the record's approved baseline: its sha256 and bytes as of the last approved write. `loom-state-guard` compares the record with it on every PreToolUse, and `loom-state-restore`, `loom-state-restore-failed` and `loom-state-stop` do on every PostToolUse, PostToolUseFailure and Stop. So a failed call, a cancelled one and a background writer are all caught by the next event. The logic lives in `plugin/guards/record_guard.py`.
+
+- **Approved changes.** An Edit, Write or MultiEdit the apply gate approved becomes the baseline when its PostToolUse finds the sha the gate expected. A denied Bash call the owner granted keeps whatever it wrote. A Bash call that moved HEAD and left the record as the new commit has it passes, when that record is one the baseline approved before or the one origin/main held before the call. So fetch, then merge in a separate call.
+- **Anything else** gets the baseline put back. The displaced bytes go to `.claude/requirements.yaml.loom-displaced`, which the repo's `info/exclude` keeps out of git, and the report line names it.
+- **Two witnesses.** The baseline sits in `~/.loom/state/<repo-key>/baseline/` and in the repo's git folder under `loom/baseline/`. They must agree. One missing or edited means neither is trusted, so the record goes back to the last commit's copy and both restart from it. Finding none after a call means the call deleted them, which counts the same.
+- **First sight.** With neither witness, the first event takes the record as the last commit has it. A record that differs from the commit goes back to it, displaced. So commit the record before the first session on a new Loom.
+- **A deleted call note.** When the per-call note under `snapshots/` is gone after a call the log says it saved, the post check logs `snapshot-missing` and says so in its line.
+- **Owner changes outside a session**, like an editor save or a `! git pull`, get put back at the next event too. The displaced file keeps them.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 
