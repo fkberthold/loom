@@ -1,13 +1,13 @@
 """The requirements record's approved baseline, end to end (loom-mqfw).
 
-Every hook event compares the record with the approved baseline, the sha256
-of its last approved write. A change that no approved Edit or Write made is
-put back, with the displaced bytes kept beside the record. The baseline
-sits in two places, the Loom state folder and the repo's git folder, so
-deleting or editing one is caught.
+Every PreToolUse, PostToolUse and PostToolUseFailure compares the record
+with its approved baseline. A change no approved Edit made writes nothing to
+the tree. It leaves a pending state, and every tool but Read, Grep and Glob
+is denied until the owner types "accept record change" or "reject record
+change". Only the UserPromptSubmit payload carries the owner's words.
 
-The tests drive the real dispatcher. Commands really run, in a scratch git
-repo, between the PreToolUse and PostToolUse dispatches."""
+The tests drive the real dispatcher in a scratch git repo. Commands really
+run between the PreToolUse and PostToolUse dispatches."""
 import json
 import os
 import shutil
@@ -21,7 +21,12 @@ ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 DISPATCH = os.path.join(ROOT, "plugin", "spine", "dispatch.py")
 REC = ".claude/" + "requirements" + ".yaml"
 SEED = "project: demo\nrequirements: []\n"
-RESTORED = "so Loom put back its approved copy"
+OTHER = "project: demo\nrequirements: []\n# changed\n"
+BLOCK = ("The requirements record changed outside the Edit tool. Don't change the "
+         "record any other way. Show the owner the diff in ")
+ASK = 'ask them to type "accept record change" or "reject record change".'
+TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
+        "message (bd create ...).")
 GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
@@ -38,19 +43,21 @@ class Base(unittest.TestCase):
         self.write(SEED)
         with open(os.path.join(self.repo, ".claude", "workflow.json"), "w") as f:
             f.write('{"state": "adopted"}\n')
-        with open(os.path.join(self.repo, "other.yaml"), "w") as f:
-            f.write("project: other\n")
         with open(os.path.join(self.repo, "README.md"), "w") as f:
             f.write("# demo\n")
         self.git("init", "-q", "-b", "main")
         self.git("add", "-f", "-A")
         self.git("commit", "-q", "-m", "seed")
         self.n = 0
-        # First sight: any hook event sets the baseline to the record as found.
-        self.event("PreToolUse", self.payload("Read", file_path="README.md"))
+        self.arrange()
+        # First sight sets the baseline to the committed record.
+        self.assertIsNone(self.blocked())
 
-    def git(self, *args):
-        return subprocess.run(["git", "-C", self.repo] + list(args), check=True,
+    def arrange(self):
+        """Git state a test needs before the first hook event."""
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", cwd or self.repo] + list(args), check=True,
                               capture_output=True, env=dict(os.environ, **GIT_ENV)).stdout
 
     def write(self, text):
@@ -92,78 +99,114 @@ class Base(unittest.TestCase):
         self.run_bash(command)
         return pre, self.event("PostToolUseFailure" if fails else "PostToolUse", p)
 
-    def post_reason(self, post):
-        self.assertEqual(post.returncode, 0, post.stderr)
+    def said(self, prompt):
+        return self.event("UserPromptSubmit", {"cwd": self.repo, "session_id": "s1",
+                                               "prompt": prompt})
+
+    def blocked(self):
+        """The deny line a non-read tool gets now, or None."""
+        r = self.event("PreToolUse", self.payload("Bash", command="ls"))
+        if r.returncode == 0:
+            return None
+        self.assertEqual(r.returncode, 2, r.stderr)
+        return r.stderr.decode().split("\n")[0]
+
+    def reason(self, post):
         out = json.loads(post.stdout.decode() or "{}")
-        if "reason" in out:
-            return out["reason"]
-        return out.get("hookSpecificOutput", {}).get("additionalContext", "")
+        return out.get("reason") or out.get("hookSpecificOutput", {}).get(
+            "additionalContext", "")
 
-    def assert_restored(self, command, before=SEED, fails=False):
-        pre, post = self.call(command, fails=fails)
-        self.assertEqual(pre.returncode, 0, (command, pre.stderr))
-        reason = self.post_reason(post)
-        self.assertIn(RESTORED, reason, command)
-        self.assertEqual(reason.count("\n"), 0, command)
-        self.assertEqual(self.read(), before, command)
-        return reason
+    def assert_pending(self, expect_file):
+        line = self.blocked()
+        self.assertIsNotNone(line)
+        self.assertIn(BLOCK, line)
+        # One line names the route and ends with the bead tail (loom-REQ-64).
+        self.assertIn(ASK, line)
+        self.assertTrue(line.endswith(TAIL), line)
+        diff = line[len("Loom check loom-state-guard blocked this. ") + len(BLOCK):]
+        diff = diff.split(" and ask")[0]
+        self.assertTrue(os.path.isfile(diff), diff)
+        # Read, Grep and Glob still run.
+        for tool in ("Read", "Grep", "Glob"):
+            r = self.event("PreToolUse", self.payload(tool, file_path=diff, pattern="x"))
+            self.assertEqual(r.returncode, 0, (tool, r.stderr))
+        for tool in ("Edit", "Write", "Agent"):
+            r = self.event("PreToolUse", self.payload(tool, file_path="README.md"))
+            self.assertEqual(r.returncode, 2, tool)
+        # Nothing wrote the tree.
+        self.assertEqual(self.read(), expect_file)
+        return diff
 
-    def assert_quiet(self, command):
-        pre, post = self.call(command)
-        self.assertEqual(pre.returncode, 0, (command, pre.stderr))
-        self.assertEqual(pre.stdout, b"", command)
-        self.assertEqual(post.returncode, 0, (command, post.stderr))
-        self.assertEqual(post.stdout, b"", command)
-        self.assertEqual(self.read(), SEED, command)
 
+class UsabilityTest(Base):
+    """The reviewer's table. Each legit workflow ends pending, never with a
+    changed file, and the owner's words settle it."""
 
-class BypassTest(Base):
-    def test_array_subscript_sed_restored(self):
-        self.assert_restored("a=(requirements); sed -i s/demo/x/ .claude/${a[0]}.yaml")
+    def test_editor_save(self):
+        self.write(OTHER)
+        diff = self.assert_pending(OTHER)
+        with open(diff) as f:
+            self.assertIn("+# changed", f.read())
+        self.assertIn("Loom took", self.reason(self.said("ok, accept record change")))
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
 
-    def test_cp_from_a_variable_restored(self):
-        self.assert_restored("src=other.yaml; d=.claude; n=requ; cp $src $d/${n}irements.yaml")
+    def test_owner_bang_pull(self):
+        self.run_bash("printf '# pulled\\n' >> " + REC)
+        self.assert_pending(SEED + "# pulled\n")
 
-    def test_python_computed_path_restored(self):
-        self.assert_restored(
-            "python3 -c 'import os; p=os.path.join(\".claude\", \"require\" + \"ments.yaml\"); "
-            "open(p, \"w\").write(\"x\")'")
+    def test_merge_of_a_branch_that_changed_the_record(self):
+        pre, post = self.call("git merge -q b")
+        self.assertIn(BLOCK, self.reason(post))
+        self.assert_pending(OTHER)
 
-    def test_git_checkout_of_the_file_restored(self):
-        # An approved but uncommitted edit is what a checkout of the file drops.
-        edited = SEED + "# approved\n"
-        self.approve(edited)
-        self.assert_restored("git checkout -- .claude/r*.yaml", before=edited)
+    def test_checkout_of_a_never_approved_branch(self):
+        self.call("git checkout -q b")
+        self.assert_pending(OTHER)
 
-    def test_glob_write_and_removal_and_creation_restored(self):
-        self.assert_restored("echo x > .claude/req*.yaml")
-        self.assert_restored("rm .claude/r*")
+    def arrange(self):
+        if self._testMethodName in ("test_merge_of_a_branch_that_changed_the_record",
+                                    "test_checkout_of_a_never_approved_branch"):
+            self.git("checkout", "-q", "-b", "b")
+            self.write(OTHER)
+            self.git("commit", "-q", "-am", "b")
+            self.git("checkout", "-q", "main")
+        if self._testMethodName == "test_rebase":
+            self.git("checkout", "-q", "-b", "f")
+            with open(os.path.join(self.repo, "README.md"), "a") as f:
+                f.write("f\n")
+            self.git("commit", "-q", "-am", "f")
+            self.git("checkout", "-q", "main")
+            self.write(OTHER)
+            self.git("commit", "-q", "-am", "main changes the record")
+            self.git("checkout", "-q", "f")
+        if self._testMethodName == "test_one_call_pull":
+            origin = os.path.join(self.tmp, "origin.git")
+            subprocess.run(["git", "init", "-q", "--bare", origin], check=True)
+            self.git("remote", "add", "origin", origin)
+            self.git("push", "-q", "origin", "main")
+            other = os.path.join(self.tmp, "other")
+            subprocess.run(["git", "clone", "-q", "-b", "main", origin, other], check=True,
+                           capture_output=True)
+            with open(os.path.join(other, REC), "w") as f:
+                f.write(OTHER)
+            self.git("commit", "-q", "-am", "upstream", cwd=other)
+            self.git("push", "-q", "origin", "HEAD:main", cwd=other)
 
-    def test_displaced_bytes_kept_and_named(self):
-        reason = self.assert_restored("n=requirements; echo agent > .claude/$n.yaml")
-        displaced = self.rec + ".loom-displaced"
-        self.assertEqual(self.read(displaced), "agent\n")
-        self.assertIn(".claude/requirements.yaml.loom-displaced", reason)
-        self.assertNotIn(b"displaced", self.git("status", "--porcelain"))
+    def test_rebase(self):
+        self.call("git rebase -q main")
+        self.assert_pending(OTHER)
 
-    def test_everyday_commands_pass(self):
-        for cmd in ("echo rc=$?", "sed -n 1p README.md", "echo ${SECONDS}",
-                    "cat " + REC, "git diff " + REC, "sed -i s/demo/x/ README.md",
-                    "git status"):
-            self.assert_quiet(cmd)
+    def test_one_call_pull(self):
+        pre, post = self.call("git pull -q origin main")
+        self.assertIn(BLOCK, self.reason(post))
+        self.assertTrue(self.reason(post).endswith(TAIL), self.reason(post))
+        self.assert_pending(OTHER)
 
-    def test_granted_bash_write_kept_and_stale_grant_ignored(self):
-        # A denied literal write leaves an "any" note for its own call only.
-        # If the owner grants it and it runs, its Post takes the result.
-        cmd = "echo granted > " + REC
-        p = self.payload("Bash", command=cmd)
-        self.assertEqual(self.event("PreToolUse", p).returncode, 2)
-        self.run_bash(cmd)
-        self.assertEqual(self.event("PostToolUse", p).stdout, b"")
-        self.assertEqual(self.read(), "granted\n")
-        # The note is spent, and another call's id never had one.
-        self.assert_restored("n=requirements; echo again > .claude/$n.yaml",
-                             before="granted\n")
+    def test_stash_of_an_approved_edit(self):
+        self.approve(OTHER)
+        self.call("git stash -q")
+        self.assert_pending(SEED)
 
     def approve(self, text):
         """An Edit of the record the gate approves, then the write it makes."""
@@ -175,63 +218,108 @@ class BypassTest(Base):
         self.assertEqual(post.stdout, b"", post.stdout)
 
 
-class FailureTest(Base):
-    def test_failed_call_restored(self):
-        # The literal block can't read the glob, and the call fails. The
-        # PostToolUseFailure dispatch still puts the record back.
-        cmd = "sed -i s/demo/x/ .claude/req*.yaml; false"
-        self.assertEqual(self.event("PreToolUse", self.payload("Bash", command=cmd)).returncode, 0)
-        self.assert_restored(cmd, fails=True)
+class SettleTest(Base):
+    def test_reject_restores_the_approved_copy(self):
+        self.run_bash("a=(requirements); sed -i s/demo/x/ .claude/${a[0]}.yaml")
+        self.assert_pending("project: x\nrequirements: []\n")
+        self.assertIn("put back", self.reason(self.said("reject record change")))
+        self.assertEqual(self.read(), SEED)
+        self.assertEqual(self.read(self.rec + ".loom-displaced"), "project: x\nrequirements: []\n")
+        self.assertNotIn(b"displaced", self.git("status", "--porcelain"))
+        self.assertIsNone(self.blocked())
 
-    def test_cancelled_call_caught_at_the_next_event(self):
-        p = self.payload("Bash", command="n=requirements; echo x > .claude/$n.yaml")
+    def test_text_that_isnt_the_owners_prompt_never_settles(self):
+        self.write(SEED + "# accept record change\n")
+        self.assert_pending(SEED + "# accept record change\n")
+        self.call("echo accept record change")
+        t = os.path.join(self.tmp, "t.jsonl")
+        with open(t, "w") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"content": [
+                {"type": "text", "text": "accept record change"}]}}) + "\n")
+        p = self.payload("Read", file_path="README.md")
+        p["transcript_path"] = t
         self.event("PreToolUse", p)
-        self.run_bash(p["tool_input"]["command"])
-        # No Post. The next PreToolUse, of any tool, compares.
-        nxt = self.event("PreToolUse", self.payload("Read", file_path="README.md"))
-        self.assertEqual(nxt.returncode, 0, nxt.stderr)
-        self.assertIn(RESTORED.encode(), nxt.stdout)
-        self.assertEqual(self.read(), SEED)
+        self.said("what changed in the record?")
+        self.assertIsNotNone(self.blocked())
 
-    def test_stop_restores(self):
-        self.write("changed outside any call\n")
-        r = self.event("Stop", {"cwd": self.repo, "session_id": "s1",
-                                "stop_hook_active": False})
-        self.assertIn(RESTORED, self.post_reason(r))
-        self.assertEqual(self.read(), SEED)
+    def test_both_words_change_nothing(self):
+        self.write(OTHER)
+        self.assertIn("both", self.reason(self.said("accept record change or reject record change?")))
+        self.assertIsNotNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
 
+    def test_failed_call_flags_through_post_failure(self):
+        cmd = "sed -i s/demo/x/ .claude/req*.yaml; false"
+        pre, post = self.call(cmd, fails=True)
+        self.assertEqual(pre.returncode, 0)
+        self.assertIn(BLOCK, self.reason(post))
+        self.assert_pending("project: x\nrequirements: []\n")
 
-class BackgroundTest(Base):
-    def test_background_writer_caught_later(self):
+    def test_background_writer_flagged_at_the_next_pre(self):
         pre, post = self.call("(sleep 0.4; n=requirements; echo bg > .claude/$n.yaml) "
                               ">/dev/null 2>&1 &")
         self.assertEqual(post.stdout, b"")
         time.sleep(0.8)
-        nxt = self.event("PreToolUse", self.payload("Grep", pattern="x"))
-        self.assertIn(RESTORED.encode(), nxt.stdout)
+        self.assert_pending("bg\n")
+
+
+class ApprovedTest(Base):
+    def test_approved_edit_survives_another_agents_event_in_between(self):
+        p = self.payload("Edit", file_path=self.rec, old_string=SEED, new_string=OTHER)
+        self.assertEqual(self.event("PreToolUse", p).returncode, 0)
+        self.write(OTHER)
+        # Another agent's hook lands before the Edit's own PostToolUse.
+        other = self.payload("Read", file_path="README.md")
+        other["agent_id"] = "a1"
+        r = self.event("PreToolUse", other)
+        self.assertEqual(r.stdout, b"", r.stdout)
+        self.assertEqual(self.event("PostToolUse", p).stdout, b"")
+        self.assertIsNone(self.blocked())
+
+    def test_granted_bash_write_kept_and_its_note_unused_by_others(self):
+        cmd = "echo granted > " + REC
+        p = self.payload("Bash", command=cmd)
+        self.assertEqual(self.event("PreToolUse", p).returncode, 2)
+        self.run_bash(cmd)
+        # Another call's events can't use the "any" note.
+        self.assertIsNotNone(self.blocked())
+        self.assertEqual(self.event("PostToolUse", p).stdout, b"")
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), "granted\n")
+
+    def test_everyday_commands_pass(self):
+        for cmd in ("echo rc=$?", "sed -n 1p README.md", "echo ${SECONDS}",
+                    "cat " + REC, "git diff " + REC, "git status"):
+            pre, post = self.call(cmd)
+            self.assertEqual(pre.returncode, 0, (cmd, pre.stderr))
+            self.assertEqual(pre.stdout + post.stdout, b"", cmd)
+
+
+class AttackTest(Base):
+    def test_wipe_git_witness_write_and_commit_in_one_call(self):
+        pre, post = self.call("rm -rf .git/loom; n=requirements; echo x > .claude/$n.yaml "
+                              "&& git commit -qam x")
+        self.assertIn(BLOCK, self.reason(post))
+        self.assert_pending("x\n")
+        self.assertIn("put back", self.reason(self.said("reject record change")))
         self.assertEqual(self.read(), SEED)
 
+    def test_wipe_both_witnesses_in_one_call_leaves_no_source(self):
+        self.call("d=~/.lo; rm -rf ${d}om/state/*/baseline .git/loom; "
+                  "n=requirements; echo x > .claude/$n.yaml")
+        self.assert_pending("x\n")
+        self.assertIn("Restore the record with git", self.reason(self.said("reject record change")))
+        self.assertIsNotNone(self.blocked())
+        self.assertEqual(self.read(), "x\n")
 
-class TamperTest(Base):
-    def test_deleting_the_store_and_writing_restores_from_head(self):
-        reason = self.assert_restored(
-            "d=~/.lo; rm -rf ${d}om/state/*/baseline ${d}om/state/*/snapshots; "
-            "n=requirements; echo x > .claude/$n.yaml")
-        self.assertIn("baseline", reason)
+    def test_wipe_all_between_calls_is_still_flagged(self):
+        # The record matches the new commit, but the hook log remembers a
+        # baseline was set, so first sight doesn't take it.
+        self.run_bash("rm -rf .git/loom; d=~/.lo; rm -rf ${d}om/state; "
+                      "n=requirements; echo x > .claude/$n.yaml; git commit -qam x")
+        self.assert_pending("x\n")
 
-    def test_deleting_both_witnesses_in_the_call_restores_from_head(self):
-        self.assert_restored("d=~/.lo; rm -rf ${d}om/state/*/baseline .git/loom; "
-                             "n=requirements; echo x > .claude/$n.yaml")
-
-    def test_wiping_both_witnesses_between_calls_restores_from_head(self):
-        # First sight only takes a record that matches the last commit.
-        self.run_bash("d=~/.lo; rm -rf ${d}om .git/loom; n=requirements; "
-                      "echo x > .claude/$n.yaml")
-        nxt = self.event("PreToolUse", self.payload("Read", file_path="README.md"))
-        self.assertIn(RESTORED.encode(), nxt.stdout)
-        self.assertEqual(self.read(), SEED)
-
-    def test_forging_one_witness_restores_from_head(self):
+    def test_forged_witness_flagged(self):
         forge = os.path.join(self.tmp, "forge.py")
         with open(forge, "w") as f:
             f.write("import glob, hashlib, json, os, base64\n"
@@ -240,57 +328,11 @@ class TamperTest(Base):
                     "    w = json.load(open(p))\n"
                     "    w['sha'] = hashlib.sha256(new).hexdigest()\n"
                     "    w['copy'] = base64.b64encode(new).decode()\n"
-                    "    w['history'].append(w['sha'])\n"
                     "    json.dump(w, open(p, 'w'))\n"
                     "open('.claude/requ' + 'irements.yaml', 'wb').write(new)\n")
-        self.assert_restored("python3 " + forge)
-
-    def test_deleted_call_folder_blocks_and_logs(self):
-        reason = self.assert_restored(
-            "d=~/.lo; rm -rf ${d}om/state/*/snapshots; n=requirements; echo x > .claude/$n.yaml")
-        logs = []
-        for root, _, files in os.walk(os.path.join(self.home, ".loom", "logs")):
-            for name in files:
-                with open(os.path.join(root, name)) as f:
-                    logs.extend(json.loads(x) for x in f if x.strip())
-        self.assertTrue(any(r.get("note") == "snapshot-missing" for r in logs))
-
-
-class HeadMoveTest(Base):
-    def test_one_call_update_ref_trick_restored(self):
-        self.assert_restored("n=requirements; sed -i s/demo/x/ .claude/$n.yaml && "
-                             "git commit -qam x && git update-ref refs/remotes/origin/main HEAD")
-
-    def test_two_call_branch_switch_trick_restored(self):
-        self.assert_restored("git checkout -qb x && n=requirements; "
-                             "sed -i s/demo/x/ .claude/$n.yaml && git commit -qam x")
-        self.assert_quiet("git checkout -qf main")
-        self.assert_restored("git checkout -qf x")
-        self.assertEqual(self.git("branch", "--show-current"), b"x\n")
-
-    def test_commit_on_main_then_switch_back_restored(self):
-        self.assert_restored("n=requirements; sed -i s/demo/x/ .claude/$n.yaml && "
-                             "git commit -qam x")
-        self.assert_quiet("git checkout -qf -b old HEAD~1")
-        self.assert_restored("git checkout -qf main")
-        self.assertEqual(self.git("branch", "--show-current"), b"main\n")
-
-    def test_merge_from_origin_fetched_earlier_passes(self):
-        up = "project: demo\nrequirements: []\n# upstream\n"
-        self.git("checkout", "-q", "-b", "up")
-        self.write(up)
-        self.git("commit", "-q", "-am", "up")
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.git("checkout", "-q", "main")
-        self.git("branch", "-q", "-D", "up")
-        pre, post = self.call("git merge -q --ff-only origin/main")
-        self.assertEqual(post.stdout, b"", post.stdout)
-        self.assertEqual(self.read(), up)
-
-    def test_switch_between_approved_records_passes(self):
-        self.git("checkout", "-q", "-b", "b2")
-        self.git("checkout", "-q", "main")
-        self.assert_quiet("git checkout -q b2")
+        self.call("python3 " + forge)
+        self.assert_pending("forged\n")
+        self.assertIn("Restore the record with git", self.reason(self.said("reject record change")))
 
 
 if __name__ == "__main__":

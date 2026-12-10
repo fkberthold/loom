@@ -560,8 +560,24 @@ def bash_deny(guard, command):
         return blind(guard, command)
 
 
-def deny(line):
-    sys.stderr.write(line + "\n")
+# Every deny names the route and ends with the bead tail (loom-REQ-64).
+TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
+        "message (bd create ...).")
+ROUTE = "See docs/reference/loom-plugin.md#loom-state-guard for what each file is for."
+
+
+def with_tail(line, route=ROUTE):
+    """One line that says the route and ends with the bead tail."""
+    line = " ".join(line.split())
+    if TAIL in line:
+        return line
+    if route and route not in line:
+        line += " " + route
+    return line + " " + TAIL
+
+
+def deny(line, route=ROUTE):
+    sys.stderr.write(with_tail(line, route) + "\n")
     sys.exit(2)
 
 
@@ -596,8 +612,7 @@ def workflow_paths(cwd):
 
 
 def save_workflow(payload, cwd):
-    """Save workflow.json before a Bash call, for loom-state-restore, and note
-    HEAD and origin/main for the record's HEAD-move rule.
+    """Save workflow.json before a Bash call, for loom-state-restore.
 
     A failure saves nothing, so the call goes on with the scan as its guard.
     This check allows on its own errors."""
@@ -609,19 +624,13 @@ def save_workflow(payload, cwd):
             snapshot.take(snapshot.folder(key, SNAPSHOT, payload), paths)
     except Exception:
         pass
-    try:
-        from guards import record_guard
-        path, repo = record_guard.locate(cwd)
-        if path is not None:
-            record_guard.before_bash(path, repo, key, payload)
-    except Exception:
-        pass
 
 
 def hold(payload, cwd):
     """Every PreToolUse, before anything else. Sweep the copies a call that
     never reported back left behind, and hold the requirements record to its
-    approved baseline (loom-mqfw). Returns report lines."""
+    approved baseline (loom-mqfw). A record that doesn't match denies every
+    tool but Read, Grep and Glob. Returns report lines."""
     key = os.environ.get("LOOM_REPO_KEY")
     lines = []
     try:
@@ -633,13 +642,14 @@ def hold(payload, cwd):
         pass
     try:
         from guards import record_guard
-        path, repo = record_guard.locate(cwd)
-        if path is not None:
-            line = record_guard.compare(path, repo, key)
-            if line:
-                lines.append(line)
+        got = record_guard.pre(payload, key)
     except Exception:
-        pass
+        got = None
+    if got is not None:
+        kind, line = got
+        if kind == "deny":
+            deny(line, route=None)
+        lines.append(line)
     return lines
 
 

@@ -256,18 +256,27 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **Built paths are caught after the call, not before.** The Bash block reads only the text, so a glob, a variable, an array subscript or code that builds the path passes it. The approved baseline below is what catches those (loom-mqfw).
 
-**A deliberate bypass can still get through.** Wiping both baseline witnesses and committing the change in the same step, or forging `refs/remotes/origin/main` in one call and merging it in the next, gets past the baseline. A call that `cd`s into another repo isn't compared either.
+**A deliberate bypass can still get through.** Wiping both baseline witnesses and the hook log, then committing the change, gets past the baseline, since first sight takes a record that matches the last commit. A call that `cd`s into another repo isn't compared either.
 
 ### The approved baseline
 
-Loom keeps the record's approved baseline: its sha256 and bytes as of the last approved write. `loom-state-guard` compares the record with it on every PreToolUse, and `loom-state-restore`, `loom-state-restore-failed` and `loom-state-stop` do on every PostToolUse, PostToolUseFailure and Stop. So a failed call, a cancelled one and a background writer are all caught by the next event. The logic lives in `plugin/guards/record_guard.py`.
+Loom keeps the record's approved baseline: its sha256 and bytes as of the last approved change. `loom-state-guard` compares the record with it on every PreToolUse, and `loom-state-restore` and `loom-state-restore-failed` do on every PostToolUse and PostToolUseFailure. So a failed call, a cancelled one and a background writer are all caught by the next event (loom-mqfw). The logic lives in `plugin/guards/record_guard.py`.
 
-- **Approved changes.** An Edit, Write or MultiEdit the apply gate approved becomes the baseline when its PostToolUse finds the sha the gate expected. A denied Bash call the owner granted keeps whatever it wrote. A Bash call that moved HEAD and left the record as the new commit has it passes, when that record is one the baseline approved before or the one origin/main held before the call. So fetch, then merge in a separate call.
-- **Anything else** gets the baseline put back. The displaced bytes go to `.claude/requirements.yaml.loom-displaced`, which the repo's `info/exclude` keeps out of git, and the report line names it.
-- **Two witnesses.** The baseline sits in `~/.loom/state/<repo-key>/baseline/` and in the repo's git folder under `loom/baseline/`. They must agree. One missing or edited means neither is trusted, so the record goes back to the last commit's copy and both restart from it. Finding none after a call means the call deleted them, which counts the same.
-- **First sight.** With neither witness, the first event takes the record as the last commit has it. A record that differs from the commit goes back to it, displaced. So commit the record before the first session on a new Loom.
-- **A deleted call note.** When the per-call note under `snapshots/` is gone after a call the log says it saved, the post check logs `snapshot-missing` and says so in its line.
-- **Owner changes outside a session**, like an editor save or a `! git pull`, get put back at the next event too. The displaced file keeps them.
+**A mismatch writes nothing.** Loom saves a diff under `~/.loom/state/<repo-key>/record-pending/` and denies every tool but Read, Grep and Glob with one line: the record changed outside the Edit tool, don't change it any other way, show the owner the diff and ask them to type "accept record change" or "reject record change". The line names the diff file and ends with "If you think this block is wrong, file a bead with what you ran and this message (bd create ...)." (loom-REQ-64).
+
+**Only the owner's typed words settle it.** `05-record-owner-reply.py` reads the UserPromptSubmit payload, which the harness writes from what the owner typed. Text in the record, a Bash echo or an agent's message never settles it, and no `loom` command does.
+
+- "accept record change" takes the record as it is now as the approved one.
+- "reject record change" puts back the approved copy from the baseline, never from git. The displaced bytes go to `.claude/requirements.yaml.loom-displaced`, which the repo's `info/exclude` keeps out of git.
+- Both in one prompt changes nothing.
+
+So after a pull, a merge, a rebase, a stash, a checkout or an editor save that changed the record, the owner says which way it goes.
+
+**Approved changes need no reply.** An Edit, Write or MultiEdit the apply gate approved leaves a note with the sha it expects. Any event that sees the record at that sha takes it as the new baseline, so another agent's hook landing first doesn't flag it. A denied Bash call the owner granted with `loom allow` keeps what it wrote, through its own PostToolUse only.
+
+**Two witnesses.** The baseline sits in `~/.loom/state/<repo-key>/baseline/` and in the repo's git folder under `loom/baseline/`. They must agree. One missing leaves the other as reject's source. Two that disagree, or both missing once Loom has set a baseline here (the hook log remembers), count as tampering, and reject has no source. Then the owner restores the record with git and types "accept record change".
+
+**First sight.** With neither witness and nothing in the hook log, the first event takes the record when it matches the last commit. Otherwise it's pending like any other change.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

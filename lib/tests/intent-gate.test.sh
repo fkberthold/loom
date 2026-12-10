@@ -269,28 +269,38 @@ for cmd in "echo x > .claude/REQUIREMENTS.yaml" \
   check "denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "Loom check intent-apply-gate blocked this. Change .claude/requirements.yaml with Edit or Write"'
 done
 
-# loom-mqfw. A path the shell builds passes the block. The record is saved
-# before the call, and the PostToolUse dispatch puts it back afterwards.
+# loom-mqfw. A path the shell builds passes the block. The record's approved
+# baseline catches it after the call. Loom writes nothing back. It blocks
+# until the owner types "reject record change", which puts the copy back.
 post() {
   printf '%s' "$1" | python3 -I "$DISPATCH" PostToolUse > "$TMP/out" 2> "$TMP/err"
   RC=$?
   OUT="$(cat "$TMP/out")"
 }
-echo "bash_built_paths_restored_after_the_call"
+owner() {
+  python3 -I -c 'import json, sys; print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "prompt": sys.argv[2]}))' "$REPO" "$1" |
+    python3 -I "$DISPATCH" UserPromptSubmit > "$TMP/out" 2> "$TMP/err"
+  RC=$?
+  OUT="$(cat "$TMP/out")"
+}
+echo "bash_built_paths_held_until_the_owner_rejects"
 for cmd in $'cat <<EOF > .claude/req*.yaml\nx\nEOF' \
            $'cd .claude && cat <<EOF > r*.yaml\nx\nEOF' \
            "X=.claude; rm \$X/r*.yaml" \
            "a=.claude/requirements; echo x >> \$a.yaml" \
            "a=(requirements); sed -i s/demo/x/ .claude/\${a[0]}.yaml" \
            "n=.claude/requirements.yaml; rm \$n"; do
-  proposed > "$REPO/.claude/requirements.yaml"
   P="$(bash_payload "$cmd")"
   run "$P"
   check "pre allows: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
   (cd "$REPO" && bash -c "$cmd" </dev/null >/dev/null 2>&1)
   post "$P"
-  check "post blocks: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "\"decision\": \"block\"" && printf "%s" "$OUT" | grep -q "so Loom put back its approved copy"'
-  check "record restored: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml")" = "$(proposed)" ]'
+  check "post blocks: ${cmd//$'\n'/\\n}" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "\"decision\": \"block\"" && printf "%s" "$OUT" | grep -q "changed outside the Edit tool"'
+  check "nothing written back: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml" 2>/dev/null)" != "$(proposed)" ]'
+  run "$(bash_payload "ls")"
+  check "other tools denied: ${cmd//$'\n'/\\n}" '[ "$RC" = 2 ] && printf "%s" "$ERR" | grep -q "accept record change"'
+  owner "reject record change"
+  check "owner reject restores: ${cmd//$'\n'/\\n}" '[ "$(cat "$REPO/.claude/requirements.yaml")" = "$(proposed)" ]'
 done
 P="$(bash_payload "echo rc=\$?")"
 run "$P"

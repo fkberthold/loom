@@ -39,6 +39,16 @@ REPLY_DENY = ("loom-REQ-1's anchor matches the owner's reply to this change, so 
               "Anchor it to what the owner said before.")
 
 
+# Every deny the check writes names the rules and ends with the bead tail
+# (loom-REQ-64), on its one line.
+TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
+        "message (bd create ...).")
+
+
+def tailed(line):
+    return line + " See docs/reference/intent-record.md for the route. " + TAIL
+
+
 def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):
     return ('%s\'s anchor quote "%s" isn\'t in anything the owner typed on %s in session '
             "%s. Quote the owner's words exactly, or ask the owner to state the intent."
@@ -1369,8 +1379,8 @@ class CheckTest(unittest.TestCase):
         r = self.run_check("Edit", file_path=self.rec, old_string="zzz", new_string="b")
         self.assertEqual(r.returncode, 2)
         self.assertEqual(r.stderr.decode().strip(),
-                         "The apply gate couldn't rebuild this edit. Read the file again "
-                         "and retry with an exact old_string.")
+                         tailed("The apply gate couldn't rebuild this edit. Read the file "
+                                "again and retry with an exact old_string."))
 
     def test_unparseable_current_uses_head(self):
         self.git("init", "-q")
@@ -1385,15 +1395,17 @@ class CheckTest(unittest.TestCase):
     def test_bash_write_denied(self):
         r = self.run_check("Bash", command="echo x >> .claude/requirements.yaml")
         self.assertEqual(r.returncode, 2)
-        self.assertEqual(r.stderr.decode().strip(), BASH_DENY)
+        self.assertEqual(r.stderr.decode().strip(), tailed(BASH_DENY))
         self.assertEqual(self.run_check("Bash", command="cat .claude/requirements.yaml").returncode, 0)
 
     def test_worker_denied(self):
         r = self.run_check("Write", agent="a1", file_path=self.rec, content="a: 1\n")
         self.assertEqual(r.returncode, 2)
-        self.assertEqual(r.stderr.decode().strip(), "Workers can't change the requirements record.")
+        self.assertEqual(r.stderr.decode().strip(),
+                         tailed("Workers can't change the requirements record."))
         r = self.run_check("Bash", agent="a1", command="rm .claude/requirements.yaml")
-        self.assertEqual(r.stderr.decode().strip(), "Workers can't change the requirements record.")
+        self.assertEqual(r.stderr.decode().strip(),
+                         tailed("Workers can't change the requirements record."))
         r = self.run_check("Bash", agent="a1", command="cat .claude/requirements.yaml")
         self.assertEqual(r.returncode, 0)
 
@@ -1437,7 +1449,7 @@ class CheckTest(unittest.TestCase):
         r = self.run_check("Bash", command=deep)
         self.assertLess(time.monotonic() - start, 1.0)
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertEqual(r.stderr.decode().strip(), BASH_DENY)
+        self.assertEqual(r.stderr.decode().strip(), tailed(BASH_DENY))
 
     def test_bad_payload_denied(self):
         env = {"PATH": os.environ.get("PATH", ""), "LOOM_TRANSCRIPT": self.t}

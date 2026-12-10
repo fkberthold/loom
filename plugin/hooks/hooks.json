@@ -36,12 +36,12 @@
         ]
       }
     ],
-    "Stop": [
+    "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py\" Stop",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/spine/dispatch.py\" UserPromptSubmit",
             "timeout": 60
           }
         ]

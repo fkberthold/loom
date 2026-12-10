@@ -2,34 +2,42 @@
 
 Reading Bash commands to spot writes to .claude/requirements.yaml lost to
 each new spelling of the path. So Loom keeps the record's approved baseline,
-its sha256 and bytes as of the last approved write, and compares the record
-with it at every hook event. A change no approved Edit or Write made gets
-the baseline put back. The displaced bytes go to
-.claude/requirements.yaml.loom-displaced, which git ignores.
+its sha256 and bytes as of the last approved change, and compares the record
+with it at every PreToolUse, PostToolUse and PostToolUseFailure.
 
-The baseline sits in two witnesses: the Loom state folder and the repo's git
-folder. They must agree. One missing, unreadable or different from the other
-means someone edited the store, so neither is trusted. The record goes back
-to the last commit's copy and both witnesses restart from it. Both missing
-is first sight, and the record as found becomes the baseline.
+On a mismatch Loom writes nothing to the working tree. It saves a diff under
+the state folder and blocks every tool but Read, Grep and Glob until the owner
+types "accept record change" or "reject record change". Only the owner's
+prompt, read from the UserPromptSubmit payload the harness writes, settles
+it. Accept takes the record as it is. Reject puts back the approved copy from
+the baseline and keeps the displaced bytes beside the record.
 
-Approved changes:
-- An Edit, Write or MultiEdit the apply gate approved. The gate leaves a
-  pending note with the sha it expects, and the PostToolUse for that call
-  takes the record as the new baseline when it matches.
-- A Bash call the owner granted past the gate. Its note accepts any result.
-- A Bash call that moved HEAD and left the record as the new commit has it,
-  when that record is one the baseline approved before, or the one
-  origin/main held before the call.
+The owner's rule (2026-12-10): agents take the shortest route, they aren't
+malicious, so every block says what the right route is.
+
+The baseline sits in two witnesses, the Loom state folder and the repo's git
+folder. One missing, unreadable or different from the other counts as
+tampering, and so do both missing after Loom has set a baseline here. Reject
+then restores from the one witness left, if exactly one is left and it reads.
+Otherwise there's no source, and the owner restores with git.
+
+Approved changes need no owner reply:
+- An Edit, Write or MultiEdit the apply gate approved. The gate leaves a note
+  with the sha it expects, and any event that sees the record at that sha
+  takes it as the new baseline. Any event, so another agent's hook landing
+  between the Edit and its PostToolUse doesn't flag it.
+- A denied Bash call the owner granted with `loom allow`. Its note says
+  "any", and only that call's own PostToolUse may use it.
 
 Stdlib only, and nothing here reaches into hooks/, lib/ or scripts/.
 """
 import base64
+import difflib
 import hashlib
 import json
 import os
-import shutil
 import sys
+import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "spine"))
@@ -41,15 +49,25 @@ from guards import snapshot  # noqa: E402
 RECORD_REL = os.path.join(".claude", "requirements.yaml")
 DISPLACED = ".loom-displaced"
 HISTORY_CAP = 500
-SNAPSHOT = "intent-record"
+NOTE_TTL = 3600
+ACCEPT = "accept record change"
+REJECT = "reject record change"
+READ_ONLY = ("Read", "Grep", "Glob")
 
-RESTORED = ("Something changed .claude/requirements.yaml outside an approved Edit or "
-            "Write, so Loom put back its approved copy.")
-TAMPERED = ("Loom's baseline for .claude/requirements.yaml was deleted or edited, so "
-            "Loom put back its approved copy from the last commit.")
-KEPT = " The changed text is in .claude/requirements.yaml.loom-displaced."
-PULL = " If this came from a pull, fetch first and merge in a separate call."
-MISSING = "Loom's saved state for this call was deleted."
+# Every block says the route and ends with this (loom-REQ-64).
+TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
+        "message (bd create ...).")
+BLOCK = ("The requirements record changed outside the Edit tool. Don't change the "
+         "record any other way. Show the owner the diff in %s and ask them to type "
+         "\"accept record change\" or \"reject record change\". " + TAIL)
+ACCEPTED = "Loom took .claude/requirements.yaml as it is now as the approved record."
+REJECTED = ("Loom put back the approved .claude/requirements.yaml. The changed text "
+            "is in .claude/requirements.yaml.loom-displaced.")
+NO_SOURCE = ("Loom has no approved copy of .claude/requirements.yaml to put back, "
+             "since its baseline was deleted or edited. Restore the record with git "
+             "yourself, then type \"accept record change\".")
+BOTH = ("The prompt says both \"accept record change\" and \"reject record change\", "
+        "so Loom changed nothing. Type one of them.")
 
 
 def _home():
@@ -88,16 +106,19 @@ def _write(path, data):
     os.replace(tmp, path)
 
 
-def _put(path, data):
-    if data is None:
-        if os.path.lexists(path):
-            os.remove(path)
-    else:
-        _write(path, data)
+def _remove(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
+def _k(path):
+    return hashlib.sha1(os.path.realpath(path).encode()).hexdigest()[:16]
 
 
 def witnesses(path, repo, repo_key):
-    k = hashlib.sha1(path.encode()).hexdigest()[:16] + ".json"
+    k = _k(path) + ".json"
     return [os.path.join(_state(repo_key), "baseline", k),
             os.path.join(repo.common_dir, "loom", "baseline", k)]
 
@@ -119,13 +140,36 @@ def _load_one(p):
 
 
 def load(path, repo, repo_key):
-    """("ok", (sha, bytes, history)), ("first", None) or ("tampered", None)."""
+    """("ok", w), ("none", None) or ("tampered", survivor or None)."""
     got = [_load_one(p) for p in witnesses(path, repo, repo_key)]
     if all(g is None for g in got):
-        return "first", None
-    if any(g is None or g == "bad" for g in got) or got[0] != got[1]:
-        return "tampered", None
-    return "ok", got[0]
+        return "none", None
+    good = [g for g in got if g not in (None, "bad")]
+    if len(good) == 2 and good[0] == good[1]:
+        return "ok", good[0]
+    # Reject restores from the one witness left, only when the other is gone.
+    if len(good) == 1 and None in got:
+        return "tampered", good[0]
+    return "tampered", None
+
+
+def _log(repo_key, rec):
+    try:
+        import log
+        log.append(repo_key or "_unknown", dict(rec, kind="note", check="record-guard"))
+    except Exception:
+        pass
+
+
+def _ever(repo_key, path):
+    """True when the hook log shows Loom set a baseline for this record."""
+    try:
+        import log
+        k = _k(path)
+        return any(r.get("note") == "baseline" and r.get("record") == k
+                   for r in log.read(repo_key or "_unknown"))
+    except Exception:
+        return False
 
 
 def save(path, repo, repo_key, data, history):
@@ -135,6 +179,184 @@ def save(path, repo, repo_key, data, history):
     blob = json.dumps(w).encode()
     for p in witnesses(path, repo, repo_key):
         _write(p, blob)
+    _log(repo_key, {"note": "baseline", "record": _k(path), "sha": w["sha"]})
+
+
+# ------------------------------------------------------------------- notes
+
+def _notes_dir(repo_key):
+    return os.path.join(_state(repo_key), "approved")
+
+
+def approve(repo_key, payload, sha, path):
+    """The apply gate's note for one call: the sha it expects the record to
+    hold after it, or "any" for a Bash call the owner may grant. Only a call
+    with a tool_use_id gets one."""
+    tid = payload.get("tool_use_id")
+    if not tid or not path:
+        return
+    _write(os.path.join(_notes_dir(repo_key), snapshot.call_key(payload) + ".json"),
+           json.dumps({"sha": sha, "record": _k(path), "tool_use_id": tid,
+                       "t": time.time()}).encode())
+
+
+def _notes(repo_key, path):
+    d = _notes_dir(repo_key)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    out, k, now = [], _k(path), time.time()
+    for n in names:
+        p = os.path.join(d, n)
+        try:
+            note = json.loads(_read(p).decode("utf-8"))
+        except (OSError, ValueError, AttributeError):
+            continue
+        if now - note.get("t", 0) > NOTE_TTL:
+            _remove(p)
+        elif note.get("record") == k:
+            out.append((p, note))
+    return out
+
+
+# ----------------------------------------------------------------- pending
+
+def _pending_paths(repo_key, path):
+    d = os.path.join(_state(repo_key), "record-pending")
+    return os.path.join(d, _k(path) + ".json"), os.path.join(d, _k(path) + ".diff")
+
+
+def _clear(repo_key, path):
+    for p in _pending_paths(repo_key, path):
+        _remove(p)
+
+
+def _text(data):
+    if data is None:
+        return []
+    return data.decode("utf-8", "replace").splitlines(keepends=True)
+
+
+def _flag(repo_key, path, kind, ref, data):
+    """Save the pending state and its diff. Returns the diff file's path."""
+    js, diff = _pending_paths(repo_key, path)
+    head = ""
+    if kind == "tampered":
+        head = ("# Loom's baseline for this record was deleted or edited, so this diff\n"
+                "# compares against %s.\n" % (
+                    "the one witness left" if ref is not None else "nothing"))
+    body = "".join(difflib.unified_diff(
+        _text(ref[1] if ref else None), _text(data),
+        "approved/.claude/requirements.yaml", "now/.claude/requirements.yaml"))
+    _write(diff, (head + (body or "# The record is now missing.\n")).encode())
+    _write(js, json.dumps({"kind": kind, "observed": _sha(data),
+                           "baseline": ref[0] if ref else None, "diff": diff}).encode())
+    return diff
+
+
+def status(path, repo, repo_key, own=None, after_call=False):
+    """Check the record. Returns None when it's approved, or the block line.
+
+    own is the payload of a call whose PostToolUse this is, so its "any" note
+    counts. after_call is True after a tool call, whose PreToolUse set the
+    witnesses, so finding none then means the call deleted them."""
+    st, w = load(path, repo, repo_key)
+    data = _read(path)
+    cur = _sha(data)
+    if st == "none":
+        if (after_call or _ever(repo_key, path)
+                or data != snapshot.committed(path)):
+            st = "tampered"
+        else:
+            # First sight takes the record as the last commit has it.
+            save(path, repo, repo_key, data, [cur] if cur else [])
+            _clear(repo_key, path)
+            return None
+    if st == "ok":
+        sha, copy, hist = w
+        if cur == sha:
+            _clear(repo_key, path)
+            return None
+        tid = (own or {}).get("tool_use_id")
+        for p, note in _notes(repo_key, path):
+            if note.get("sha") == cur or (
+                    note.get("sha") == "any" and tid and note.get("tool_use_id") == tid):
+                save(path, repo, repo_key, data, hist + ([cur] if cur else []))
+                _remove(p)
+                _clear(repo_key, path)
+                return None
+    return BLOCK % _flag(repo_key, path, st if st == "tampered" else "mismatch", w, data)
+
+
+def pending(repo_key, path):
+    """The saved pending state, or None."""
+    raw = _read(_pending_paths(repo_key, path)[0])
+    try:
+        return json.loads(raw.decode("utf-8")) if raw else None
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------------ events
+
+def pre(payload, repo_key):
+    """Every PreToolUse. Returns ("deny" | "context", line) or None."""
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None:
+        return None
+    line = status(path, repo, repo_key)
+    if line is None:
+        return None
+    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line
+
+
+def post(payload, repo_key):
+    """PostToolUse and PostToolUseFailure. Returns report lines."""
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None:
+        return []
+    line = status(path, repo, repo_key, own=payload, after_call=True)
+    return [line] if line else []
+
+
+def owner_reply(payload, repo_key):
+    """UserPromptSubmit. The owner's typed words settle a pending change.
+    Returns a context line, or None."""
+    prompt = payload.get("prompt")
+    if not isinstance(prompt, str):
+        return None
+    low = " ".join(prompt.lower().split())
+    has_a, has_r = ACCEPT in low, REJECT in low
+    if not (has_a or has_r):
+        return None
+    path, repo = locate(payload.get("cwd") or os.getcwd())
+    if path is None or status(path, repo, repo_key) is None:
+        return None
+    if has_a and has_r:
+        return BOTH
+    st, w = load(path, repo, repo_key)
+    data = _read(path)
+    if has_a:
+        hist = w[2] if st == "ok" else []
+        save(path, repo, repo_key, data, hist + ([_sha(data)] if data is not None else []))
+        _clear(repo_key, path)
+        _log(repo_key, {"note": "owner-accept", "record": _k(path)})
+        return ACCEPTED
+    if w is None:
+        return NO_SOURCE
+    sha, copy, hist = w
+    if data is not None:
+        _write(path + DISPLACED, data)
+        _exclude(repo)
+    if copy is None:
+        _remove(path)
+    else:
+        _write(path, copy)
+    save(path, repo, repo_key, copy, hist)
+    _clear(repo_key, path)
+    _log(repo_key, {"note": "owner-reject", "record": _k(path)})
+    return REJECTED
 
 
 def _exclude(repo):
@@ -145,182 +367,3 @@ def _exclude(repo):
     if line not in text.splitlines():
         _write(p, (text + ("" if not text or text.endswith("\n") else "\n")
                    + line + "\n").encode())
-
-
-def _displace(path, repo, data):
-    if data is None:
-        return ""
-    _write(path + DISPLACED, data)
-    _exclude(repo)
-    return KEPT
-
-
-def compare(path, repo, repo_key, accept=None, after_call=False):
-    """Hold the record to its baseline. Returns the report line, or None.
-
-    accept(data, history) may approve a change, which becomes the baseline.
-    after_call is True after a tool call. Its PreToolUse wrote the
-    witnesses, so finding none then means the call deleted them."""
-    st, w = load(path, repo, repo_key)
-    data = _read(path)
-    if st == "first" and not after_call:
-        # First sight takes the record as the last commit has it. A record
-        # that differs from it may be a write that wiped the store first.
-        if data == snapshot.committed(path):
-            save(path, repo, repo_key, data, [_sha(data)] if data is not None else [])
-            return None
-        st = "tampered"
-    if st != "ok":
-        head = snapshot.committed(path)
-        kept = ""
-        if data != head:
-            kept = _displace(path, repo, data)
-            _put(path, head)
-        save(path, repo, repo_key, head, [_sha(head)] if head is not None else [])
-        return TAMPERED + kept
-    sha, copy, hist = w
-    cur = _sha(data)
-    if cur == sha:
-        return None
-    if accept is not None and accept(data, hist):
-        if cur is not None and cur not in hist:
-            hist = hist + [cur]
-        save(path, repo, repo_key, data, hist)
-        return None
-    kept = _displace(path, repo, data)
-    _put(path, copy)
-    return RESTORED + kept
-
-
-# ------------------------------------------------------------ per call notes
-
-def _call_dir(repo_key, payload):
-    return snapshot.folder(repo_key, SNAPSHOT, payload)
-
-
-def _pending(repo_key, payload):
-    return os.path.join(_state(repo_key), "pending", snapshot.call_key(payload) + ".json")
-
-
-def approve(repo_key, payload, expected):
-    """The apply gate's note for one call: the sha it expects the record to
-    hold after it, or "any" for a Bash call the owner may grant.
-
-    Only a call with a tool_use_id gets one. A shared fallback key would let
-    a denied call's "any" approve a later call."""
-    if not payload.get("tool_use_id"):
-        return
-    _write(_pending(repo_key, payload), json.dumps({"sha": expected}).encode())
-
-
-def _take_pending(repo_key, payload):
-    if not payload.get("tool_use_id"):
-        return None
-    p = _pending(repo_key, payload)
-    raw = _read(p)
-    if raw is None:
-        return None
-    try:
-        os.remove(p)
-        return json.loads(raw.decode("utf-8")).get("sha")
-    except (OSError, ValueError, AttributeError):
-        return None
-
-
-def _log(repo_key, note, payload):
-    try:
-        import log
-        log.append(repo_key or "_unknown", {
-            "kind": "note", "check": "record-guard", "note": note,
-            "tool_use_id": payload.get("tool_use_id")})
-    except Exception:
-        pass
-
-
-def _saved_note(repo_key, payload):
-    """True when the hook log says the pre check saved this call's notes."""
-    tid = payload.get("tool_use_id")
-    if not tid:
-        return False
-    try:
-        import log
-        return any(r.get("note") == "saved" and r.get("tool_use_id") == tid
-                   for r in log.read(repo_key or "_unknown"))
-    except Exception:
-        return False
-
-
-def before_bash(path, repo, repo_key, payload):
-    """Note HEAD and origin/main before a Bash call, for the HEAD-move rule."""
-    head, mains = snapshot.head_and_mains(path)
-    where = _call_dir(repo_key, payload)
-    _write(os.path.join(where, "call.json"),
-           json.dumps({"head": head, "origin": mains.get("refs/remotes/origin/main")}).encode())
-    _log(repo_key, "saved", payload)
-
-
-def pre(payload, repo_key):
-    """Every PreToolUse. Returns report lines."""
-    cwd = payload.get("cwd") or os.getcwd()
-    path, repo = locate(cwd)
-    if path is None:
-        return []
-    line = compare(path, repo, repo_key)
-    if payload.get("tool_name") == "Bash":
-        before_bash(path, repo, repo_key, payload)
-    return [line] if line else []
-
-
-def post(payload, repo_key):
-    """PostToolUse and PostToolUseFailure. Returns report lines."""
-    cwd = payload.get("cwd") or os.getcwd()
-    path, repo = locate(cwd)
-    if path is None:
-        return []
-    lines = []
-    expected = _take_pending(repo_key, payload)
-    info = None
-    if payload.get("tool_name") == "Bash":
-        where = _call_dir(repo_key, payload)
-        raw = _read(os.path.join(where, "call.json"))
-        shutil.rmtree(where, ignore_errors=True)
-        if raw is None:
-            if _saved_note(repo_key, payload):
-                _log(repo_key, "snapshot-missing", payload)
-                lines.append(MISSING)
-        else:
-            try:
-                info = json.loads(raw.decode("utf-8"))
-            except ValueError:
-                info = None
-
-    def accept(data, hist):
-        if expected == "any" or (expected is not None and expected == _sha(data)):
-            return True
-        return info is not None and _head_move_ok(path, info, data, hist)
-
-    line = compare(path, repo, repo_key, accept, after_call=True)
-    if line:
-        if info is not None and snapshot.head(path) != info.get("head"):
-            line += PULL
-        lines.append(line)
-    return lines
-
-
-def _head_move_ok(path, info, data, hist):
-    now = snapshot.head(path)
-    if now is None or now == info.get("head") or snapshot.committed(path) != data:
-        return False
-    if _sha(data) in hist:
-        return True
-    origin = info.get("origin")
-    return bool(origin) and snapshot.committed(path, origin) == data
-
-
-def stop(payload, repo_key):
-    cwd = payload.get("cwd") or os.getcwd()
-    path, repo = locate(cwd)
-    if path is None:
-        return []
-    line = compare(path, repo, repo_key)
-    return [line] if line else []

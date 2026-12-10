@@ -60,6 +60,17 @@ class Deny(Exception):
     pass
 
 
+# Every deny names the rules to read and ends with the bead tail
+# (loom-REQ-64). The spine keeps only the first stderr line.
+ROUTE = "See docs/reference/intent-record.md for the route."
+TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
+        "message (bd create ...).")
+
+
+def with_tail(line):
+    return " ".join(line.split()) + " " + ROUTE + " " + TAIL
+
+
 def parse(text):
     """The record a text holds. Raises RecordError when yq can't read it."""
     rec = record.load_bytes(text.encode("utf-8", "surrogateescape"))
@@ -108,7 +119,7 @@ def check_edit(tool, inp, cwd, transcript, payload=None):
     if text is None:
         raise Deny(REBUILD)
     if payload is not None:
-        expect(payload, text)
+        expect(payload, text, path)
     try:
         after = parse(text)
     except record.RecordError as e:
@@ -142,14 +153,14 @@ def check_edit(tool, inp, cwd, transcript, payload=None):
         raise Deny(line)
 
 
-def expect(payload, text):
+def expect(payload, text, path):
     """Leave the baseline note for this call. A grant can carry a denied call
     through, so the note goes down whether or not the gate allows."""
     import hashlib
     from guards import record_guard
     sha = "any" if text is None else hashlib.sha256(
         text.encode("utf-8", "surrogateescape")).hexdigest()
-    record_guard.approve(os.environ.get("LOOM_REPO_KEY"), payload, sha)
+    record_guard.approve(os.environ.get("LOOM_REPO_KEY"), payload, sha, path)
 
 
 def inspect(payload):
@@ -171,7 +182,8 @@ def inspect(payload):
         line = gate.bash_line(command, cwd=cwd)
         if line:
             if not worker:
-                expect(payload, None)
+                from guards import record_guard
+                expect(payload, None, record_guard.locate(cwd)[0])
             raise Deny(WORKER if worker else line)
         return
     if tool not in ("Edit", "Write", "MultiEdit"):
@@ -187,7 +199,7 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         inspect(payload)
     except Deny as e:
-        sys.stderr.write(" ".join(str(e).split()) + "\n")
+        sys.stderr.write(with_tail(str(e)) + "\n")
         return 2
     except Exception as e:
         sys.stderr.write("The apply gate failed: %s: %s\n"

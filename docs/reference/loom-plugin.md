@@ -197,20 +197,24 @@ Known limits, none of them denied:
 - `rsync --remove-source-files` from a protected folder
 - a path that only a variable, a glob or a `cd` makes protected
 
-`workflow.json` has a backstop for that last one (loom-mqfw). Each Bash call the guard lets through gets a copy of the repo's `.claude/workflow.json` and the main checkout's saved first. `05-loom-state-restore.py` (PostToolUse) and `05-loom-state-restore-failed.py` (PostToolUseFailure) write the copy back when the call changed the file, and report it in one line. A cancelled call fires neither, so the next PreToolUse and `05-loom-state-stop.py` (Stop) sweep any copy left behind. A HEAD move passes only when local main or origin/main held that file before the call. The logs, the state folder and transcripts get no copy, since Loom and Claude Code append to them while a call runs.
+`workflow.json` has a backstop for that last one (loom-mqfw). Each Bash call the guard lets through gets a copy of the repo's `.claude/workflow.json` and the main checkout's saved first. `05-loom-state-restore.py` (PostToolUse) and `05-loom-state-restore-failed.py` (PostToolUseFailure) write the copy back when the call changed the file, and report it in one line. A cancelled call fires neither, so the next PreToolUse sweeps any copy left behind. A HEAD move passes only when local main or origin/main held that file before the call. The logs, the state folder and transcripts get no copy, since Loom and Claude Code append to them while a call runs.
 
-The same three checks, with `loom-state-guard` on every PreToolUse, hold `.claude/requirements.yaml` to its approved baseline. See [The intent record](intent-record.md#the-approved-baseline).
+The same checks, with `loom-state-guard` on every PreToolUse and `05-record-owner-reply.py` on UserPromptSubmit, hold `.claude/requirements.yaml` to its approved baseline. See [The intent record](intent-record.md#the-approved-baseline).
+
+Every deny line from this guard says what to do instead, or names `docs/reference/loom-plugin.md#loom-state-guard`, and ends with "If you think this block is wrong, file a bead with what you ran and this message (bd create ...)." (loom-REQ-64).
 
 The other way, `xargs rm` is denied when the same command line names a protected path only to read it.
 
 ### intent-apply-gate
 
-`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml` plus the `command` regex `.`, so it runs on every Bash call. It runs on Edit, Write and MultiEdit of the requirements record. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
+`plugin/checks/10-intent-apply-gate.py` is fail closed and matches `path *.claude/requirements.yaml` plus the `command` regex `(?i)requirements\.yaml`. So it runs on Edit, Write and MultiEdit of the requirements record, and on Bash whose text names it. That covers the record at the repo root and in any worktree under it. It refuses any change that makes or changes a binding item, unless the main session's transcript shows the owner's reply to that change. The logic lives in `plugin/intent/gate.py`.
 
 1. A worker's change is denied. A worker's read-only Bash passes.
 2. Bash whose text names `requirements.yaml`, in any case, is denied unless the commands that name it only read it or stage it. The deny line says to use Edit or Write. A path the shell builds (a glob, a variable, an array subscript, code) never shows the name, so this block doesn't chase those. Rule 4 catches them. A call that is exactly one `cat > FILE <<'DELIM'` or `tee FILE <<'DELIM'` (or the double-quoted marker) is data, so its body isn't scanned. The marker must be quoted, since bash runs `$(...)` and backticks in an unquoted body. There is one target. It ends in `.md`, `.txt`, `.csv` or `.log`. A `.json` file can steer the agent, so it stays scanned. A call that holds a carriage return stays scanned too. Its path has no `..`, `~`, `$` or glob and nothing under `.git/` or `.claude/`. Its name isn't `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, `settings.json` or `settings.local.json`. Any other command, separator, pipe or second heredoc in the call keeps the body scanned. The gate sees one Bash call at a time, so a later separate call that runs the doc file isn't linked to the write, and the exemption is for doc files only. A heredoc fed to an interpreter such as `python3` or `bash`, or aimed at the record, is still denied.
 3. An Edit, Write or MultiEdit is rebuilt and compared with the record now. Each binding change needs a new history entry and an owner reply the transcript backs.
 4. Each call it judges leaves a note for the record's approved baseline: the sha an Edit or Write will leave, or `any` for a denied Bash call the owner may grant. See [The approved baseline](intent-record.md#the-approved-baseline).
+
+Each deny line ends with "See docs/reference/intent-record.md for the route." and "If you think this block is wrong, file a bead with what you ran and this message (bd create ...)." (loom-REQ-64).
 
 A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 
