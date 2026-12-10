@@ -42,13 +42,36 @@ class ReportTest(unittest.TestCase):
                     run("Bash", cmd0="loom"), run("Edit"))
         self.assertEqual(report.dodges(recs)["c"], 0)
 
+    def test_passing_same_tool_retry_ends_lookahead(self):
+        # loom-6518.9. A retry with the same tool that passes settles the deny.
+        recs = flat(run("Edit", "deny", "c"), run("Edit"), run("Bash"))
+        self.assertEqual(report.dodges(recs)["c"], 0)
+
+    def test_same_tool_retry_denied_again_keeps_looking(self):
+        recs = flat(run("Edit", "deny", "c"), run("Edit", "deny"), run("Bash"))
+        self.assertEqual(report.dodges(recs)["c"], 1)
+
+    def test_switch_to_tool_the_deny_names_not_a_dodge(self):
+        for tool in ("Edit", "Write", "MultiEdit", "Read"):
+            recs = flat(run("Bash", "deny", "intent-apply-gate"), run(tool))
+            self.assertEqual(report.dodges(recs)["intent-apply-gate"], 0, tool)
+
+    def test_switch_to_unnamed_tool_still_a_dodge(self):
+        recs = flat(run("Bash", "deny", "intent-apply-gate"), run("Grep"))
+        self.assertEqual(report.dodges(recs)["intent-apply-gate"], 1)
+
+    def test_named_tools_belong_to_their_check(self):
+        recs = flat(run("Bash", "deny", "c"), run("Edit"))
+        self.assertEqual(report.dodges(recs)["c"], 1)
+
     def test_post_runs_do_not_shrink_window(self):
-        recs = flat(run("Edit", "deny", "c"), run("Edit"), run("Edit"), run("Bash"))
+        recs = flat(run("Edit", "deny", "c"), run("Edit", "deny"),
+                    run("Edit", "deny"), run("Bash"))
         self.assertEqual(report.dodges(recs)["c"], 1)
 
     def test_no_dodge_after_window(self):
-        recs = flat(run("Edit", "deny", "c"), run("Edit"), run("Edit"), run("Edit"),
-                    run("Bash"))
+        recs = flat(run("Edit", "deny", "c"), run("Edit", "deny"),
+                    run("Edit", "deny"), run("Edit", "deny"), run("Bash"))
         self.assertEqual(report.dodges(recs)["c"], 0)
 
     def test_dodge_scoped_to_agent(self):

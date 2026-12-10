@@ -665,6 +665,28 @@ class GateTest(unittest.TestCase):
                     "cat " + F + " >| " + F, "cat " + F + " <(rm " + F + ")"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_data_heredoc_not_scanned(self):
+        # loom-6518.9. A heredoc that only feeds cat or tee is data. A heredoc
+        # fed to an interpreter, or aimed at the record, still denies.
+        F = ".claude/requirements.yaml"
+        body = "see " + F + " for the rules"
+        for ok in ("cat > notes.md <<'EOF'\n" + body + "\nEOF",
+                   "cat >> notes.md <<EOF\n" + body + "\nEOF",
+                   "tee notes.md <<'EOF'\n" + body + "\nEOF",
+                   "cat > a.md <<'A'\n" + body + "\nA\ncat > b.md <<'B'\nx\nB",
+                   "cat > a.md <<'EOF'\n" + body + "\nEOF\necho done"):
+            self.assertIsNone(gate.bash_line(ok), ok)
+        for bad in ("python3 - <<'EOF'\n" + body + "\nEOF",
+                    "bash <<'EOF'\n" + body + "\nEOF",
+                    "cat <<'EOF'\n" + body + "\nEOF",
+                    "cat <<'EOF' | python3 -\n" + body + "\nEOF",
+                    "cat <<'EOF' | sh\n" + body + "\nEOF",
+                    "cat > notes.md <<'EOF' && sh notes.md\n" + body + "\nEOF",
+                    "cat > " + F + " <<'EOF'\nx\nEOF",
+                    "tee " + F + " <<'EOF'\nx\nEOF",
+                    "cat >> " + F + " <<EOF\nx\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+
     def test_bash_line_word_containing_the_path(self):
         # loom-luvy final review, I3. A word that holds the path names the
         # record, and commands that can't write a file they name pass.

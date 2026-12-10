@@ -55,6 +55,8 @@ READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "gr
 # A bare path word could be a file argument, so only a word with whitespace
 # in it, as in a quoted note, may name the record.
 PROSE = ("bd", "echo", "printf")
+# Commands that only write a heredoc body to a file or stdout. Their body is data.
+DATA_SINKS = ("cat", "tee")
 # bd flags that write the file they're given, such as --mem-profile.
 BD_FILE_FLAG = re.compile(
     r"^(?:-o|--output|--db|--(?:[\w-]*-)?file|--(?:[\w-]*-)?path|--[\w-]*profile)$")
@@ -228,14 +230,40 @@ def _blind_line(text):
     return None
 
 
+def _data_heredoc(line):
+    """True when the line that opens a heredoc only feeds it to cat or tee.
+
+    Then the body is plain data that bash never runs. Every command on the
+    line must be cat or tee, so a pipe into python3 or sh doesn't qualify,
+    and no word on the line may name the record, so a redirect into it
+    doesn't either. A line the reader can't parse isn't data."""
+    try:
+        chains = shellwords.chains(shellwords.marked_tokens(line))
+    except (ValueError, RecursionError):
+        return False
+    for chain in chains:
+        for words, redirect in chain:
+            if not words:
+                continue
+            if words[0] not in DATA_SINKS or any(_names_record(w) for w in words):
+                return False
+            # It has to write a file: a redirect, or a tee with a file word
+            # besides the heredoc marker. A bare cat only prints the body.
+            args = [w for w in words[1:] if not w.startswith("-")]
+            if not (redirect or (words[0] == "tee" and len(args) >= 2)):
+                return False
+    return True
+
+
 def bash_line(command, depth=0):
     """The deny line for a Bash command that names the record, or None."""
     if not isinstance(command, str) or depth > MAX_DEPTH:
         return BASH_DENY
     rest, docs = shellwords.heredocs(command)
     # A heredoc body gets the quote-blind scan, which reads every quote as a
-    # literal, the way bash does there.
-    if any(_blind_line(body) for body, _ in docs):
+    # literal, the way bash does there. A body that only feeds cat or tee is
+    # data, so it isn't scanned.
+    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line)):
         return BASH_DENY
     # A command the reader can't parse is refused. That covers an unbalanced
     # quote, nesting past the reader's limit, and a `$((` that bash would read

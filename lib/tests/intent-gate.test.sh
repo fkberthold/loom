@@ -246,6 +246,14 @@ for cmd in 'bd update loom-x --notes "Batch 2 landed in .claude/requirements.yam
   check "allowed: $cmd" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
 done
 
+echo "bash_data_heredoc_allowed"
+run "$(bash_payload $'cat > notes.md <<\'EOF\'\nsee .claude/requirements.yaml\nEOF')"
+check "cat heredoc to a plain file: exit 0" '[ "$RC" = 0 ] && [ -z "$ERR" ]'
+run "$(bash_payload $'python3 - <<\'EOF\'\nsee .claude/requirements.yaml\nEOF')"
+check "python3 heredoc naming the record: denied" '[ "$RC" = 2 ]'
+run "$(bash_payload $'cat > .claude/requirements.yaml <<\'EOF\'\nx\nEOF')"
+check "cat heredoc into the record: denied" '[ "$RC" = 2 ]'
+
 echo "bash_read_allowed"
 run "$(bash_payload "yq '.requirements[] | select(.status == \"active\") | .id' .claude/requirements.yaml")"
 check "exit 0" '[ "$RC" = 0 ]'
