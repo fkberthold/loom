@@ -26,7 +26,10 @@ try:
     check(sorted(hooks) == ["PostToolUse", "PreToolUse", "SessionStart"], "hook events")
     want = {"PreToolUse": "*", "PostToolUse": "*", "SessionStart": "startup|resume|clear|compact"}
     for ev, matcher in want.items():
-        groups = hooks.get(ev, [])
+        # The bd primer slots (loom-sd0d) sit in their own groups, and
+        # lib/tests/prime-slice.test.sh pins them. This loop pins the spine.
+        groups = [g for g in hooks.get(ev, []) if any(
+            "spine/dispatch.py" in h.get("command", "") for h in g.get("hooks", []))]
         check(len(groups) == 1 and groups[0].get("matcher") == matcher, ev + " matcher")
         cmds = groups[0].get("hooks", []) if groups else []
         check(len(cmds) == 1, ev + " one command")

@@ -75,6 +75,24 @@ context pressure. Any future "measure each turn / each worker" need
 should follow the same pattern: read telemetry on a dependable
 `PreToolUse`/`PostToolUse` boundary, not on `Stop`.
 
+### Hooks for one event run in parallel, each with its own output cap
+
+Read from the Claude Code hooks reference (code.claude.com/docs/en/hooks)
+on 2026-12-09:
+
+- "When an event fires, its matching hooks run in parallel." So no hook
+  for an event can depend on another's output or on a cache it writes.
+- A hook's plain stdout and its `additionalContext` are capped at
+  10,000 characters. "Claude Code measures each string on its own, even
+  when several hooks run for the same event." Past the cap the output
+  goes to a file and the model sees a 2,000-character preview.
+- PreCompact stdout becomes instructions for the compaction summary. It's
+  cut at 10,000 characters per hook.
+- The reference doesn't say what order several hooks' outputs reach the
+  model in.
+
+Loom's [bd primer slices](bd-primer-slices.md) rely on all four facts.
+
 ## Harness reminders that are NOT loom
 
 The Claude Code harness injects `system-reminder` messages of its own,

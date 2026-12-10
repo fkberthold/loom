@@ -97,7 +97,7 @@ The last step links `loom` into `~/.local/bin` and installs the git hooks. After
 
 ## The dispatcher
 
-`plugin/hooks/hooks.json` registers one command each for PreToolUse, PostToolUse and SessionStart. On each call the dispatcher:
+`plugin/hooks/hooks.json` registers the dispatcher once each for PreToolUse, PostToolUse and SessionStart. It also registers 4 bd primer slots for SessionStart, outside the dispatcher (see [bd primer slices](bd-primer-slices.md)). On each call the dispatcher:
 
 1. reads the input JSON once
 2. resolves the repo state and exits at once if Off
