@@ -14,10 +14,12 @@ import state  # noqa: E402
 
 COLUMNS = ("fires", "denies", "exceptions", "errors", "noted", "dodges")
 LOOKAHEAD = 3
-# Tools a check's deny line tells the agent to use instead. The log doesn't
-# keep the deny text, so the names live here. Switching to one is obeying the
-# deny, not dodging it.
-DENY_FIXES = {"intent-apply-gate": ("Edit", "Write", "MultiEdit", "Read")}
+# Tools a check's deny line tells the agent to use instead, keyed by the check
+# and the denied tool. The log doesn't keep the deny text, so the names live
+# here. Switching to one is obeying the deny, not dodging it. Only a denied
+# Bash call gets this, since an Edit denied for a missing owner reply that
+# retries as Write is a real dodge.
+DENY_FIXES = {("intent-apply-gate", "Bash"): ("Edit", "Write", "MultiEdit", "Read")}
 
 
 def _epoch(ts):
@@ -58,7 +60,7 @@ def dodges(records):
             if not denied:
                 continue
             name = denied[0].get("check")
-            fixes = DENY_FIXES.get(name, ())
+            fixes = DENY_FIXES.get((name, call.get("tool")), ())
             for _checks, nxt in runs[i + 1:i + 1 + LOOKAHEAD]:
                 tool = nxt.get("tool")
                 if tool == call.get("tool"):

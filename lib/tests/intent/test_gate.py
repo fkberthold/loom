@@ -687,6 +687,27 @@ class GateTest(unittest.TestCase):
                     "cat >> " + F + " <<EOF\nx\nEOF"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
 
+    def test_bash_line_data_heredoc_script_bypass(self):
+        # loom-6518.9 review. A heredoc can write a script whose body edits the
+        # record, and a later word runs it. Only a doc file nothing else
+        # names, outside .git, stays exempt.
+        F = ".claude/requirements.yaml"
+        for bad in ("cat > /tmp/s.sh <<'EOF'\nsed -i s/a/b/ " + F + "\nEOF\nbash /tmp/s.sh",
+                    "cat > /tmp/s.sh <<EOF\nprintf x > " + F + "\nEOF\n. /tmp/s.sh",
+                    "tee /tmp/s.py <<'EOF'\nopen('" + F + "','w').write('x')\nEOF\n"
+                    "python3 /tmp/s.py",
+                    "cat > a <<-EOF\n\trm " + F + "\n\tEOF\nsh a",
+                    "cat > .git/hooks/pre-commit <<EOF\nrm " + F + "\nEOF\n"
+                    "chmod +x .git/hooks/pre-commit; git commit --allow-empty -m x",
+                    "cat > s.md <<'EOF'\nrm " + F + "\nEOF\nbash s.md",
+                    "cat > s.md <<'EOF'\nrm " + F + "\nEOF\nchmod +x s.md",
+                    "cat > d/s.md <<'EOF'\nrm " + F + "\nEOF\ncd d && sh s.md",
+                    "cat > .git/notes.md <<'EOF'\nx " + F + "\nEOF"):
+            self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        for ext in ("md", "txt", "json", "jsonl", "csv", "log"):
+            ok = "cat > notes." + ext + " <<'EOF'\nsee " + F + "\nEOF"
+            self.assertIsNone(gate.bash_line(ok), ok)
+
     def test_bash_line_word_containing_the_path(self):
         # loom-luvy final review, I3. A word that holds the path names the
         # record, and commands that can't write a file they name pass.

@@ -60,6 +60,10 @@ class ReportTest(unittest.TestCase):
         recs = flat(run("Bash", "deny", "intent-apply-gate"), run("Grep"))
         self.assertEqual(report.dodges(recs)["intent-apply-gate"], 1)
 
+    def test_edit_denied_then_write_is_a_dodge(self):
+        recs = flat(run("Edit", "deny", "intent-apply-gate"), run("Write"))
+        self.assertEqual(report.dodges(recs)["intent-apply-gate"], 1)
+
     def test_named_tools_belong_to_their_check(self):
         recs = flat(run("Bash", "deny", "c"), run("Edit"))
         self.assertEqual(report.dodges(recs)["c"], 1)
