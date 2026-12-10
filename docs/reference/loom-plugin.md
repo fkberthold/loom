@@ -308,6 +308,20 @@ It reads the requirements record. It prints nothing unless `LOOM_STATE` is `adop
 # added: 2026-12-09, ported from hooks/askuserquestion-option-cap.sh (loom-27ft.2)
 ```
 
+### git-push-bd-sync
+
+`plugin/checks/45-git-push-bd-sync.py` adds plain-text context before a `git push` when the push target's `.beads/` has uncommitted changes. It never denies. It runs only when `LOOM_STATE` is `adopted` and `bd` is on `PATH`. A `--dry-run` push and a chain that commits before it pushes stay silent. See [git-push-bd-sync](hooks/git-push-bd-sync.md). Its header:
+
+```
+# check: git-push-bd-sync
+# event: PreToolUse
+# tools: Bash
+# match: command (?m)(^|[;&|])\s*git\s+push(\s|$)
+# fail: open
+# reason: A push with uncommitted .beads/ changes leaves the git remote and the Dolt remote out of step.
+# added: 2026-12-09, ported from hooks/git-push-bd-sync.sh (loom-27ft.2)
+```
+
 ## Exceptions
 
 An owner can allow one denied call without disabling the check. No environment variable bypasses any check, and the old `LOOM_*_SKIP` variables are ignored.
