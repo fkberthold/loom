@@ -93,11 +93,13 @@ def run(queries, search, modes=MODES, home_wing=HOME_WING):
                 dates = rc.query_dates(q["query"])
                 ids = interleave(distinct_ids(search(a)),
                                  distinct_ids(search(dict(a, wing=home_wing))))
-                if dates:
-                    since, before = rc.date_window(dates)
-                    win = distinct_ids(search(dict(a, since=since, before=before)))
-                    win = win[:rc.DATED_LEAD]
-                    ids = win + [i for i in ids if i not in win]
+                win = []
+                for day in dates[:rc.MAX_DATES]:
+                    w = rc.date_window(day)
+                    if w:
+                        win += distinct_ids(search(dict(a, since=w[0], before=w[1])))
+                win = win[:rc.DATED_LEAD]
+                ids = win + [i for i in ids if i not in win]
                 r = rank_of(q["expected"], ids)
                 ranks.append(r)
                 report["per_query"].setdefault(q["id"], {})[name] = {

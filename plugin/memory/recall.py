@@ -20,6 +20,8 @@ MAX_CALL_S = 1.0
 WING_MIN_S = 2.0
 # A date query shows this many window hits ahead of the merged results.
 DATED_LEAD = 3
+# Dates in one query that get a window pass each.
+MAX_DATES = 2
 # The hub's vector window drops drawers a date query names. A filed_at
 # window finds them. Pad a day before for timezones and two after because
 # a drawer filed that evening can carry the next UTC day.
@@ -70,11 +72,14 @@ def query_dates(query: str) -> list:
     return sorted(found)
 
 
-def date_window(dates: list) -> tuple:
-    """(since, before) around the first and last date, before exclusive."""
-    lo = date.fromisoformat(dates[0]) - timedelta(days=1)
-    hi = date.fromisoformat(dates[-1]) + timedelta(days=2)
-    return lo.isoformat(), hi.isoformat()
+def date_window(day: str) -> Optional[tuple]:
+    """(since, before) around one date, before exclusive. None at the calendar edge."""
+    try:
+        d = date.fromisoformat(day)
+        return ((d - timedelta(days=1)).isoformat(),
+                (d + timedelta(days=2)).isoformat())
+    except (ValueError, OverflowError):
+        return None
 
 
 def wing_name(repo_root) -> Optional[str]:
@@ -228,7 +233,8 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
     """Search the whole palace, then the session's own wing, and merge.
 
     A query with a YYYY-MM-DD date also gets a filed_at window pass, whose
-    top DATED_LEAD hits come first. It runs with WING_MIN_S left, like the wing pass.
+    top DATED_LEAD hits come first. It runs after the wing pass,
+    one window per date, up to MAX_DATES. It runs with WING_MIN_S left, like the wing pass.
 
     ``wing`` None means the session repo's wing (home_wing). An empty
     string skips the wing pass. The wing pass is extra: it runs only with
@@ -236,16 +242,6 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
     """
     start = clock()
     results = search(st, query, 10, timeout=max(MIN_CALL_S, min(3.0, deadline_s)))
-    dates = query_dates(query)
-    dated = []
-    remaining = deadline_s - (clock() - start)
-    if dates and remaining >= WING_MIN_S:
-        since, before = date_window(dates)
-        try:
-            dated = search(st, query, 10, since=since, before=before,
-                           timeout=min(3.0, remaining - MIN_CALL_S))[:DATED_LEAD]
-        except HubError:
-            pass
     if wing is None:
         wing = home_wing()
     remaining = deadline_s - (clock() - start)
@@ -255,6 +251,19 @@ def recall(st: Status, query: str, label: str, total: int = 2500,
                                             timeout=min(3.0, remaining - MIN_CALL_S)))
         except HubError:
             pass
+    # Window passes run last, so a slow hub can't starve the wing pass.
+    dated = []
+    for day in query_dates(query)[:MAX_DATES]:
+        remaining = deadline_s - (clock() - start)
+        window = date_window(day)
+        if not window or remaining < WING_MIN_S:
+            continue
+        try:
+            dated += search(st, query, 10, since=window[0], before=window[1],
+                            timeout=min(3.0, remaining - MIN_CALL_S))
+        except HubError:
+            pass
+    dated = dated[:DATED_LEAD]
     # Distinct keeps the first copy, so a window hit also in the merge shows once.
     entries = []
     for r in distinct(dated + results, 5):

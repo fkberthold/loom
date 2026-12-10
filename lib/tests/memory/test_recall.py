@@ -351,10 +351,61 @@ class RecallTest(unittest.TestCase):
         self.assertEqual(recall.query_dates("no date, 2026-13-45 or 12026-10-17"), [])
 
     def test_date_window_pads_a_day_before_and_two_after(self):
-        self.assertEqual(recall.date_window(["2026-10-17"]),
+        self.assertEqual(recall.date_window("2026-10-17"),
                          ("2026-10-16", "2026-10-19"))
-        self.assertEqual(recall.date_window(["2026-10-12", "2026-10-14"]),
-                         ("2026-10-11", "2026-10-16"))
+
+    def test_date_window_is_none_at_the_calendar_edges(self):
+        self.assertIsNone(recall.date_window("9999-12-31"))
+        self.assertIsNone(recall.date_window("0001-01-01"))
+
+    def test_an_edge_date_does_not_break_recall(self):
+        out, calls = self._run_dated("handoff 9999-12-31")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(out.split("\n")) - 1, 5)
+
+    def test_each_date_gets_its_own_window_up_to_two(self):
+        _, calls = self._run_dated("2026-10-01 2026-10-17 2026-12-01")
+        wins = [(c["since"], c["before"]) for c in calls if c["since"]]
+        self.assertEqual(wins, [("2026-09-30", "2026-10-03"),
+                                ("2026-10-16", "2026-10-19")])
+
+    def test_the_wing_pass_runs_before_the_window_pass(self):
+        _, calls = self._run_dated("handoff 2026-10-17", wing="loom")
+        self.assertEqual([bool(c["since"]) for c in calls], [False, False, True])
+        self.assertEqual(calls[1]["wing"], "loom")
+
+    def test_a_slow_hub_still_gets_the_wing_pass(self):
+        t = [0.0]
+        seen = []
+
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0,
+                        since=None, before=None):
+            seen.append((wing, since))
+            t[0] += 1.0
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            recall.recall(Status("ok", ""), "handoff 2026-10-17", "x",
+                          wing="loom", deadline_s=4.0, clock=lambda: t[0])
+        finally:
+            recall.search, recall.replaced_by = old
+        self.assertEqual(seen[:2], [(None, None), ("loom", None)])
+
+    def test_only_three_window_hits_lead(self):
+        def fake_search(st, query, limit=10, wing=None, timeout=3.0,
+                        since=None, before=None):
+            if since:
+                return [entry(f"d{i}") for i in range(5)]
+            return [entry(i) for i in range(10)]
+        old = recall.search, recall.replaced_by
+        recall.search, recall.replaced_by = fake_search, lambda *a, **k: None
+        try:
+            out = recall.recall(Status("ok", ""), "handoff 2026-10-17", "x", wing="")
+        finally:
+            recall.search, recall.replaced_by = old
+        ids = [l.split(" ")[1] for l in out.split("\n")[1:]]
+        self.assertEqual(ids, ["drawer_d0", "drawer_d1", "drawer_d2", "drawer_0", "drawer_1"])
 
     def test_a_dated_query_adds_a_window_pass_that_leads(self):
         out, calls = self._run_dated("handoff 2026-10-17 evening")
