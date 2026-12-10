@@ -854,10 +854,12 @@ Files touched: $files"
     decision=$(printf '%s' "$reply"  | _lmh_reply_field decision)
     [ -z "$decision" ] && decision="$title"
 
-    # A draft with no synthesis is half a record. Skip it and drop its
+    # A draft missing its verbatim or its synthesis is half a record.
+    # Skip it, count it toward the LLM-failure gate and drop its
     # checkpoint so --resume retries it.
-    if [ -z "$synthesis" ]; then
-      echo "loom-mine-history: empty synthesis for $id, draft skipped" >&2
+    if [ -z "$synthesis" ] || [ -z "$verbatim" ]; then
+      echo "loom-mine-history: empty verbatim or synthesis for $id, draft skipped" >&2
+      n_failed=$((n_failed + 1))
       sed -i "\|^${id}\$|d" "$processed_file" 2>/dev/null || true
       continue
     fi

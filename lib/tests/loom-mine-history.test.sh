@@ -1535,29 +1535,79 @@ unset CLAUDE_REPLY_FILE
 rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY"
 
 # =====================================================================
-# 27. Empty synthesis → no draft emitted (loom-o0hc).
+# 27. Empty synthesis or verbatim → no draft, counted as a failure
+#     (loom-o0hc). The checkpoint is dropped so --resume retries, and a
+#     run where every unit comes back empty trips the failure gate.
 # =====================================================================
-echo "==> 27. Empty synthesis is not emitted"
+echo "==> 27. Empty synthesis is not emitted and trips the failure gate"
 
 STUBS=$(mk_stubs_dir)
 REPO=$(mk_fixture_repo)
+# Two more decision commits so the survivor set (4) reaches the gate's
+# minimum-processed count.
+(
+  cd "$REPO" || exit 1
+  for n in 1 2; do
+    printf 'CREATE TABLE extra%s (id INT);\n' "$n" > "extra$n.sql"
+    git add -A
+    git -c core.hooksPath=/dev/null commit -q -m "Add extra$n schema
+
+We chose a separate table for extra$n over a shared one because the
+access patterns differ and a shared table would force wide scans.
+Trade-off accepted: one more migration to maintain over time."
+  done
+)
 OUT=$(mktemp -d)
 REPLY=$(mktemp)
+CALLS=$(mktemp); rm -f "$CALLS"
 printf '%s' '{"salient":true,"verbatim":"some verbatim text","synthesis":"","decision":"d"}' > "$REPLY"
 export GH_AUTH_OK=0
 export CLAUDE_REPLY_FILE="$REPLY"
+export CLAUDE_CALLS_FILE="$CALLS"
 
 out=$(run_mine "$REPO" --out "$OUT" --yes --model fake); rc=$?
-if [ "$rc" -eq 0 ]; then pass "empty-synthesis run exits 0"; else fail "rc=$rc" "$out"; fi
+calls1=0; [ -f "$CALLS" ] && calls1=$(grep -c '^CALL$' "$CALLS")
 
+if [ "$rc" -eq 4 ]; then
+  pass "all-empty-synthesis run fails the LLM-failure gate (exit 4)"
+else
+  fail "all-empty-synthesis run did not exit 4 (rc=$rc, calls=$calls1)" "$out"
+fi
 if [ ! -s "$OUT/drafts.jsonl" ]; then
   pass "empty synthesis → no draft emitted"
 else
   fail "draft emitted with empty synthesis" "$(head -c 300 "$OUT/drafts.jsonl")"
 fi
+if [ ! -s "$OUT/.processed" ]; then
+  pass "empty-synthesis ids are absent from .processed"
+else
+  fail "empty-synthesis ids still checkpointed" "$(cat "$OUT/.processed")"
+fi
 
-unset CLAUDE_REPLY_FILE
-rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY"
+# --resume with a good reply retries every dropped unit and drafts them.
+printf '%s' '{"salient":true,"verbatim":"v2","synthesis":"s2","decision":"d"}' > "$REPLY"
+rm -f "$CALLS"
+out=$(run_mine "$REPO" --out "$OUT" --resume --yes --model fake); rc=$?
+calls2=0; [ -f "$CALLS" ] && calls2=$(grep -c '^CALL$' "$CALLS")
+drafts2=$(grep -c . "$OUT/drafts.jsonl" 2>/dev/null || echo 0)
+if [ "$rc" -eq 0 ] && [ "$calls2" -eq "$calls1" ] && [ "$drafts2" -eq "$calls1" ]; then
+  pass "--resume retried all $calls1 dropped units and drafted each"
+else
+  fail "--resume after empty synthesis (rc=$rc calls=$calls2 drafts=$drafts2 want=$calls1)" "$out"
+fi
+
+# Empty verbatim is skipped the same way.
+rm -rf "$OUT"; OUT=$(mktemp -d)
+printf '%s' '{"salient":true,"verbatim":"","synthesis":"has synthesis","decision":"d"}' > "$REPLY"
+out=$(run_mine "$REPO" --out "$OUT" --yes --model fake); rc=$?
+if [ ! -s "$OUT/drafts.jsonl" ]; then
+  pass "empty verbatim → no draft emitted"
+else
+  fail "draft emitted with empty verbatim" "$(head -c 300 "$OUT/drafts.jsonl")"
+fi
+
+unset CLAUDE_REPLY_FILE CLAUDE_CALLS_FILE
+rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY" "$CALLS"
 
 # =====================================================================
 # Summary
