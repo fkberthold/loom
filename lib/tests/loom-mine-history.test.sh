@@ -1610,6 +1610,38 @@ unset CLAUDE_REPLY_FILE CLAUDE_CALLS_FILE
 rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY" "$CALLS"
 
 # =====================================================================
+# 28. Backslash and escaped quote in the arc reply (loom-6iwz).
+#     The arc sed extraction stopped at an escaped quote, same as the
+#     draft path did before loom-o0hc.
+# =====================================================================
+echo "==> 28. Arc reply with backslash and escaped quote survives extraction"
+
+STUBS=$(mk_stubs_dir)
+REPO=$(mk_synth_repo)
+OUT=$(mktemp -d)
+REPLY=$(mktemp)
+printf '%s' '{"salient":true,"verbatim":"v","synthesis":"s","decision":"a decision"}' > "$REPLY"
+ARCREPLY=$(mktemp)
+printf '%s' '{"arc_title":"The \"schema\" arc","narrative":"Moved a\\b path and kept \"quoted\" tail end."}' > "$ARCREPLY"
+export GH_AUTH_OK=0
+export CLAUDE_REPLY_FILE="$REPLY"
+export CLAUDE_ARC_REPLY_FILE="$ARCREPLY"
+
+out=$(run_mine "$REPO" --out "$OUT" --yes --model fake --synthesize); rc=$?
+if [ "$rc" -eq 0 ]; then pass "escaped arc reply run exits 0"; else fail "rc=$rc" "$out"; fi
+
+got=$(head -1 "$OUT/arcs.jsonl" 2>/dev/null | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.readline()); print(d["arc_title"] + "|" + d["narrative"])')
+want='The "schema" arc|Moved a\b path and kept "quoted" tail end.'
+if [ "$got" = "$want" ]; then
+  pass "arc_title and narrative keep backslash and quotes intact"
+else
+  fail "arc_title/narrative mangled" "got: $got"
+fi
+
+unset CLAUDE_REPLY_FILE CLAUDE_ARC_REPLY_FILE
+rm -rf "$STUBS" "$(dirname "$REPO")" "$OUT" "$REPLY" "$ARCREPLY"
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo ""

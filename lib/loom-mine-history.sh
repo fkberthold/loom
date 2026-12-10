@@ -995,8 +995,10 @@ EOF
       # can't reintroduce the survivors-stream leak. (rnxp)
       arc_reply=$(claude -p "Synthesize a narrative arc from these related decisions (theme: ${key}). Return JSON {\"arc_title\":...,\"narrative\":...}:
 ${prompt_units}" --model "$model" --output-format json </dev/null 2>/dev/null)
-      arc_title=$(printf '%s' "$arc_reply" | sed -n 's/.*"arc_title":"\([^"]*\)".*/\1/p' | head -1)
-      narrative=$(printf '%s' "$arc_reply" | sed -n 's/.*"narrative":"\([^"]*\)".*/\1/p' | head -1)
+      # Real JSON decoder, same as the draft path. The old sed `[^"]*`
+      # stopped at an escaped quote and kept raw escapes (loom-6iwz).
+      arc_title=$(printf '%s' "$arc_reply" | _lmh_reply_field arc_title)
+      narrative=$(printf '%s' "$arc_reply" | _lmh_reply_field narrative)
       [ -z "$arc_title" ] && arc_title="Arc: ${key}"
 
       # Arc drawer_body = narrative + constituent links. NO tier-1
