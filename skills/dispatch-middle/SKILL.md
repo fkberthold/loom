@@ -138,6 +138,10 @@ N file-disjoint beads; each bead in the wave runs its middle through
 `/dispatch-middle`. The `dispatch-nudge` hook (push) now points at
 `/dispatch-middle` (pull) — push + pull compose.
 
+Before merging a parallel wave, central runs
+`~/.claude/scripts/loom-fanout-detect --check-actual <branches>`. It exits 1 if two
+branches changed the same file, and 2 on a usage error.
+
 ## Interlock with loom-tdua (design phase)
 
 The test-author's **contract slot IS the bead's `RED:` line**. The

@@ -36,8 +36,9 @@
 #   Output : one PROPOSED WAVE per line on stdout — space-separated bead
 #            IDs, sorted, only waves of size >= 2 (a lone bead is not a
 #            parallel proposal). Empty stdout == no wave found.
-#   Exit   : always 0 — this is a DETECTOR, not a gate (loom's
-#            nudge-not-block design: blocks become bypass-magnets).
+#   Exit   : detector mode always exits 0, since this is a DETECTOR, not a
+#            gate (loom's nudge-not-block design: blocks become
+#            bypass-magnets). --check-actual exits 1 on overlap, 2 on usage.
 #
 # Usage:
 #   scripts/loom-fanout-detect            # uses live `bd`
