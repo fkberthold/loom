@@ -6,8 +6,6 @@ import sys
 from dataclasses import dataclass
 from typing import Optional
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
 EVENTS = ("PreToolUse", "PostToolUse", "SessionStart")
 TOOL_EVENTS = ("PreToolUse", "PostToolUse")
 REQUIRED = ("check", "event", "fail", "reason", "added")
@@ -43,22 +41,37 @@ class HeaderError(Exception):
         self.message = message
 
 
+def checks_dir():
+    """The plugin's checks folder, from CLAUDE_PLUGIN_ROOT or this file's place."""
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    if not root:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, "checks")
+
+
 def _read_header(path):
+    try:
+        with open(path, "r", errors="replace") as f:
+            return _header_fields(path, f)
+    except OSError as e:
+        raise HeaderError(path, "can't read: %s" % (e.strerror or e))
+
+
+def _header_fields(path, f):
     fields = {}
-    with open(path, "r", errors="replace") as f:
-        for i, line in enumerate(f):
-            line = line.rstrip("\n")
-            if i == 0 and line.startswith("#!"):
-                continue
-            m = re.match(r"^#\s*([A-Za-z_][\w-]*):\s?(.*)$", line)
-            if not m:
-                break
-            key = m.group(1)
-            if key not in KNOWN:
-                raise HeaderError(path, "unknown field: %s" % key)
-            if key in fields:
-                raise HeaderError(path, "field %s is given twice" % key)
-            fields[key] = m.group(2).strip()
+    for i, line in enumerate(f):
+        line = line.rstrip("\n")
+        if i == 0 and line.startswith("#!"):
+            continue
+        m = re.match(r"^#\s*([A-Za-z_][\w-]*):\s?(.*)$", line)
+        if not m:
+            break
+        key = m.group(1)
+        if key not in KNOWN:
+            raise HeaderError(path, "unknown field: %s" % key)
+        if key in fields:
+            raise HeaderError(path, "field %s is given twice" % key)
+        fields[key] = m.group(2).strip()
     return fields
 
 

@@ -9,6 +9,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from collections import namedtuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +24,7 @@ Result = namedtuple("Result", "kind text")
 
 SESSION_BUDGET = 9000
 CONTEXT_CAP = 9000
+CUT_MARK = "[cut]"
 
 DENY_MAIN = (
     "Loom check {name} blocked this. {line}\n"
@@ -38,10 +40,7 @@ CRASH_LINE = "Check {name} crashed. Ask the owner to look at the Loom log."
 
 
 def checks_dir():
-    root = os.environ.get("CLAUDE_PLUGIN_ROOT")
-    if not root:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(root, "checks")
+    return registry.checks_dir()
 
 
 def check_env(state, payload):
@@ -133,8 +132,34 @@ def _granted(st, payload, name):
         return False
 
 
+def _log_header_errors(st, errors):
+    """Log the check header errors once per change, not once per tool call.
+
+    A seen-file in the state dir holds the last set logged. A failure to read
+    or write it just means the errors get logged again."""
+    text = "\n".join(sorted(str(e) for e in errors))
+    seen = os.path.join(log.state_dir(st.repo_key), "header-errors")
+    if not errors and not os.path.exists(seen):
+        return
+    try:
+        with open(seen, encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
+    for e in errors:
+        _err(st.repo_key, "_header", e)
+    try:
+        os.makedirs(os.path.dirname(seen), exist_ok=True)
+        with open(seen, "w", encoding="utf-8") as f:
+            f.write(text)
+    except OSError:
+        pass
+
+
 def run_tool_event(event, payload, st):
-    checks, _errors = registry.load(checks_dir(), event)
+    checks, errors = registry.load(checks_dir(), event)
+    _log_header_errors(st, errors)
     todo, match_errors = [], {}
     for c in checks:
         try:
@@ -189,7 +214,10 @@ def run_tool_event(event, payload, st):
     _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
     if deny_name is None:
         if contexts:
-            return 0, _emit_context(event, "\n\n".join(contexts)[:CONTEXT_CAP]), ""
+            text = "\n\n".join(contexts)
+            if len(text) > CONTEXT_CAP:
+                text = text[:CONTEXT_CAP - len(CUT_MARK) - 1] + "\n" + CUT_MARK
+            return 0, _emit_context(event, text), ""
         return 0, "", ""
     if payload.get("agent_id"):
         full = DENY_WORKER.format(name=deny_name, line=deny_line)
@@ -201,11 +229,13 @@ def run_tool_event(event, payload, st):
 
 
 def _now_ms():
-    import time
-    return int(time.time() * 1000)
+    """A monotonic clock in ms, for check durations only."""
+    return int(time.monotonic() * 1000)
 
 
 def _pointer(path):
+    if path is None:
+        return "[cut, and the full text couldn't be saved. See the Loom log.]"
     return "[cut, full text in %s]" % path
 
 
@@ -246,18 +276,18 @@ def run_session_start(payload, st):
     if texts:
         for name, text in texts:
             p = os.path.join(sdir, name + ".txt")
-            saved[name] = p
             try:
                 os.makedirs(sdir, exist_ok=True)
                 with open(p, "w") as f:
                     f.write(text)
+                saved[name] = p
             except OSError as e:
                 _err(st.repo_key, "_dispatcher", "cannot save %s: %s" % (p, e))
     parts = [status.line(st, len(all_checks))]
     used = len(parts[0])
     cut = False
     for name, text in texts:
-        pointer = _pointer(saved[name])
+        pointer = _pointer(saved.get(name))
         room = SESSION_BUDGET - used - 2
         if not cut and len(text) <= room:
             piece = text

@@ -83,6 +83,15 @@ class RulesTest(unittest.TestCase):
     def test_slash_command_forms(self):
         self.assertEqual(rules.referenced_names("/a, `/b` and\n/c"), {"a", "b", "c"})
 
+    def test_plugin_root_without_value_is_usage(self):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = rules.main(["rules.py", "assemble", "--plugin-root"])
+        self.assertEqual(rc, 2)
+        self.assertIn("usage", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

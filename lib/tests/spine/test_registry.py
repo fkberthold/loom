@@ -248,6 +248,46 @@ class RegistryTest(unittest.TestCase):
     def test_unknown_key_rejected(self):
         self.header_error("# fail: open", "# fail: open\n# colour: red", "colour")
 
+    def test_bad_regex_rejected(self):
+        self.header_error("# tools: Bash", "# tools: Ba(sh", "tools")
+        self.header_error("# fail: open", "# match: command a(b\n# fail: open",
+                          "match")
+
+    def test_tools_must_match_whole_name(self):
+        c = registry.parse_header(os.path.join(FIXTURES, "10-fixture-deny.sh"))
+        self.assertIsNotNone(c.tools)
+        self.assertFalse(c.tools.fullmatch("BashOutput"))
+        self.assertFalse(registry.matches(c, {
+            "tool_name": "BashOutput", "tool_input": {"command": "x"}}, "/"))
+
+    def test_unreadable_check_is_header_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write_check(d, "10-x.sh", VALID.format(name="x"))
+            write_check(d, "11-y.sh", VALID.format(name="y"))
+            os.chmod(p, 0o111)
+            try:
+                checks, errors = registry.load(d, "PreToolUse")
+            finally:
+                os.chmod(p, 0o755)
+            self.assertEqual([c.name for c in checks], ["y"])
+            self.assertEqual(len(errors), 1)
+            self.assertIn("can't read", errors[0].message)
+
+    def test_read_error_without_strerror(self):
+        def boom(*a, **k):
+            raise OSError("odd failure")
+        registry.open = boom
+        self.addCleanup(delattr, registry, "open")
+        with self.assertRaises(registry.HeaderError) as cm:
+            registry._read_header("/x/10-x.sh")
+        self.assertEqual(cm.exception.message, "can't read: odd failure")
+
+    def test_checks_dir_is_shared(self):
+        import dispatch
+        import exceptions
+        self.assertEqual(dispatch.checks_dir(), registry.checks_dir())
+        self.assertEqual(exceptions._checks_dir(), registry.checks_dir())
+
     def test_target_forms(self):
         self.assertEqual(registry.target({
             "tool_name": "Bash", "tool_input": {"command": "  ls -l \n"}}),

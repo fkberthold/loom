@@ -156,6 +156,67 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(_read(self.path), start)
         self.assertFalse(os.path.exists(wf))
 
+    def _mangle(self, wf, key, bad):
+        data = _read(wf)
+        data["loom_added"][key] = bad
+        _write(wf, data)
+
+    def _quiet(self, fn, *args):
+        import contextlib
+        import io
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            fn(*args)
+        return err.getvalue()
+
+    def test_mangled_entry_keeps_keys_the_user_set_before_adopt(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        loom_market = settings.MARKETS["loom"]
+        start = {"enabledPlugins": {"loom@loom": True},
+                 "extraKnownMarketplaces": {"loom": loom_market}}
+        for bad in (None, "loom@loom", 7, {"a": 1}):
+            for key in ("enabledPlugins", "extraKnownMarketplaces"):
+                _write(self.path, start)
+                if os.path.exists(wf):
+                    os.remove(wf)
+                settings.adopt_project(self.path, wf)
+                self._mangle(wf, key, bad)
+                err = self._quiet(settings.unadopt_project, self.path, wf)
+                got = _read(self.path)
+                self.assertTrue(got["enabledPlugins"].get("loom@loom"), (bad, key))
+                self.assertEqual(got["extraKnownMarketplaces"].get("loom"),
+                                 loom_market, (bad, key))
+                self.assertIn("loom_added." + key, err)
+                self.assertEqual(len(err.strip().splitlines()), 1, err)
+
+    def test_mangled_entry_puts_back_replaced_values(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        start = {"enabledPlugins": {"loom@loom": False, "other@x": True}}
+        _write(self.path, start)
+        settings.adopt_project(self.path, wf)
+        self._mangle(wf, "enabledPlugins", None)
+        self._quiet(settings.unadopt_project, self.path, wf)
+        got = _read(self.path)["enabledPlugins"]
+        self.assertIs(got["loom@loom"], False)
+        self.assertIs(got["other@x"], True)
+        _write(self.path, start)
+        if os.path.exists(wf):
+            os.remove(wf)
+        settings.guest_project(self.path, wf, {"active": True})
+        self._mangle(wf, "enabledPlugins", "loom@loom")
+        err = self._quiet(settings.unguest_project, self.path, wf)
+        self.assertIs(_read(self.path)["enabledPlugins"]["loom@loom"], False)
+        self.assertIn("loom_added.enabledPlugins", err)
+
+    def test_missing_record_still_removes_loom_keys(self):
+        wf = os.path.join(self.dir, "workflow.json")
+        plugs = {"other@x": True, **{i: True for i in settings.PLUGIN_IDS}}
+        _write(self.path, {"enabledPlugins": plugs,
+                           "extraKnownMarketplaces": dict(settings.MARKETS)})
+        _write(wf, {"state": "adopted"})
+        settings.unadopt_project(self.path, wf)
+        self.assertEqual(_read(self.path), {"enabledPlugins": {"other@x": True}})
+
 
 if __name__ == "__main__":
     unittest.main()

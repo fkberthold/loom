@@ -78,6 +78,13 @@ class ExceptionsTest(unittest.TestCase):
         self.deny()
         self.assertIsNone(self.grant())
 
+    def test_no_grant_for_another_sessions_deny(self):
+        self.deny(session="s2")
+        exc.add(KEY, "c1", TARGET, "s2")
+        self.owner_after()
+        self.assertIsNone(self.grant(session="s1"))
+        self.assertIsNotNone(self.grant(session="s2"))
+
     def test_no_grant_without_previous_deny(self):
         exc.add(KEY, "c1", TARGET, "s1")
         self.owner_after()

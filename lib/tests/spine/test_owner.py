@@ -80,6 +80,38 @@ class OwnerTest(unittest.TestCase):
         self.assertFalse(owner.owner_said(self.p, "go", "2026-11-27T10:05:00Z"))
         self.assertTrue(owner.owner_said(self.p, "go", None))
 
+    def test_unparseable_after_never_matches(self):
+        write_transcript(self.p, [human("go")])
+        for after in ("garbage", "", "2026-13-40T99:00:00Z"):
+            self.assertFalse(owner.owner_said(self.p, "go", after), after)
+
+    def test_after_is_strict(self):
+        write_transcript(self.p, [human("go", ts="2026-11-27T10:10:00.000Z")])
+        self.assertFalse(owner.owner_said(self.p, "go", "2026-11-27T10:10:00Z"))
+        self.assertTrue(owner.owner_said(self.p, "go", "2026-11-27T10:09:59.999Z"))
+
+    def test_after_with_numeric_offset(self):
+        write_transcript(self.p, [human("go", ts="2026-11-27T10:10:00.000Z")])
+        # 11:05+01:00 is 10:05Z, before the entry.
+        self.assertTrue(owner.owner_said(self.p, "go", "2026-11-27T11:05:00+01:00"))
+        # 11:15+01:00 is 10:15Z, after the entry.
+        self.assertFalse(owner.owner_said(self.p, "go", "2026-11-27T11:15:00+01:00"))
+
+    def test_tool_use_result_alone_does_not_count(self):
+        write_transcript(self.p, [human("yes, run it", toolUseResult={"x": 1})])
+        self.assertFalse(owner.owner_said(self.p, "yes, run it", None))
+
+    def test_on_date_with_after(self):
+        ts = "2026-11-27T12:00:00.000Z"
+        write_transcript(self.p, [human("go", ts=ts)])
+        day = owner._local_date(owner.parse_ts(ts))
+        self.assertTrue(owner.owner_said(
+            self.p, "go", "2026-11-27T11:00:00Z", on_date=day))
+        self.assertFalse(owner.owner_said(
+            self.p, "go", "2026-11-27T13:00:00Z", on_date=day))
+        self.assertFalse(owner.owner_said(
+            self.p, "go", "2026-11-27T11:00:00Z", on_date="1999-01-01"))
+
     def test_pasted_content_counts(self):
         write_transcript(self.p, [human(
             'x <pasted_content id="1">ship   it\nnow</pasted_content>')])

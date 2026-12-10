@@ -96,6 +96,34 @@ class GenerateTest(unittest.TestCase):
         self.assertTrue(r.stdout.strip())
         self.assertEqual(r.stderr, "")
 
+    def test_multi_line_text_stays_one_bullet(self):
+        rec = copy.deepcopy(valid())
+        first = next(it for it in rec["requirements"] if generate._bound(it))
+        first["text"] = "The MEMORY HUB shall\nkeep one copy."
+        term = next(t for t in rec["glossary"] if t.get("status") == "active")
+        term["definition"] = "One line\nand another."
+        out = generate.render(rec)
+        self.assertIn("): The MEMORY HUB shall keep one copy.", out)
+        self.assertIn(": One line and another.", out)
+        self.assertNotIn("\nkeep one copy.", out)
+        self.assertNotIn("\nand another.", out)
+
+    def test_cli_bad_bytes_and_unwritable_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "bad.yaml")
+            with open(bad, "wb") as f:
+                f.write(b"project: \xff\xfe\n")
+            r = subprocess.run([sys.executable, "-I", GEN, bad], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(len(r.stdout.strip().splitlines()), 1, r.stdout)
+            self.assertEqual(r.stderr, "")
+            out = os.path.join(d, "no", "such", "r.md")
+            r = subprocess.run([sys.executable, "-I", GEN, os.path.join(FIX, "valid.yaml"),
+                                "--out", out], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertEqual(len(r.stdout.strip().splitlines()), 1, r.stdout)
+            self.assertEqual(r.stderr, "")
+
 
 class RulesFlagTest(unittest.TestCase):
     def run_check(self, *args):
@@ -123,7 +151,8 @@ class RulesFlagTest(unittest.TestCase):
     def test_empty_rules_path_fails(self):
         r = self.run_check("--rules", "")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("can't read rules file", r.stdout)
+        self.assertIn("--rules needs a path", r.stdout)
+        self.assertNotIn("file :", r.stdout)
         self.assertEqual(r.stderr, "")
 
     def test_rules_without_value_fails(self):

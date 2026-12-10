@@ -110,6 +110,25 @@ def _rec_map(rec, key):
     return v if isinstance(v, dict) else {}
 
 
+def _added(wf, key, default):
+    """The names workflow.json WF says Loom added under KEY.
+
+    With no record at all, this falls back to DEFAULT, every key Loom could
+    have added. A record without KEY means Loom added nothing there. A KEY
+    entry that isn't a list is hand-mangled. Then only the names in
+    loom_replaced[KEY] are sure to be Loom's, so off removes just those, and
+    a key the user set before adopt stays."""
+    rec = wf.get("loom_added")
+    if not isinstance(rec, dict):
+        return list(default)
+    v = rec.get(key, [])
+    if not isinstance(v, list):
+        sys.stderr.write("loom_added.%s in workflow.json isn't a list, so off "
+                         "removed only the keys Loom replaced.\n" % key)
+        return list(_rec_map(_rec_map(wf, "loom_replaced"), key))
+    return [k for k in v if isinstance(k, str)]
+
+
 def _restore(sold, rec, key, names):
     """Removes NAMES from the KEY map, putting back any value loom_replaced holds."""
     old = _rec_map(_rec_map(rec, "loom_replaced"), key)
@@ -159,12 +178,8 @@ def unadopt_project(settings_path, wf_path):
     """Remove what adopt added. With no record, remove all of Loom's keys."""
     sold = _load(settings_path)
     wold = _load(wf_path)
-    rec = wold.get("loom_added")
-    if isinstance(rec, dict):
-        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
-        marks = [k for k in rec.get("extraKnownMarketplaces", []) if isinstance(k, str)]
-    else:
-        plugs, marks = list(PLUGIN_IDS), list(MARKETS)
+    plugs = _added(wold, "enabledPlugins", PLUGIN_IDS)
+    marks = _added(wold, "extraKnownMarketplaces", MARKETS)
     snew = _restore(sold, wold, "enabledPlugins", plugs)
     snew = _restore(snew, wold, "extraKnownMarketplaces", marks)
     _save(settings_path, sold, snew)
@@ -197,11 +212,7 @@ def guest_project(settings_path, wf_path, guest):
 def unguest_project(settings_path, wf_path):
     """Remove what guest added. With no record, remove all of Loom's plugin keys."""
     sold, wold = _load(settings_path), _load(wf_path)
-    rec = wold.get("loom_added")
-    if isinstance(rec, dict):
-        plugs = [k for k in rec.get("enabledPlugins", []) if isinstance(k, str)]
-    else:
-        plugs = list(PLUGIN_IDS)
+    plugs = _added(wold, "enabledPlugins", PLUGIN_IDS)
     _save(settings_path, sold, _restore(sold, wold, "enabledPlugins", plugs))
     new = json.loads(json.dumps(wold))
     new.pop("guest", None)

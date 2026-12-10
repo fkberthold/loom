@@ -23,9 +23,15 @@ def _bound(it):
     return it.get("status") == "active" and it.get("source") in ("owner", "agreed")
 
 
+def _one_line(value):
+    """Text with a line break would split its bullet, so join the lines."""
+    text = str(value)
+    return " ".join(text.split()) if "\n" in text or "\r" in text else text
+
+
 def _line(it, depth):
     kind = f"{it.get('type')}, {it.get('source')}"
-    return f"{'  ' * depth}- {it.get('id')}@{it.get('rev')} ({kind}): {it.get('text')}"
+    return f"{'  ' * depth}- {it.get('id')}@{it.get('rev')} ({kind}): {_one_line(it.get('text'))}"
 
 
 def render(rec):
@@ -45,7 +51,7 @@ def render(rec):
     out += ["## Glossary", ""]
     for t in rec.get("glossary") or []:
         if t.get("status") == "active":
-            out.append(f"- **{t['term']}**: {t.get('definition')}")
+            out.append(f"- **{t['term']}**: {_one_line(t.get('definition'))}")
     out += ["", "## Active requirements", ""]
     seen = set()
 

@@ -118,6 +118,9 @@ mkdir -p secret-notes && echo x > secret-notes/n.md && git add -f secret-notes/n
 commit_rc -m "Add notes"
 check "exclude block pattern refused" '[ $RC -ne 0 ] && echo "$ERR" | grep -q "secret-notes/n.md"'
 git restore --staged secret-notes/n.md
+echo x > ':!odd' && git add -- ':(literal):!odd'
+commit_rc -m "Add odd name"
+check "pathspec-looking name passes the exclude check" '[ $RC -eq 0 ]'
 
 echo "==> host_beads_allowed"
 newrepo host guest host
@@ -212,6 +215,9 @@ echo z > z.txt && git add z.txt
 commit_rc -m "Add z"
 check "adopted commit allowed" '[ $RC -eq 0 ]'
 
+echo "==> realpath_of_empty_fails"
+check "empty path doesn't resolve to the cwd" '! _githooks_realpath "" > /dev/null'
+
 echo "==> exclude_block_round_trip"
 newrepo excl guest
 printf '# mine\nlocal-thing\n' > .git/info/exclude
@@ -229,6 +235,12 @@ check "remove restores original" 'cmp -s "$R/.git/info/exclude" "$TMP/exclude-or
 printf '# BEGIN LOOM old style\nold/\n# END LOOM\n' >> "$R/.git/info/exclude"
 exclude_add 'new/' > /dev/null
 check "old block merged not duplicated" '[ "$(grep -c "^# BEGIN LOOM" "$R/.git/info/exclude")" -eq 1 ] && exclude_patterns | grep -qx "old/" && exclude_patterns | grep -qx "new/"'
+printf '# mine\n# BEGIN LOOM stray\nkeep-me\n' > "$R/.git/info/exclude"
+check "unterminated BEGIN gives no patterns" '[ -z "$(exclude_patterns)" ]'
+exclude_remove
+check "remove keeps lines after an unterminated BEGIN" 'grep -qx "keep-me" "$R/.git/info/exclude" && grep -q "^# BEGIN LOOM stray" "$R/.git/info/exclude"'
+exclude_add 'new/' > /dev/null
+check "add keeps lines after an unterminated BEGIN" 'grep -qx "keep-me" "$R/.git/info/exclude" && exclude_patterns | grep -qx "new/" && ! exclude_patterns | grep -qx "keep-me"'
 cd "$R" || exit 1
 
 echo "==> loom CLI"

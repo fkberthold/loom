@@ -50,10 +50,12 @@ _githooks_outside_common() {
 }
 
 # _githooks_realpath PATH prints PATH resolved through symlinks. It fails when
-# python3 can't resolve it or prints nothing. python3 is already required, and
-# realpath -m isn't portable (BSD and busybox lack it).
+# PATH is empty, or python3 can't resolve it or prints nothing. python3 is
+# already required, and realpath -m isn't portable (BSD and busybox lack it).
 _githooks_realpath() {
   local out
+  # An empty path would resolve to the cwd.
+  [ -n "$1" ] || return 1
   out="$(python3 -I -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1" 2> /dev/null)" || return 1
   [ -n "$out" ] || return 1
   printf '%s\n' "$out"

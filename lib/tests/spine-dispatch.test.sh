@@ -158,9 +158,9 @@ sleep 1.1
 echo "{\"kind\":\"error\",\"check\":\"x\",\"error\":\"boom\",\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000Z)\"}" >> "$LOG"
 sleep 0.05
 run SessionStart "{\"cwd\":\"$REPO\",\"session_id\":\"s1\"}"
-check "1 hook errors in line" 'printf "%s" "$OUT" | grep -q "1 hook errors since the last session. Run loom-hook-report."'
+check "1 hook error in line" 'printf "%s" "$OUT" | grep -q "1 hook error since the last session. Run loom-hook-report."'
 run SessionStart "{\"cwd\":\"$REPO\",\"session_id\":\"s1\"}"
-check "marker rewritten, errors gone" '! printf "%s" "$OUT" | grep -q "hook errors since"'
+check "marker rewritten, errors gone" '! printf "%s" "$OUT" | grep -q "hook errors* since"'
 
 echo "guest_personal_env_file"
 setup guest off

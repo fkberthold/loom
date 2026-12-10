@@ -58,7 +58,8 @@ def _rules_drift(state):
     else:
         return None
     try:
-        with open(os.path.join(base, ".claude", "rules", "loom-process.md")) as f:
+        with open(os.path.join(base, ".claude", "rules", "loom-process.md"),
+                  encoding="utf-8") as f:
             have = f.read()
     except OSError:
         have = None
@@ -145,7 +146,8 @@ def issues(state):
         out.append(noyq)
     n = _error_count(state)
     if n:
-        out.append("%d hook errors since the last session. Run loom-hook-report." % n)
+        out.append("%d hook %s since the last session. Run loom-hook-report."
+                   % (n, "error" if n == 1 else "errors"))
     try:
         out.extend(report.nudges(list(log.read(state.repo_key) or ()), time.time()))
     except Exception:

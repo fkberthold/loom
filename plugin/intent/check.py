@@ -278,7 +278,7 @@ def main(argv):
     rules = None
     if "--rules" in args:
         i = args.index("--rules")
-        if i + 1 >= len(args):
+        if i + 1 >= len(args) or not args[i + 1]:
             print("check.py: --rules needs a path")
             return 1
         rules = args[i + 1]

@@ -10,10 +10,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import check  # noqa: E402
-import generate  # noqa: E402
-import record  # noqa: E402
-
 RECORD = ".claude/requirements.yaml"
 RULES = ".claude/rules/requirements.md"
 
@@ -28,7 +24,20 @@ def _staged(path):
 
 
 def run():
-    names = _git("diff", "--cached", "--name-only").stdout.decode("utf-8", "replace").split("\n")
+    # The imports live here, inside the backstop, so a broken sibling module
+    # refuses the commit with one line instead of a traceback.
+    import check
+    import generate
+    import record
+    diff = _git("diff", "--cached", "--name-only")
+    if diff.returncode != 0:
+        # Without the staged list nothing can say the record is untouched.
+        if os.path.exists(RECORD):
+            print("Loom couldn't list the staged files, so it can't check "
+                  + RECORD + ".", file=sys.stderr)
+            return 1
+        return 0
+    names = diff.stdout.decode("utf-8", "replace").split("\n")
     if RECORD not in names and RULES not in names:
         return 0
     data = _staged(RECORD)
