@@ -17,10 +17,9 @@
 #   - ABSENT  (not loom-managed)   -> info_exclude_add(<artifact set>)
 #   - PRESENT (managed OR guest)   -> NO-OP
 #
-# Why ADD-only (no self-heal remove): bd-worktree-preseed.sh and `loom guest`
-# both write a # BEGIN LOOM block that info_exclude_remove matches on a loose
-# prefix, so a blanket remove would clobber the preseed .beads/issues.jsonl
-# exclusion and re-open the loom-x4m data-loss bug. "Present -> no-op" also
+# Why ADD-only (no self-heal remove): `loom guest` writes a # BEGIN LOOM
+# block that info_exclude_remove matches on a loose prefix, so a blanket
+# remove would clobber it. "Present -> no-op" also
 # covers guest mode (`loom guest` owns its own block) with no special case, and
 # a shared repo typically wants loom artifacts hidden even after a mode is
 # picked. Un-hiding for a repo becoming genuinely loom-owned is the explicit

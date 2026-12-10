@@ -15,8 +15,8 @@
 #   1. Refuses to run in the main working tree (use `git rebase`
 #      directly there — no WIP loss risk).
 #   2. Snapshots `git ls-files --others --exclude-standard` to a
-#      tmpdir, excluding `.beads/embeddeddolt/` (covered by the
-#      bd-worktree-preseed hook's self-heal).
+#      tmpdir, excluding `.beads/embeddeddolt/` (bd 1.3.0 shares
+#      the main database, so a worktree holds nothing there).
 #   3. Runs `git rebase <args>`.
 #   4. Restores snapshotted files. If a snapshotted path now
 #      contains different content (rebase brought in a colliding

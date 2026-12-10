@@ -30,10 +30,11 @@ state — on every operation that touches it.
 | `hooks/post-rewrite.sh` | `git rebase`, `git commit --amend` | loom-yjo |
 | `install.sh` wiring | activates both in the repo's `.git/config` + `.git/hooks/` | loom-4um / loom-yjo |
 
-All three are orthogonal and share no runtime state — dolt is the source
-of truth across all of them. They compose with the worktree-side
-protection `hooks/bd-worktree-preseed.sh` (loom-x4m), which seeds a fresh
-worktree's empty dolt before its first write-class bd call.
+All three are orthogonal and share no runtime state. Dolt is the source
+of truth across all of them. Worktrees need no protection of their own,
+because bd 1.3.0 resolves a linked worktree to the main checkout's
+database. The `bd-worktree-preseed.sh` hook (loom-x4m) that once seeded
+an empty worktree dolt was retired in loom-27ft.5.
 
 ## Merge driver — `scripts/bd-merge-driver.sh` (loom-4um)
 
@@ -136,7 +137,7 @@ During parallel-worker dispatch + central integration, `.beads/issues.jsonl`
 in MAIN's working tree has been observed going **dirty without central
 having run a bd write** — `issues.jsonl` gets re-exported even when dolt
 state is unchanged, and parallel-worker bd activity plus the
-worktree-preseed / post-rewrite hooks churn the shared file. A dirty
+post-rewrite hook churns the shared file. A dirty
 `issues.jsonl` makes `git merge --no-ff <worker>` abort with the
 working-tree-dirty pre-merge check ("Please commit your changes or stash
 them before you merge. Aborting") — not a content conflict.
@@ -164,7 +165,6 @@ chain merge `&&` close).
 
 - Merge driver — loom-4um (bd-state auto-merge protection)
 - post-rewrite hook — loom-yjo (follow-up to loom-4um, covers rebase/amend)
-- Worktree-side companion — loom-x4m
-  ([bd-worktree-preseed](bd-worktree-preseed.md))
+- Worktree-side companion (loom-x4m, hook retired in loom-27ft.5)
 - Worktree-export-to-root precedent — loom-22h
 - Open hazard (main-side dirty-tree analogue) — loom-n1sk (P1, open)

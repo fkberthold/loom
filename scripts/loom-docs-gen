@@ -93,7 +93,6 @@ curated_page() {
     skills:upstream-a-bead|commands:upstream-a-bead)     echo "upstream-a-bead.md" ;;
     hooks:constitution-enforce)     echo "constitution-enforce-hook.md" ;;
     hooks:main-checkout-edit-guard) echo "main-checkout-edit-guard.md" ;;
-    hooks:bd-worktree-preseed)      echo "bd-worktree-preseed.md" ;;
     hooks:bd-remember-guest-guard)  echo "bd-remember-guest-guard.md" ;;
     hooks:pytest-tempdir-prune)     echo "pytest-tempdir-prune.md" ;;
     hooks:edit-after-failure-guard) echo "hooks/edit-after-failure-guard.md" ;;

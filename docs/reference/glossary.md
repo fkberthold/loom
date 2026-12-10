@@ -28,10 +28,9 @@ A beads issue (`bd` CLI tracker).
 The property that `.beads/issues.jsonl` always matches the
 authoritative dolt store, even across history-rewriting git
 operations. Loom maintains it with a layered defense: the
-`scripts/bd-merge-driver.sh` merge driver (`git merge`, loom-4um),
-the `post-rewrite.sh` git hook (rebase / amend, loom-yjo), and the
-`bd-worktree-preseed.sh` PreToolUse hook (fresh-worktree first
-write, loom-x4m). Dolt is the source of truth across all three.
+`scripts/bd-merge-driver.sh` merge driver (`git merge`, loom-4um)
+and the `post-rewrite.sh` git hook (rebase / amend, loom-yjo). Dolt is
+the source of truth for both.
 
 ## Closet
 

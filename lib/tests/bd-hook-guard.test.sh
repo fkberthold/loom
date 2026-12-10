@@ -21,9 +21,8 @@
 # top-level fail-open would disable their non-bd protection when bd is
 # absent. Part B below is the guard-rail that pins this.
 #
-# The three purely-bd hooks under test:
+# The purely-bd hooks under test:
 #   hooks/post-rewrite.sh          (post-rewrite: re-export from dolt)
-#   hooks/bd-worktree-preseed.sh   (PreToolUse bd matcher: seed dolt)
 #   plugin/checks/45-git-push-bd-sync.py (PreToolUse git push: bd-state nudge,
 #                                  a spine check since loom-27ft.2)
 #
@@ -117,18 +116,7 @@ else
 fi
 rm -rf "$WORK"
 
-# --- A3. bd-worktree-preseed.sh --------------------------------------
-# PreToolUse payload for a write-class bd command. Without bd on PATH
-# the guard must short-circuit (exit 0) before any import/config work.
-PRESEED_INPUT='{"tool_name":"Bash","tool_input":{"command":"bd update loom-x --claim"}}'
-out=$(run_bdless "$HOOKS/bd-worktree-preseed.sh" "$PRESEED_INPUT"); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "bd-worktree-preseed: exits 0 without bd"
-else
-  fail "bd-worktree-preseed: rc=$rc (expected 0)" "$out"
-fi
-
-# --- A4. git-push-bd-sync check --------------------------------------
+# --- A3. git-push-bd-sync check --------------------------------------
 # PreToolUse payload for a git push from an adopted repo whose .beads/ is
 # dirty. With bd present the check would advise. Without bd there is
 # nothing to sync, so it must exit 0 and emit NO advisory.
@@ -171,10 +159,10 @@ rm -rf "$PUSHREPO"
 #
 # Behavioral checks above are necessary but the guard could in
 # principle pass them via late checks; pin that the canonical
-# top-of-file guard line actually exists in each of the three hooks.
+# top-of-file guard line actually exists in each purely-bd hook.
 
 echo "==> Part A': canonical 'command -v bd' guard present in each purely-bd hook"
-for h in post-rewrite bd-worktree-preseed; do
+for h in post-rewrite; do
   if grep -qE 'command -v (bd|"\$\{?BD_BIN)' "$HOOKS/$h.sh"; then
     pass "$h.sh carries a command -v bd fail-open guard"
   else

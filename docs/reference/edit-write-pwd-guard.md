@@ -26,7 +26,7 @@ Closes loom-ymc. An agent dispatched with `Agent({isolation: "worktree"})` write
 - **Mode 2, cwd drift.** The agent operates on MAIN on purpose while its cwd is still the worktree. The check catches the absolute target.
 - **Mode 4, relative path surprise.** A relative path resolves outside the worktree through a symlink or `../`. The check resolves it with `realpath` first.
 
-Mode 3 (bd state loss on auto-merge) is out of scope. The bd-worktree-preseed hook covers it.
+Mode 3 (bd state loss on auto-merge) is out of scope. bd 1.3.0 shares the main database with every worktree, so the mode no longer arises.
 
 ## What the check does
 

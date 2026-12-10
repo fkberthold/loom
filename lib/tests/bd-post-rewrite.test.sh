@@ -9,9 +9,8 @@
 # delta if it diverges from HEAD — so jsonl-in-HEAD always matches
 # dolt.
 #
-# Composes orthogonally with bd-merge-driver (loom-4um) and bd-
-# worktree-preseed (loom-x4m). Dolt is the source of truth across
-# all three.
+# Composes orthogonally with bd-merge-driver (loom-4um). Dolt is the
+# source of truth for both.
 #
 # Run:  bash lib/tests/bd-post-rewrite.test.sh
 

@@ -13,9 +13,8 @@
 # re-export'` — this hook automates that, scoped to the operations
 # git defines for the `post-rewrite` event.
 #
-# Composes orthogonally with bd-merge-driver (loom-4um) and bd-
-# worktree-preseed (loom-x4m). Dolt is the source of truth across
-# all three.
+# Composes orthogonally with bd-merge-driver (loom-4um). Dolt is the
+# source of truth for both.
 #
 # Invocation: git invokes the hook as `post-rewrite <command>`,
 # where <command> is `rebase` or `amend`. Stdin carries a list of

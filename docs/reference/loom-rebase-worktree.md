@@ -41,8 +41,8 @@ loom-rebase-worktree main
    `git rev-parse --git-common-dir` vs `--show-toplevel`. Use plain
    `git rebase` there — no WIP loss risk in the main tree.
 2. **Snapshots untracked files** to `$(mktemp -d)`, excluding
-   `.beads/embeddeddolt/*` (the bd-worktree-preseed hook's
-   self-heal already covers that path).
+   `.beads/embeddeddolt/*` (bd 1.3.0 shares the main
+   database with worktrees, so that path holds nothing to save).
 3. **Pre-detects collisions**: for each WIP path, checks if
    that path exists at `<upstream-ref>` via
    `git cat-file -e <ref>:<path>`. Colliding files are saved as
@@ -70,7 +70,7 @@ loom-rebase-worktree main
 | WIP file at path `X`, upstream has no `X` | Restored as-is |
 | WIP file at `X`, upstream has different `X` | Incoming `X` wins; WIP saved as `X.wip` (pre-collision) |
 | WIP file at `X`, vanilla rebase preserves it | No-op (snapshot matches existing) |
-| WIP under `.beads/embeddeddolt/` | Skipped — bd-worktree-preseed handles |
+| WIP under `.beads/embeddeddolt/` | Skipped, bd shares the main database |
 
 ## Files
 

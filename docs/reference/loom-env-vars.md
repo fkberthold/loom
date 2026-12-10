@@ -111,7 +111,6 @@ hook offers one.
 
 | Env var | Disables | Reference |
 |---|---|---|
-| `LOOM_BD_WORKTREE_PRESEED_SKIP` | `bd-worktree-preseed.sh` — fresh-worktree dolt preseed | [bd-worktree-preseed](bd-worktree-preseed.md) |
 | `LOOM_DISPATCH_NUDGE_SKIP` | `dispatch-nudge.sh` — inline-vs-dispatch nudge (non-blocking) | [Hooks](hooks/index.md) |
 | `LOOM_EDIT_AFTER_FAILURE_GUARD_SKIP` | `edit-after-failure-guard.sh` — post-failure source-edit block | [edit-after-failure-guard](hooks/edit-after-failure-guard.md) |
 | `LOOM_BD_PRECLOSE_STRICT_SKIP` | `bd-preflight-docs-strict.sh` — `mkdocs build --strict` at `bd close`/`bd preflight` | [bd-preflight-docs-strict](hooks/bd-preflight-docs-strict.md) |
