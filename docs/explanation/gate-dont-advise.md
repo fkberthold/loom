@@ -91,11 +91,13 @@ invariant.
 
 ## Mutation-check your prose pin
 
-A gate that can't fail is an advisory check wearing a gate's clothes. It's worse than an advisory one, because the green gets read as evidence. Tests that pin prose (a skill, a command, an agent definition) hit this often. Three shapes keep a test green after the contract it names is deleted:
+A gate that can't fail is an advisory check wearing a gate's clothes. It's worse than an advisory one, because the green gets read as evidence. Tests that pin prose (a skill, a command, an agent definition) hit this often. Three shapes keep a test green after the contract it names is deleted.
 
-- **Loose alternation.** A pattern like `scaffold.*templates/scripts` or `a|b|c` still matches the prose around the contract, so deleting the contract changes nothing.
-- **A harness that embeds a copy of the thing under test.** The copy agrees with itself while the real file moves. Run the real file instead. For a markdown command, pull its bash fences out and run those.
-- **No assertion at all.** Check that some test fails when you remove each contract you care about.
+The first is a loose alternation. A pattern like `scaffold.*templates/scripts` or `a|b|c` still matches the prose around the contract, so deleting the contract changes nothing.
+
+The second is a harness that embeds a copy of the thing under test. The copy agrees with itself while the real file moves. Run the real file instead. For a markdown command, pull its bash fences out and run those.
+
+The third is no assertion at all. Check that some test fails when you remove each contract you care about.
 
 Before you commit a prose-pinning test, delete the pinned text from a temp copy of the file and run the test against that copy. It must fail. Then restore. Pin a phrase that only the contract carries, and flatten line wraps before you match so a wrapped sentence still pins.
 

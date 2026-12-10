@@ -65,9 +65,19 @@ run_gc() {
   local loom_home="$1"
   local bd_dir="$2"
   local cmd_file="${CMD_FILE_OVERRIDE:-$LOOM_ROOT/commands/loom-upstream-gc.md}"
-  local body
+  local body fake_home rc
+  # The command body does rm -rf. With an empty LOOM_HOME it would
+  # default to $HOME/.loom, so refuse that and point HOME at a temp dir.
+  if [ -z "$loom_home" ] || [ ! -d "$loom_home" ]; then
+    echo "run_gc: refusing, loom_home must be an existing directory" >&2
+    return 2
+  fi
   body=$(awk '/^```bash$/{f=1;next} /^```$/{f=0;next} f' "$cmd_file")
-  PATH="$bd_dir:$PATH" LOOM_HOME="$loom_home" BODY="$body" bash -c 'set -o pipefail; eval "$BODY"'
+  fake_home=$(mktemp -d)
+  HOME="$fake_home" PATH="$bd_dir:$PATH" LOOM_HOME="$loom_home" BODY="$body" bash -c 'set -o pipefail; eval "$BODY"'
+  rc=$?
+  rm -rf "$fake_home"
+  return $rc
 }
 
 # Count lines in $1 that start (after indent) with $2.
@@ -351,6 +361,38 @@ else
 fi
 
 rm -rf "$LOOM_HOME" "$BD_DIR"
+
+# -------------------------------------------------------------------
+# 6. Mutation check: run_gc follows the real command body (loom-8lto).
+# Force gate 2 false in a copy of the command. The watch-blocked clone
+# must now be pruned, so the gate-2 expectation fails against the copy.
+# -------------------------------------------------------------------
+
+echo "==> 6. run_gc runs the command body (mutated gate 2 is detected)"
+
+MUT_CMD=$(mktemp)
+sed 's/grep -Fxq "\$rel"/false/' "$LOOM_ROOT/commands/loom-upstream-gc.md" > "$MUT_CMD"
+LOOM_HOME=$(mk_loom_home)
+mk_clone_repo "$LOOM_HOME/upstream/obra/superpowers" clean
+WATCH_JSON='[{"id":"foo-001","title":"watch upstream obra/superpowers#42","description":"https://github.com/obra/superpowers/pull/42"}]'
+BD_DIR=$(mk_bd_stub "$WATCH_JSON")
+
+out=$(CMD_FILE_OVERRIDE="$MUT_CMD" run_gc "$LOOM_HOME" "$BD_DIR" 2>&1); rc=$?
+
+if [ ! -d "$LOOM_HOME/upstream/obra/superpowers" ]; then
+  pass "mutated command prunes the watch-referenced clone (gate-2 pin would fail)"
+else
+  fail "mutated command still preserved the clone, so run_gc ignores the command body" "$out"
+fi
+
+out=$(run_gc "" "$BD_DIR" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "run_gc refuses an empty loom_home"
+else
+  fail "run_gc accepted an empty loom_home (rc=$rc)" "$out"
+fi
+
+rm -rf "$LOOM_HOME" "$BD_DIR" "$MUT_CMD"
 
 # -------------------------------------------------------------------
 # Summary

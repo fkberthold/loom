@@ -384,7 +384,7 @@ assert_contains "onboarder: go.mod heuristic" \
 # Onboarder is read-only — detection only, the skill owns the write +
 # per-field confirm + MemPalace mirror.
 assert_flat "onboarder stays read-only (reports fingerprint, skill writes)" \
-  "$AGENT_FILE" 'Read-only . you report the detected fingerprint'
+  "$AGENT_FILE" 'Read-only .{1,4} you report the detected fingerprint'
 
 # =====================================================================
 # Summary
