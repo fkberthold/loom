@@ -7,10 +7,12 @@
 # added: 2026-11-29, intent layer phase 1 (loom-ypqm)
 """Deny agent writes to Loom's own state files.
 
-This check is fail closed and runs on every Edit, Write, MultiEdit and Bash
-call, so a crash here denies all of them. Every path that can't prove a
-violation allows instead. The caller is the dispatcher, which only needs the
-exit code and one stderr line.
+This check is declared fail closed and runs on every Edit, Write, MultiEdit
+and Bash call. An exception inside the scan is caught in main() and allows, so
+a bug here can't block all work. Only a crash outside that, like a failed
+interpreter start, counts as a crash to the dispatcher, which then denies.
+Every path that can't prove a violation allows. The caller is the dispatcher,
+which only needs the exit code and one stderr line.
 
 Bash is read with shell quoting rules (plugin/spine/shellwords.py), so quoted
 prose and heredoc bodies aren't commands. A command it can't read that way,
@@ -53,6 +55,11 @@ WRAPPERS = {
     "timeout": ("sk", ("--signal", "--kill-after")),
     "time": ("", ()),
 }
+REMOVERS = ("rm", "unlink", "shred", "mv")
+XARGS_SHORT = "IndELPsaJ"
+XARGS_LONG = ("--max-args", "--max-procs", "--delimiter", "--arg-file",
+              "--max-lines", "--eof", "--replace", "--max-chars")
+FIND_EXEC = ("-exec", "-execdir", "-ok", "-okdir")
 MAX_TOKENS = 20000
 MAX_AWARE = 200000
 MAX_DEPTH = 8
@@ -215,10 +222,13 @@ def command_deny(guard, words, targets):
         return None
     cmd = os.path.basename(words[0])
     args = words[1:]
-    if cmd in ("rm", "mv"):
+    if cmd in REMOVERS:
         plain, dest = _plain(args)
         if cmd == "mv" and dest is None and plain:
             dest = plain.pop()
+        hit = extra_deny(remover_extra, guard, args, plain)
+        if hit:
+            return hit
         # Removing or moving a folder takes everything under it.
         for a in plain:
             hit = arg_path(guard, a)
@@ -229,6 +239,14 @@ def command_deny(guard, words, targets):
                 return TREE % hit
         if dest is not None:
             return dest_deny(guard, dest)
+    elif cmd == "ln":
+        plain, dest = _plain(args)
+        if dest is None and len(plain) >= 2:
+            dest = plain[-1]
+        if dest is not None:
+            return dest_deny(guard, dest)
+    elif cmd in ("find", "rsync", "xargs"):
+        return extra_deny(WHOLE[cmd], guard, args, None)
     elif cmd in WRITERS:
         for a in args:
             hit = arg_path(guard, a)
@@ -252,6 +270,153 @@ def command_deny(guard, words, targets):
                 hit = arg_path(guard, a)
                 if hit:
                     return WRITE % hit
+    return None
+
+
+def extra_deny(fn, guard, args, plain):
+    """Run one of the newer checks. A bug in it allows and leaves the older
+    rules in force, since this check is fail closed on every call."""
+    try:
+        return fn(guard, args, plain)
+    except Exception:
+        return None
+
+
+def feed_names(guard, tok):
+    """A protected file or folder, or a folder that holds one but sits below
+    HOME. A search root like ~ or / is too broad to count."""
+    hit = guard.protected(tok) or guard.root(tok)
+    if hit:
+        return hit
+    hit = guard.above(tok)
+    home = os.path.realpath(guard.raw_home) if guard.raw_home else ""
+    if hit and home and hit.startswith(home + "/"):
+        return hit
+    return None
+
+
+def remover_extra(guard, args, plain):
+    """rm, unlink, shred and mv on a command substitution that names state,
+    on a repo's .claude folder, or on one folder under ~/.claude/projects."""
+    recursive = any(a == "--recursive" or re.match(r"^-[A-Za-z]*[rR]", a)
+                    for a in args if a.startswith("-") and a != "--")
+    for a in plain:
+        a = a.strip("\"'")
+        p = guard.resolve(a)
+        if p is None and a.rstrip("/") == ".claude":
+            p = os.path.realpath(os.path.join(guard.cwd, ".claude"))
+        if p is None:
+            continue
+        if os.path.basename(p) == ".claude" and os.path.exists(p + "/workflow.json"):
+            return TREE % p
+        if recursive and guard.projects and p.startswith(guard.projects + "/") \
+                and "/" not in p[len(guard.projects) + 1:]:
+            return TREE % p
+    return None
+
+
+def find_deny(guard, args, _unused):
+    """find that deletes under a protected file or folder."""
+    kills = "-delete" in args
+    for j, a in enumerate(args):
+        if a in FIND_EXEC and j + 1 < len(args) and os.path.basename(args[j + 1]) in REMOVERS:
+            kills = True
+    if not kills:
+        return None
+    i = 0
+    while i < len(args) and (args[i] in ("-H", "-L", "-P") or args[i].startswith("-O")):
+        i += 1
+    while i < len(args) and not args[i].startswith("-") and args[i] not in ("(", "!", ")"):
+        t = args[i].strip("\"'")
+        hit = guard.protected(t) or guard.root(t)
+        if hit:
+            return TREE % hit
+        i += 1
+    return None
+
+
+def rsync_deny(guard, args, _unused):
+    """rsync into a protected path, or with --delete into a folder above one."""
+    plain, dest = _plain(args)
+    if dest is None and len(plain) >= 2:
+        dest = plain[-1]
+    if dest is None:
+        return None
+    hit = dest_deny(guard, dest)
+    if hit:
+        return hit
+    if any(a.startswith("--delete") for a in args):
+        hit = guard.above(dest.strip("\"'"))
+        if hit:
+            return TREE % hit
+    return None
+
+
+def xargs_inner(args):
+    """The command xargs runs, with its own flags skipped."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        a = args[i]
+        i += 1
+        if a == "--":
+            break
+        if a.startswith("--"):
+            if a in XARGS_LONG:
+                i += 1
+        elif _takes_value(a, XARGS_SHORT, ()):
+            i += 1
+    return args[i:]
+
+
+def xargs_deny(guard, args, _unused):
+    """xargs rm with a protected path on its own command line."""
+    inner = xargs_inner(args)
+    if inner and os.path.basename(inner[0]) in REMOVERS:
+        return command_deny(guard, inner, [])
+    return None
+
+
+WHOLE = {"find": find_deny, "rsync": rsync_deny, "xargs": xargs_deny}
+
+
+SUBST_ARG = re.compile(r"\b(?:rm|unlink|shred|mv)\b[^;&|\n]*?(?:\$\(|`)([^)`\n]*)")
+
+
+def substitution_feed(guard, command):
+    """`rm $(echo PATH)`. The substitution splits into its own command, so the
+    remover never sees what it names. Look at the text inside it."""
+    if len(command) > 20000:
+        return None
+    for m in SUBST_ARG.finditer(command):
+        for t in re.split(r"[\s$()`'\"]+", m.group(1)):
+            hit = feed_names(guard, t)
+            if hit:
+                return TREE % hit
+    return None
+
+
+def feeds(guard, command):
+    return xargs_feed(guard, command) or substitution_feed(guard, command)
+
+
+def xargs_feed(guard, command):
+    """`echo PATH | xargs rm`, `xargs rm <<< PATH` and the like. When the
+    command runs xargs on a remover, any token that names state counts."""
+    segs = [tokens(s) for s in SPLIT.split(command.replace(">|", ">"))]
+    runs = False
+    for toks in segs:
+        real = real_command(toks)
+        if real and os.path.basename(real[0]) == "xargs":
+            inner = xargs_inner(real[1:])
+            if inner and os.path.basename(inner[0]) in REMOVERS:
+                runs = True
+    if not runs:
+        return None
+    for toks in segs:
+        for t in toks:
+            hit = feed_names(guard, REDIRECT.sub("", t, count=1))
+            if hit:
+                return TREE % hit
     return None
 
 
@@ -365,12 +530,13 @@ def aware(guard, sw, command, depth=0):
 
 
 def bash_deny(guard, command):
+    feed = lambda g, a, p: feeds(g, command)
     try:
         import shellwords
     except Exception:
-        return blind(guard, command)
+        return blind(guard, command) or extra_deny(feed, guard, None, None)
     try:
-        return aware(guard, shellwords, command)
+        return aware(guard, shellwords, command) or extra_deny(feed, guard, None, None)
     except Exception:
         # The quote-aware read is new code on every Bash call. If it ever
         # breaks, fall back to the scan it replaced rather than allow.
