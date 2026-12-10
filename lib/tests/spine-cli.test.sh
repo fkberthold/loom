@@ -2,6 +2,10 @@
 # shellcheck disable=SC2016,SC2034  # check bodies are eval strings, vars are read inside them
 # Tests the loom CLI's adopt, off, status and exception (loom-4xuv).
 set -uo pipefail
+# The exception CLI filters denies by the calling session (loom-lx5d). The
+# fixtures log their own session ids, so a caller's real Claude Code
+# session id must not leak in.
+unset CLAUDE_CODE_SESSION_ID
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOOM_BIN="$LOOM_ROOT/plugin/bin/loom"
 FIX="$LOOM_ROOT/lib/tests/fixtures/spine"
@@ -296,6 +300,15 @@ OUT="$(CLAUDE_PLUGIN_ROOT="$PR" "$LOOM_BIN" exception fixture-deny --last-deny 2
 RC=$?
 check "exit 0" '[ $RC -eq 0 ]'
 check "request recorded with the deny target" 'grep -q "echo loom-fixture-deny now" "$HOME/.loom/state/$KEY/exceptions.jsonl"'
+CLAUDE_PLUGIN_ROOT="$PR" "$LOOM_BIN" exception fixture-deny --target "echo loom-fixture-deny none" > /dev/null 2>&1
+RC=$?
+check "--target with no matching deny refuses (loom-lx5d)" '[ $RC -ne 0 ]'
+python3 -I -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import log
+log.append(sys.argv[2], {"kind": "check", "outcome": "deny", "check": "fixture-deny",
+                         "target": "echo loom-fixture-deny two", "session": "s1"})' "$LOOM_ROOT/plugin/spine" "$KEY"
 CLAUDE_PLUGIN_ROOT="$PR" "$LOOM_BIN" exception fixture-deny --target "echo loom-fixture-deny two" > /dev/null 2>&1
 check "--target records too" 'grep -q "loom-fixture-deny two" "$HOME/.loom/state/$KEY/exceptions.jsonl"'
 
