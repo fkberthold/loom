@@ -704,6 +704,17 @@ class GateTest(unittest.TestCase):
                     "cat > d/s.md <<'EOF'\nrm " + F + "\nEOF\ncd d && sh s.md",
                     "cat > .git/notes.md <<'EOF'\nx " + F + "\nEOF"):
             self.assertEqual(gate.bash_line(bad), BASH_DENY, bad)
+        # Round 3. A later command that runs the file without naming it.
+        head = "cat > n.md <<'EOF'\nrm " + F + "\nEOF\n"
+        for tail in ("bash n*.md", "sh ./*.md", "bash $(ls *.md)",
+                     "for f in *; do sh $f; done", "cd d && bash *",
+                     "mv n?md n.sh; bash n.sh", "cp n.m[d] n.sh; bash n.sh",
+                     "BASH_ENV=x.m* bash -c :", "xargs sh < list",
+                     "python3 -c 'exec(open(\"x\"+\".md\").read())'",
+                     "echo `cat n.md` | sh", "echo $HOME", "ls *.md"):
+            self.assertEqual(gate.bash_line(head + tail), BASH_DENY, tail)
+        for tail in ("echo done", "ls", "true", "mkdir d", "cd d", "printf x"):
+            self.assertIsNone(gate.bash_line(head + tail), tail)
         for ext in ("md", "txt", "json", "jsonl", "csv", "log"):
             ok = "cat > notes." + ext + " <<'EOF'\nsee " + F + "\nEOF"
             self.assertIsNone(gate.bash_line(ok), ok)

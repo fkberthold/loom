@@ -57,6 +57,8 @@ READERS = ("ls", "test", "stat", "diff", "cmp", "wc", "head", "tail", "cat", "gr
 PROSE = ("bd", "echo", "printf")
 # Commands that only write a heredoc body to a file or stdout. Their body is data.
 DATA_SINKS = ("cat", "tee")
+# The only commands that may share a call with a data heredoc. None runs a file.
+QUIET_CMDS = ("cat", "tee", "echo", "printf", "ls", "true", "mkdir", "cd")
 # bd flags that write the file they're given, such as --mem-profile.
 BD_FILE_FLAG = re.compile(
     r"^(?:-o|--output|--db|--(?:[\w-]*-)?file|--(?:[\w-]*-)?path|--[\w-]*profile)$")
@@ -234,16 +236,25 @@ MARKER = re.compile(r"<<-?\s*(?:'([^']*)'|\"([^\"]*)\"|([^\s;&|<>]+))")
 DOC_EXT = (".md", ".txt", ".json", ".jsonl", ".csv", ".log")
 
 
-def _data_heredoc(line, command):
+def _data_heredoc(line, rest):
     """True when the heredoc a line opens is plain data in a doc file.
 
     Every command on the line must be cat or tee writing a file, so a pipe
     into python3 or sh doesn't qualify, and no word on the line may name the
     record, so a redirect into it doesn't either. Each target file must have
-    a doc extension, sit outside .git, and appear once in the whole command.
-    Any later word that names it (bash x, . x, chmod x, mv x) keeps the body
-    scanned, since a body can be a script. A line the reader can't parse
-    isn't data."""
+    a doc extension and sit outside .git. A body can be a script that a later
+    command runs without naming it, so the rest of the command (heredoc
+    bodies removed) may hold only non-executing commands and no glob or
+    expansion. A line or rest the reader can't parse isn't data."""
+    if any(c in rest for c in "*?[`$"):
+        return False
+    try:
+        for chain in shellwords.chains(shellwords.marked_tokens(rest)):
+            for words, _ in chain:
+                if words and words[0] not in QUIET_CMDS:
+                    return False
+    except (ValueError, RecursionError):
+        return False
     try:
         chains = shellwords.chains(shellwords.marked_tokens(line))
     except (ValueError, RecursionError):
@@ -263,8 +274,6 @@ def _data_heredoc(line, command):
             for t in targets:
                 if not t.lower().endswith(DOC_EXT) or ".git" in t.split("/"):
                     return False
-                if command.count(os.path.basename(t)) != 1:
-                    return False
     return True
 
 
@@ -276,7 +285,7 @@ def bash_line(command, depth=0):
     # A heredoc body gets the quote-blind scan, which reads every quote as a
     # literal, the way bash does there. A body that only feeds cat or tee is
     # data, so it isn't scanned.
-    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, command)):
+    if any(_blind_line(body) for body, line in docs if not _data_heredoc(line, rest)):
         return BASH_DENY
     # A command the reader can't parse is refused. That covers an unbalanced
     # quote, nesting past the reader's limit, and a `$((` that bash would read
