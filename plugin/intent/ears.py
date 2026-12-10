@@ -41,7 +41,15 @@ WEAK_WORDS = re.compile(
     r"minimal|adequate(ly)?|sufficient(ly)?|reasonable|timely|for a while|good|better)\b",
     re.I,
 )
-PASSIVE = re.compile(r"^(not )?be \w+(ed|en)\b", re.I)
+# Regular participles by suffix, plus the common irregular ones the suffix misses.
+IRREGULAR_PARTICIPLES = (
+    "bent bought brought built caught cut dealt done drawn fed felt fled found "
+    "got grown held hit hung hurt kept known laid led left lent let lost made "
+    "meant met paid put read run said sat sent set shed shot shown shut sold "
+    "sought spent spread struck stuck taught thought thrown told torn understood "
+    "won worn")
+PASSIVE = re.compile(
+    r"^(not )?be (\w+(ed|en)|" + "|".join(IRREGULAR_PARTICIPLES.split()) + r")\b", re.I)
 MAX_WORDS = 35
 
 CLAUSE_KEYWORDS = [

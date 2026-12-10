@@ -72,6 +72,22 @@ class TestSmells(unittest.TestCase):
         text = "The control system shall " + " ".join(["word"] * 40) + "."
         self.assertTrue(any(s.startswith("LONG") for s in ears.smells(text)))
 
+    def test_passive_irregular_participles(self):
+        for verb in ("shown", "kept", "sent", "told", "held", "made", "put",
+                     "set", "built", "found", "left", "run", "paid"):
+            text = "The control system shall be %s to the pilot." % verb
+            self.assertTrue(any(s.startswith("PASSIVE_RESPONSE") for s in
+                                ears.smells(text, ears.parse(text, RR))), verb)
+            text = "The control system shall not be %s to the pilot." % verb
+            self.assertTrue(any(s.startswith("PASSIVE_RESPONSE") for s in
+                                ears.smells(text, ears.parse(text, RR))), verb)
+
+    def test_be_with_adjective_is_not_passive(self):
+        for word in ("able to stop", "ready", "on", "safe"):
+            text = "The control system shall be %s." % word
+            self.assertFalse(any(s.startswith("PASSIVE_RESPONSE") for s in
+                                 ears.smells(text, ears.parse(text, RR))), word)
+
     def test_clean_line_has_no_smells(self):
         text = "The control system shall prevent engine overspeed."
         self.assertEqual(ears.smells(text, ears.parse(text, RR)), [])
