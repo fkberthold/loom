@@ -88,3 +88,17 @@ lapse in attention — file it as one. The right reflex is to reach for
 only" as a deliberate, justified exception reserved for genuinely
 attended decisions — never as the default resting place for an
 invariant.
+
+## Mutation-check your prose pin
+
+A gate that can't fail is an advisory check wearing a gate's clothes. It's worse than an advisory one, because the green gets read as evidence. Tests that pin prose (a skill, a command, an agent definition) hit this often. Three shapes keep a test green after the contract it names is deleted.
+
+The first is a loose alternation. A pattern like `scaffold.*templates/scripts` or `a|b|c` still matches the prose around the contract, so deleting the contract changes nothing.
+
+The second is a harness that embeds a copy of the thing under test. The copy agrees with itself while the real file moves. Run the real file instead. For a markdown command, pull its bash fences out and run those.
+
+The third is no assertion at all. Check that some test fails when you remove each contract you care about.
+
+Before you commit a prose-pinning test, delete the pinned text from a temp copy of the file and run the test against that copy. It must fail. Then restore. Pin a phrase that only the contract carries, and flatten line wraps before you match so a wrapped sentence still pins.
+
+You don't need a mutation harness for this. One deletion per pin, by hand, is enough. `lib/tests/audit-script-convention.test.sh` (`assert_flat`) and `lib/tests/loom-upstream-gc.test.sh` (`run_gc`, `CMD_FILE_OVERRIDE`) show the pattern. The sweep that added this section is loom-8lto.

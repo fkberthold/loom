@@ -48,98 +48,40 @@ EOF
   echo "$d"
 }
 
-# Run the per-clone gating logic.
-# The function consolidates the bash body from commands/loom-upstream-gc.md
-# (Step 1 + Step 2 + Step 3 + Step 4) into a single executable so
-# tests don't need to re-parse the markdown. Updates here MUST mirror
-# any change to the command body's bash blocks.
+# Run the REAL command body (loom-8lto).
+# The slash command is markdown, so this pulls every ```bash fence out of
+# commands/loom-upstream-gc.md and runs them in order. There is no copy of
+# the command's logic in this file. Edit the command and these tests
+# exercise the edit.
 #
-# It takes no user-answer parameter: under loom-42cw the per-clone
-# prompt was removed, so the two gates are the whole decision and there
-# is no third input to vary.
+# Step 4's summary line reads pruned_count and refused_count, which the
+# command leaves to the implementer. They're unset here, so the tally it
+# prints is meaningless. Assertions count the PRUNED: and REFUSE: lines
+# instead.
+#
+# CMD_FILE_OVERRIDE points the harness at a mutated copy, so a test can
+# prove it fails when pinned text is deleted.
 run_gc() {
   local loom_home="$1"
   local bd_dir="$2"
-  PATH="$bd_dir:$PATH" LOOM_HOME="$loom_home" bash <<'SCRIPT'
-set -uo pipefail
-LOOM_HOME=${LOOM_HOME:-$HOME/.loom}
-UPSTREAM_ROOT="$LOOM_HOME/upstream"
-
-if [ ! -d "$UPSTREAM_ROOT" ]; then
-  echo "No upstream cache at $UPSTREAM_ROOT — nothing to prune."
-  exit 0
-fi
-
-mapfile -t CLONES < <(find "$UPSTREAM_ROOT" -mindepth 2 -maxdepth 2 -type d 2>/dev/null | sort)
-
-if [ "${#CLONES[@]}" -eq 0 ]; then
-  echo "Upstream cache at $UPSTREAM_ROOT contains no clones — nothing to prune."
-  exit 0
-fi
-
-echo "Found ${#CLONES[@]} clone(s) under $UPSTREAM_ROOT:"
-for clone in "${CLONES[@]}"; do
-  echo "  - ${clone#$UPSTREAM_ROOT/}"
-done
-
-WATCH_REFS=$(bd list --label=upstream:watch --status=open --json 2>/dev/null \
-  | python3 -c '
-import json, re, sys
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-seen = set()
-for issue in data if isinstance(data, list) else []:
-    desc = (issue.get("description") or "") + " " + (issue.get("title") or "")
-    for m in re.finditer(r"github\.com[/:]([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\.git)?(?:/(?:pull|issues|tree|commit)/|[\s)]|$)", desc):
-        seen.add(f"{m.group(1)}/{m.group(2)}")
-for slug in sorted(seen):
-    print(slug)
-' 2>/dev/null)
-
-pruned_count=0
-refused_count=0
-
-for clone in "${CLONES[@]}"; do
-  rel="${clone#$UPSTREAM_ROOT/}"
-  echo "----"
-  echo "Clone: $rel"
-  echo "  Path: $clone"
-
-  if [ ! -d "$clone/.git" ] && ! git -C "$clone" rev-parse --git-dir >/dev/null 2>&1; then
-    echo "  REFUSE: $clone is not a git repository — skipping."
-    refused_count=$((refused_count + 1))
-    continue
+  local cmd_file="${CMD_FILE_OVERRIDE:-$LOOM_ROOT/commands/loom-upstream-gc.md}"
+  local body fake_home rc
+  # The command body does rm -rf. With an empty LOOM_HOME it would
+  # default to $HOME/.loom, so refuse that and point HOME at a temp dir.
+  if [ -z "$loom_home" ] || [ ! -d "$loom_home" ]; then
+    echo "run_gc: refusing, loom_home must be an existing directory" >&2
+    return 2
   fi
-  porcelain=$(git -C "$clone" status --porcelain 2>/dev/null)
-  if [ -n "$porcelain" ]; then
-    echo "  REFUSE: clone has uncommitted changes:"
-    echo "$porcelain" | sed 's/^/    /'
-    refused_count=$((refused_count + 1))
-    continue
-  fi
-  if printf '%s\n' "$WATCH_REFS" | grep -Fxq "$rel"; then
-    echo "  REFUSE: an open upstream:watch bead references $rel."
-    refused_count=$((refused_count + 1))
-    continue
-  fi
-
-  echo "  Both safety gates passed."
-  rm -rf "$clone"
-  echo "  PRUNED: $clone"
-  pruned_count=$((pruned_count + 1))
-  owner_dir="$(dirname "$clone")"
-  if [ -d "$owner_dir" ] && [ -z "$(ls -A "$owner_dir")" ]; then
-    rmdir "$owner_dir"
-    echo "  Removed empty owner dir: $owner_dir"
-  fi
-done
-
-echo "----"
-echo "Summary: $pruned_count clone(s) pruned, $refused_count refused."
-SCRIPT
+  body=$(awk '/^```bash$/{f=1;next} /^```$/{f=0;next} f' "$cmd_file")
+  fake_home=$(mktemp -d)
+  HOME="$fake_home" PATH="$bd_dir:$PATH" LOOM_HOME="$loom_home" BODY="$body" bash -c 'set -o pipefail; eval "$BODY"'
+  rc=$?
+  rm -rf "$fake_home"
+  return $rc
 }
+
+# Count lines in $1 that start (after indent) with $2.
+count_lines() { printf '%s\n' "$1" | grep -c "^ *$2"; }
 
 # Init a git repo at $1 with one commit. Optional extra wip file
 # leaves the tree dirty.
@@ -237,8 +179,8 @@ else
   fail "dirty clone was removed — refusal failed to short-circuit"
 fi
 
-if echo "$out" | grep -q "Summary: 0 clone(s) pruned, 1 refused"; then
-  pass "summary tallies refusal correctly"
+if [ "$(count_lines "$out" PRUNED:)" -eq 0 ] && [ "$(count_lines "$out" REFUSE:)" -eq 1 ]; then
+  pass "output shows 0 pruned, 1 refused"
 else
   fail "summary missing or wrong" "$out"
 fi
@@ -314,8 +256,8 @@ else
   fail "empty owner dir left behind"
 fi
 
-if echo "$out" | grep -q "Summary: 1 clone(s) pruned, 0 refused"; then
-  pass "summary tallies prune correctly"
+if [ "$(count_lines "$out" PRUNED:)" -eq 1 ] && [ "$(count_lines "$out" REFUSE:)" -eq 0 ]; then
+  pass "output shows 1 pruned, 0 refused"
 else
   fail "summary missing prune count" "$out"
 fi
@@ -330,10 +272,10 @@ rm -rf "$LOOM_HOME" "$BD_DIR"
 # the clone is clean and unreferenced, so the prompt asked for assent
 # to a decision it had finished making, once per clone.
 #
-# It is a grep-contract check over the markdown rather than a run of
-# run_gc, because run_gc is a COPY of the command's bash. A copy can
-# agree with itself while the command body drifts, which is exactly
-# how this file passed 23/23 against a body that no longer matched.
+# It is a grep-contract check over the markdown. run_gc used to be a
+# COPY of the command's bash, and a copy agrees with itself while the
+# command body drifts, which is how this file passed 23/23 against a
+# body that no longer matched. run_gc now runs the real body (loom-8lto).
 # -------------------------------------------------------------------
 
 echo "==> 4b. Command body carries no per-clone prompt"
@@ -412,13 +354,45 @@ else
   fail "mempalace/mempalace should have been preserved"
 fi
 
-if echo "$out" | grep -q "Summary: 1 clone(s) pruned, 2 refused"; then
-  pass "multi-clone summary tallies correctly (1/2/0)"
+if [ "$(count_lines "$out" PRUNED:)" -eq 1 ] && [ "$(count_lines "$out" REFUSE:)" -eq 2 ]; then
+  pass "multi-clone output shows 1 pruned, 2 refused"
 else
   fail "multi-clone summary wrong" "$out"
 fi
 
 rm -rf "$LOOM_HOME" "$BD_DIR"
+
+# -------------------------------------------------------------------
+# 6. Mutation check: run_gc follows the real command body (loom-8lto).
+# Force gate 2 false in a copy of the command. The watch-blocked clone
+# must now be pruned, so the gate-2 expectation fails against the copy.
+# -------------------------------------------------------------------
+
+echo "==> 6. run_gc runs the command body (mutated gate 2 is detected)"
+
+MUT_CMD=$(mktemp)
+sed 's/grep -Fxq "\$rel"/false/' "$LOOM_ROOT/commands/loom-upstream-gc.md" > "$MUT_CMD"
+LOOM_HOME=$(mk_loom_home)
+mk_clone_repo "$LOOM_HOME/upstream/obra/superpowers" clean
+WATCH_JSON='[{"id":"foo-001","title":"watch upstream obra/superpowers#42","description":"https://github.com/obra/superpowers/pull/42"}]'
+BD_DIR=$(mk_bd_stub "$WATCH_JSON")
+
+out=$(CMD_FILE_OVERRIDE="$MUT_CMD" run_gc "$LOOM_HOME" "$BD_DIR" 2>&1); rc=$?
+
+if [ ! -d "$LOOM_HOME/upstream/obra/superpowers" ]; then
+  pass "mutated command prunes the watch-referenced clone (gate-2 pin would fail)"
+else
+  fail "mutated command still preserved the clone, so run_gc ignores the command body" "$out"
+fi
+
+out=$(run_gc "" "$BD_DIR" 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "run_gc refuses an empty loom_home"
+else
+  fail "run_gc accepted an empty loom_home (rc=$rc)" "$out"
+fi
+
+rm -rf "$LOOM_HOME" "$BD_DIR" "$MUT_CMD"
 
 # -------------------------------------------------------------------
 # Summary
