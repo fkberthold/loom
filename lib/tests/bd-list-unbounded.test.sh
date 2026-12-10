@@ -234,7 +234,7 @@ function process(txt, lno,   p, klen, after, prev, pre, args, cut, snip) {
 
 FNR == 1 {
   ISMD = (FILENAME ~ /\.md$/)
-  INFENCE = 0; EXECF = 0; buf = ""; bufln = 0
+  INFENCE = 0; EXECF = 0; buf = ""; bufln = 0; joined = 0
 }
 
 {
@@ -264,6 +264,15 @@ FNR == 1 {
   # on a later physical line still exempts the invocation.
   if (buf == "") { bufln = FNR; buf = line } else { buf = buf " " line }
   if (line ~ /\\$/) next
+
+  # Markdown prose: a backtick span left open at EOL continues on the
+  # next line (prose reflow), so join it. Capped at 3 extra lines and
+  # stopped by a blank line, so a stray backtick can't swallow a file.
+  if (ISMD && !INFENCE) {
+    t = buf; nb = gsub(/`/, "", t)
+    if (nb % 2 == 1 && joined < 3 && line !~ /^[ \t]*$/) { joined++; next }
+  }
+  joined = 0
 
   process(buf, bufln)
   buf = ""; bufln = 0
@@ -367,6 +376,13 @@ The `bd-unbounded-ok:` marker exempts a mention; enumerate the rest
 via `bd list --label=upstream:watch --json` as usual.
 EOF
 
+# 1i. Markdown: a wrapped backtick span with NO bound on either line
+#     is still reported, at the line where the invocation starts.
+cat > "$BAD/commands/wrapped-bad.md" <<'EOF'
+Take the open set via `bd list --label=upstream:work
+--status=open` and pick the top bead.
+EOF
+
 bad_out=$(scan "$BAD")
 
 check_red() {
@@ -385,6 +401,7 @@ check_red 'skills/fanout\.md'   '1e: `bd ready --json` in a skill'
 check_red 'skills/empty-reason\.md' '1f: marker with EMPTY reason (markdown) still reported'
 check_red 'hooks/empty-reason\.sh'  '1g: marker with EMPTY reason (shell) still reported'
 check_red 'commands/mentions-token\.md' '1h: token outside a comment wrapper is not a marker'
+check_red 'commands/wrapped-bad\.md:1' '1i: wrapped markdown span with no bound is still reported'
 
 # The failure output must NAME each site, not just count them.
 if echo "$bad_out" | grep -qE '^[a-z]+/[A-Za-z0-9._-]+:[0-9]+: bd (list|ready) '; then
@@ -476,6 +493,13 @@ cat > "$GOOD/scripts/probe" <<'EOF'
 #!/usr/bin/env bash
 # A one-shot liveness probe; the caller only tests exit status.
 bd list --status=open --json >/dev/null 2>&1   # bd-unbounded-ok: exit-status probe, output discarded
+EOF
+
+# 2k. Markdown: the flag wraps onto the next line inside one backtick
+#     span (prose reflow). The invocation is judged whole (loom-lml1).
+cat > "$GOOD/commands/wrapped-ok.md" <<'EOF'
+Take the open set via `bd list --label=upstream:work
+--limit 0 --status=open` and pick the top bead.
 EOF
 
 good_out=$(scan "$GOOD")
