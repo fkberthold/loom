@@ -8,19 +8,23 @@
 #
 #   1. Footer. A fixture check that exits 2 with a bare "no" must still
 #      reach the agent with the file-a-bead line, for a main session, a
-#      worker and a crashed fail-closed check. PostToolUse too.
-#   2. Guidance. Every literal deny string in plugin/checks and plugin/guards
-#      (plus the message builders they call) carries a route marker or a
-#      rules pointer, and stays under 300 characters. A deny built from a
-#      raw exception with no literal at all fails.
+#      worker and a crashed fail-closed check. PostToolUse too, and
+#      PostToolUseFailure once the spine handles that event. A main session
+#      in a repo with no .beads is told to report to the owner. A check line
+#      that already says "file a bead" gets no second one.
+#   2. Guidance. lib/tests/fixtures/deny-guidance/scan.py reads every deny
+#      in plugin/checks and plugin/guards (deny(), stderr.write, print to
+#      stderr, message builders, names resolved through assignments). Each
+#      carries a route marker or a rules pointer and stays under 300
+#      characters. A raw exception or a silent exit 2 fails. Fixture checks
+#      prove the scanner catches each shape.
 #   3. Legacy. Any hooks/*.sh that exits 2 carries the file-a-bead line,
 #      since the spine footer never reaches it.
 #
-# Allowlist for part 2: plugin/checks/05-loom-state-guard.py,
-# plugin/checks/10-intent-apply-gate.py, plugin/guards/record_guard.py and
-# plugin/intent/gate.py are being rewritten by another bead at the same
-# time. The spine footer still covers them. Drop them from ALLOW once that
-# rewrite lands.
+# The scanner's ALLOW set holds 3 files another bead is rewriting:
+# plugin/checks/05-loom-state-guard.py, plugin/checks/10-intent-apply-gate.py
+# and plugin/guards/record_guard.py. The spine footer still covers them.
+# Drop them from ALLOW once that rewrite lands.
 set -uo pipefail
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DISPATCH="$LOOM_ROOT/plugin/spine/dispatch.py"
@@ -45,8 +49,9 @@ setup() {
   export CLAUDE_PLUGIN_ROOT="$T/plugin"
 }
 
-# bare_check EVENT -> a check that denies with a bare "no"
+# bare_check EVENT [LINE] -> a check that denies with a bare "no" (or LINE)
 bare_check() {
+  local line="${2:-no}"
   cat > "$T/plugin/checks/10-bare-no.sh" <<CHK
 #!/usr/bin/env bash
 # check: bare-no
@@ -56,7 +61,7 @@ bare_check() {
 # fail: closed
 # reason: Proves the spine adds the file-a-bead footer to a flat refusal.
 # added: 2026-12-10, loom-1n9g
-echo "no" >&2
+echo "$line" >&2
 exit 2
 CHK
   chmod +x "$T/plugin/checks/10-bare-no.sh"
@@ -82,6 +87,7 @@ run() { # run EVENT JSON -> RC, OUT, ERR
 
 echo "1. spine footer"
 setup main
+mkdir -p "$REPO/.beads"
 bare_check PreToolUse
 run PreToolUse "$(payload 'echo bare-no')"
 check "main: denied" '[ "$RC" = 2 ]'
@@ -114,121 +120,44 @@ import json,sys
 r=json.load(sys.stdin)[\"reason\"]
 assert r.startswith(\"no\") and \"file a bead\" in r, r"'
 
+setup nobeads
+bare_check PreToolUse
+run PreToolUse "$(payload 'echo bare-no')"
+check "no .beads: file-a-bead line" 'printf "%s" "$ERR" | grep -q "file a bead"'
+check "no .beads: reports to the owner" 'printf "%s" "$ERR" | grep -q "report it to the owner"'
+check "no .beads: no bd create" '! printf "%s" "$ERR" | grep -q "bd create"'
+
+setup once
+mkdir -p "$REPO/.beads"
+bare_check PreToolUse "Run x. If this is wrong, file a bead about it."
+run PreToolUse "$(payload 'echo bare-no')"
+check "line with its own bead line: denied" '[ "$RC" = 2 ]'
+check "line with its own bead line: no second footer" '[ "$(printf "%s" "$ERR" | grep -o "file a bead" | wc -l)" = 1 ]'
+
+if grep -q PostToolUseFailure "$DISPATCH"; then
+  setup failure
+  bare_check PostToolUseFailure
+  run PostToolUseFailure "$(payload 'echo bare-no')"
+  check "post-failure: context carries the footer" 'printf "%s" "$OUT" | grep -q "file a bead"'
+else
+  echo "  SKIP: post-failure (the spine has no PostToolUseFailure branch yet)"
+fi
+
 echo "2. every check's deny text guides"
-SCAN_OUT="$(python3 -I - "$LOOM_ROOT" <<'PY'
-import ast, glob, os, re, sys
+SCAN="$LOOM_ROOT/lib/tests/fixtures/deny-guidance/scan.py"
+FX="$TMP/scanfix"
+mkdir -p "$FX/plugin/checks"
+printf 'import sys\nprint("no", file=sys.stderr)\nsys.exit(2)\n' > "$FX/plugin/checks/a-print.py"
+printf 'import sys\nmsg = "no"\nsys.stderr.write(msg + "\\n")\nsys.exit(2)\n' > "$FX/plugin/checks/b-var.py"
+printf 'import sys\nif True:\n    sys.exit(2)\n' > "$FX/plugin/checks/c-silent.py"
+printf 'import sys\ndef go():\n    msg = "Run `x` instead."\n    print(msg, file=sys.stderr)\n    sys.exit(2)\n' > "$FX/plugin/checks/d-good.py"
+FX_OUT="$(python3 -I "$SCAN" "$FX")"
+check "fixture: print to stderr with a bare no is caught" 'echo "$FX_OUT" | grep -q "^BAD plugin/checks/a-print.py:2: no route"'
+check "fixture: message built in a variable is caught" 'echo "$FX_OUT" | grep -q "^BAD plugin/checks/b-var.py:3: no route"'
+check "fixture: silent exit 2 is caught" 'echo "$FX_OUT" | grep -q "^BAD plugin/checks/c-silent.py:3: exit 2 with no message"'
+check "fixture: a route in a variable passes" '! echo "$FX_OUT" | grep -q "d-good"'
 
-root = sys.argv[1]
-ALLOW = {  # in rework under another bead, see the header comment
-    "plugin/checks/05-loom-state-guard.py",
-    "plugin/checks/10-intent-apply-gate.py",
-    "plugin/guards/record_guard.py",
-}
-# Functions that build a deny line a check passes on. Every string they
-# return is a deny template.
-BUILDERS = {
-    "down_line": "plugin/memory/recovery.py",
-    "tooling_violation": "plugin/guards/constitution.py",
-}
-MARK = re.compile(r"`[^`]+`|\b(Use|Run|Fix|Save|Bring|Try|Retry|Restart) |"
-                  r"\bsee |Source: |\.md\b")
-LIMIT = 300
-bad = []
-
-
-def consts(node, names):
-    """The literal text inside an expression. Resolves module-level names."""
-    out = []
-    for n in ast.walk(node):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str):
-            out.append(n.value)
-        elif isinstance(n, ast.Name) and n.id in names:
-            out.append(names[n.id])
-    return "".join(out).replace("\n", " ").strip()
-
-
-def module_names(tree):
-    names = {}
-    for n in tree.body:
-        if isinstance(n, ast.Assign) and len(n.targets) == 1 \
-                and isinstance(n.targets[0], ast.Name):
-            text = consts(n.value, {})
-            if text:
-                names[n.targets[0].id] = text
-    return names
-
-
-def judge(where, text):
-    if not text:
-        bad.append("%s: no literal text (a raw exception?)" % where)
-    elif not MARK.search(text):
-        bad.append("%s: no route or rules pointer: %r" % (where, text[:90]))
-    elif len(text) > LIMIT:
-        bad.append("%s: %d chars, over %d" % (where, len(text), LIMIT))
-
-
-def calls_builder(node):
-    for n in ast.walk(node):
-        if isinstance(n, ast.Call):
-            f = n.func
-            name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
-            if name in BUILDERS:
-                return True
-    return False
-
-
-files = sorted(glob.glob(os.path.join(root, "plugin/checks/*.py"))
-               + glob.glob(os.path.join(root, "plugin/guards/*.py")))
-seen = 0
-for path in files:
-    rel = os.path.relpath(path, root)
-    if rel in ALLOW:
-        continue
-    tree = ast.parse(open(path, encoding="utf-8").read())
-    names = module_names(tree)
-    skip = set()
-    if rel == "plugin/guards/common.py":  # deny() itself writes its argument
-        for fn in ast.walk(tree):
-            if isinstance(fn, ast.FunctionDef) and fn.name == "deny":
-                skip.update(id(n) for n in ast.walk(fn))
-    for n in ast.walk(tree):
-        if not isinstance(n, ast.Call) or id(n) in skip:
-            continue
-        f = n.func
-        is_deny = (isinstance(f, ast.Attribute) and f.attr == "deny") or \
-            (isinstance(f, ast.Name) and f.id == "deny")
-        is_write = isinstance(f, ast.Attribute) and f.attr == "write" and \
-            isinstance(f.value, ast.Attribute) and f.value.attr == "stderr"
-        if not (is_deny or is_write) or not n.args:
-            continue
-        if calls_builder(n.args[0]):
-            continue
-        seen += 1
-        judge("%s:%d" % (rel, n.lineno), consts(n.args[0], names))
-
-for fn_name, rel in BUILDERS.items():
-    tree = ast.parse(open(os.path.join(root, rel), encoding="utf-8").read())
-    names = module_names(tree)
-    for fn in ast.walk(tree):
-        if not (isinstance(fn, ast.FunctionDef) and fn.name == fn_name):
-            continue
-        locs = dict(names)
-        for n in ast.walk(fn):
-            if isinstance(n, ast.Assign) and len(n.targets) == 1 \
-                    and isinstance(n.targets[0], ast.Name):
-                locs[n.targets[0].id] = consts(n.value, names)
-        for n in ast.walk(fn):
-            if isinstance(n, ast.Return) and n.value is not None:
-                text = consts(n.value, locs)
-                if text:
-                    seen += 1
-                    judge("%s:%d" % (rel, n.lineno), text)
-
-print("SEEN %d" % seen)
-for b in bad:
-    print("BAD " + b)
-PY
-)"
+SCAN_OUT="$(python3 -I "$SCAN" "$LOOM_ROOT")"
 echo "$SCAN_OUT" | grep '^BAD' | sed 's/^BAD /    /'
 SEEN="$(echo "$SCAN_OUT" | sed -n 's/^SEEN //p')"
 check "scanner found the deny sites (saw ${SEEN:-0})" '[ "${SEEN:-0}" -ge 12 ]'
