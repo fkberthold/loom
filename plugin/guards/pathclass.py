@@ -3,21 +3,22 @@
 This is the Python copy of loom_path_class in lib/loom-hook-helpers.sh. A
 marketplace install carries only plugin/, so a check can't source the bash
 one. lib/tests/pathclass-parity.test.sh runs both over the rows of
-lib/tests/fixtures/pathclass.tsv. Rows for front matter this reader doesn't
-model name the Python class on purpose. Remove the bash copy and that test
-when dispatch-nudge is ported or retired (loom-ltnw).
+lib/tests/fixtures/pathclass.tsv and fails on any difference. Remove the
+bash copy and that test when dispatch-nudge is ported or retired (loom-ltnw).
 
 A path classifies as "source", "test" or "other". Docs, markdown and JSON are
 always "other". A test pattern wins over a source pattern, so foo.test.sh is
 a test. The language.runtime field of the nearest
 .claude/project-constitution.md picks the language set. With no constitution,
 no runtime or a runtime the table doesn't know, the widened built-in set
-applies. So does any front matter the small reader here doesn't model, since
-the bash version falls back whenever yq can't parse a file cleanly. It falls
-back on more shapes than yq rejects, and the fixture rows for those say so.
+applies. The front matter is read with one `yq -o=json` call, as the bash
+version reads it with yq. Without yq, or when yq fails, the fallback applies.
 """
+import json
 import os
 import re
+import shutil
+import subprocess
 from fnmatch import fnmatchcase
 
 UNI_TEST = (
@@ -59,108 +60,48 @@ def _match(path, patterns):
 
 
 FENCE = re.compile(r"^---\s*$")
-MAPPING = re.compile(r"""^(?P<indent> *)(?P<key>[A-Za-z0-9_.-]+|"[A-Za-z0-9_.-]+"|'[A-Za-z0-9_.-]+')"""
-                     r""":(?:\s+(?P<val>.*))?$""")
-# A value this starts with is a flow collection, block scalar, anchor, alias or tag.
-LIST_ITEM = re.compile(r"^ *- +(.*)$")
-UNMODELED_VAL = re.compile(r"^[&*!|>{\[%@`]")
+YQ_TIMEOUT = 3
 
 
 def _frontmatter(text):
-    """Lines between the first two --- fences anywhere in text, like the awk in
-    lib/loom-hook-helpers.sh. With only one fence the block runs to the end."""
-    lines = [ln.rstrip("\r") for ln in text.split("\n")]
+    """The lines between the first two --- fences anywhere in text, exactly as
+    the awk in lib/loom-hook-helpers.sh slices them. With only one fence the
+    block runs to the end."""
+    lines = text.split("\n")
     fences = [i for i, ln in enumerate(lines) if FENCE.match(ln)]
     if not fences:
-        return []
-    end = fences[1] if len(fences) > 1 else len(lines)
-    return lines[fences[0] + 1:end]
-
-
-def _scalar(val):
-    """The plain or quoted scalar in val, or None for a shape not modeled here."""
-    val = val.strip()
-    if not val or val.startswith("#"):
         return ""
-    if val[0] in "\"'":
-        close = val.find(val[0], 1)
-        rest = val[close + 1:].strip() if close > 0 else "x"
-        if close < 0 or (rest and not rest.startswith("#")) or "\\" in val[:close]:
-            return None
-        return val[1:close]
-    return val.split(" #")[0].strip()
+    end = fences[1] if len(fences) > 1 else len(lines)
+    block = lines[fences[0] + 1:end]
+    return "\n".join(block) + "\n" if block else ""
 
 
 def parse_runtime(text):
-    """language.runtime from constitution text, '' when absent or not modeled.
+    """language.runtime from constitution text, '' when there isn't one.
 
-    yq reads this in the bash classifier, and anything yq can't parse cleanly
-    means the fallback glob set. This parser models plain block mappings only.
-    A shape it doesn't model returns '' on purpose, so a surprising file
-    lands on the fallback instead of on a guess."""
-    top = {}
-    children = None  # keys under language:
-    child_indent = None
-    runtime = ""
-    prev_had_value = False
-    prev_indent = -1
-    for ln in _frontmatter(text):
-        body = ln.strip()
-        if not body or body.startswith("#"):
-            continue
-        if "\t" in ln or ln.count('"') % 2 or ln.count("'") % 2:
+    This reads YAML the way the bash classifier does, through yq, so the two
+    agree by construction. A missing yq, a timeout, a non-zero exit or a value
+    that isn't a string all return '', which selects the fallback glob set."""
+    block = _frontmatter(text)
+    if not block.strip():
+        return ""
+    yq = shutil.which(os.environ.get("LOOM_YQ_BIN") or "yq")
+    if not yq:
+        return ""
+    try:
+        res = subprocess.run([yq, "-o=json", "."], input=block.encode("utf-8", "replace"),
+                             capture_output=True, timeout=YQ_TIMEOUT)
+        if res.returncode != 0:
             return ""
-        if ln.rstrip()[-1] in "{[|>":
-            return ""
-        item = LIST_ITEM.match(ln)
-        if item:
-            # A list item elsewhere in the file is plain data. One inside the
-            # language block means language isn't a mapping the way we read it.
-            if children is not None or UNMODELED_VAL.match(item.group(1).strip()):
-                return ""
-            prev_indent, prev_had_value = len(ln) - len(ln.lstrip(" ")), False
-            continue
-        m = MAPPING.match(ln)
-        if not m:
-            return ""
-        indent = len(m.group("indent"))
-        key = m.group("key").strip("\"'")
-        raw = m.group("val") or ""
-        has_val = bool(raw.strip()) and not raw.strip().startswith("#")
-        if has_val and UNMODELED_VAL.match(raw.strip()):
-            return ""
-        if prev_had_value and indent > prev_indent:
-            return ""  # a value followed by a deeper line is a multi-line scalar
-        prev_indent, prev_had_value = indent, has_val
-        if indent == 0:
-            if key in top:
-                return ""
-            top[key] = True
-            if key == "language":
-                if has_val:
-                    return ""
-                children, child_indent = [], None
-            else:
-                children = None
-            continue
-        if children is None:
-            continue
-        if child_indent is None:
-            child_indent = indent
-        if indent < child_indent:
-            return ""
-        if key == "runtime":
-            if indent != child_indent or "runtime" in children:
-                return ""
-            val = _scalar(raw)
-            if val is None:
-                return ""
-            runtime = "" if val == "null" else val
-        elif indent == child_indent and key in children:
-            return ""
-        if indent == child_indent:
-            children.append(key)
-    return runtime
+        doc = json.loads(res.stdout.decode("utf-8", "replace"))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+    lang = doc.get("language") if isinstance(doc, dict) else None
+    val = lang.get("runtime") if isinstance(lang, dict) else None
+    if not isinstance(val, str):
+        return ""
+    val = val.rstrip("\n")  # bash's $(...) drops trailing newlines, so a folded scalar loses one
+    return "" if val == "null" else val
 
 
 def project_runtime(start):

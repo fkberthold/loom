@@ -32,13 +32,14 @@ except BaseException:
     sys.exit(0)
 
 BD_TIMEOUT = 4
+GIT_TIMEOUT = 1  # two git calls, yq at 3 s and bd at 4 s stay under the spine's 10 s kill
 
 
-def _run(cmd, cwd):
+def _run(cmd, cwd, timeout=BD_TIMEOUT):
     """Stdout of cmd, or None when it can't run. The exit code is ignored."""
     try:
         res = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
-                             text=True, timeout=BD_TIMEOUT)
+                             text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
     return res.stdout
@@ -64,7 +65,7 @@ def _project_root(cwd):
         if os.path.isdir(os.path.join(d, ".beads")):
             return d
         d = os.path.dirname(d)
-    top = _run(["git", "rev-parse", "--show-toplevel"], cwd)
+    top = _run(["git", "rev-parse", "--show-toplevel"], cwd, GIT_TIMEOUT)
     return top.strip() if top and top.strip() else cwd
 
 
@@ -92,7 +93,7 @@ def body():
     cwd = common.effective_cwd(payload)
     if common.linked_worktree_root(cwd):
         return
-    top = _run(["git", "rev-parse", "--show-toplevel"], cwd)
+    top = _run(["git", "rev-parse", "--show-toplevel"], cwd, GIT_TIMEOUT)
     if not top or not top.strip():
         return
     main = os.path.realpath(top.strip())
