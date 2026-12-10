@@ -47,7 +47,11 @@
 #     reports.
 #   * `path:line` shape -> FILE citation. NEVER resolved against the
 #     filesystem — F2 is command-only.
-#   * `INFERRED` -> the bare marker; the claim lands on the worklist.
+#   * `INFERRED` -> the marker; the claim lands on the worklist. The preferred
+#     form is the bare word, with any annotation in the surrounding prose. A
+#     payload that STARTS with the word INFERRED and carries a trailing
+#     annotation is tolerated and still lands on the worklist (loom-8b4r), so
+#     an honest hedge is never dropped silently.
 #
 # THE GATE IS EXACTLY TWO MECHANICAL CONDITIONS — DO NOT WIDEN IT (D4):
 #   F1. the FINAL report carries ZERO evidence slots OF EITHER FORM
@@ -234,6 +238,7 @@ RE_FIELD='^[[:space:]]*evidence:[[:space:]]*(.*)$'
 RE_SLOT='\[([^][]+)\]'
 # Structural lines that carry no claims of their own.
 RE_FENCE='^[[:space:]]*(```|~~~)'
+RE_INFERRED='^INFERRED($|[^[:alnum:]_])'
 RE_HEADING='^[[:space:]]*#{1,6}([[:space:]]|$)'
 # Lines that are part of a triple block but are not its header.
 RE_TRIPLE_FIELD='^[[:space:]]*(valid_from|source_closet|evidence)[[:space:]]*:'
@@ -478,7 +483,13 @@ process_one() {
 
       nslots=$(( nslots + 1 ))
 
-      if split_arrow "$payload"; then
+      if [[ "$payload" =~ $RE_INFERRED ]]; then
+        # The INFERRED marker, bare or annotated (loom-8b4r). Checked BEFORE the
+        # arrow split so an annotation that contains an arrow is not read as a
+        # command citation. Anything after the word is tolerated, never dropped.
+        inf_claims+=("$claim")
+        inf_forms+=("$form")
+      elif split_arrow "$payload"; then
         # COMMAND citation — the one payload kind F2 checks. Substring, not
         # equality: real tool calls carry redirects and pipes the citation
         # omits. Defect (f): ANY by-position split matching is enough.
@@ -494,9 +505,6 @@ process_one() {
           miss_claims+=("$claim")
           miss_cmds+=("${ARROW_CMDS[$(( ${#ARROW_CMDS[@]} - 1 ))]}")
         fi
-      elif [ "$payload" = "INFERRED" ]; then
-        inf_claims+=("$claim")
-        inf_forms+=("$form")
       fi
       # Anything else is a FILE citation (or an unrecognised pointer). Never
       # resolved against the filesystem — F2 is command-only.

@@ -842,7 +842,10 @@ agents/kg-relationship-extractor.md` → `0/0/0`; the same count for
 ` → ` → `1/2/9`), while ASCII is what gets typed in prose. Pinning one
 glyph would miss every real command citation in the wild. A payload of
 the `path:line` shape is a **file citation**; a bare `INFERRED` is the
-marker.
+marker. Annotations belong in the
+surrounding prose here too. The reader still lists a marker that starts with
+`INFERRED` and carries a trailing annotation (loom-8b4r), so a hedge never
+drops silently.
 
 **A command citation reproduces the command verbatim as invoked
 (loom-pw14).** The text before the arrow is the command exactly as it
