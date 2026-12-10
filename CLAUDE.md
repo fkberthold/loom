@@ -173,8 +173,15 @@ slash commands.
   worktree. Avoid prompts that lead workers to do main-branch git
   archaeology (`git show <main-sha>`), since the resulting paths
   are easy to misinterpret as main-absolute. After workers return,
-  verify with `git diff --stat` in BOTH the worktree and main to
-  detect leaks. See `drawer_loom_decisions_df73c725b47dd67832935e3a`
+  central verifies with `git diff --stat` in BOTH the worktree and
+  main to detect leaks. That is the central-side check. Don't copy it
+  into a worker brief, because a worker can't reach main (the
+  isolation harness refuses `git -C`). The worker-side form is
+  `git diff --stat main HEAD` for its footprint and
+  `git show main:<path>` for a path that should be absent (`fatal:
+  path ... does not exist` is the good answer). See the worker-side
+  leak check section of `.claude/rules/dispatched-agents.md` (loom-ta1w,
+  loom-de3s). See `drawer_loom_decisions_df73c725b47dd67832935e3a`
   (loom-tag, 2026-05-04) for the full finding.
 - **Cross-repo dispatch is UNSUPPORTED (loom-stdi).**
   `Agent({isolation: "worktree"})` worktrees the **dispatching
