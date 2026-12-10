@@ -529,6 +529,17 @@ class RestoreTest(unittest.TestCase):
         self.assertIn(b"so Loom put back", r.stdout)
         self.assertEqual(self.read(), WF)
 
+    def test_sweep_leaves_a_removed_worktree_alone(self):
+        # A copy taken in a worktree that's gone since must not recreate it.
+        wt = os.path.join(self.repo, ".worktrees", "w")
+        self.git("worktree", "add", "-q", "-b", "w", wt)
+        self.hook(CHECK, {"cwd": wt, "session_id": "s1", "tool_name": "Bash",
+                          "tool_use_id": "toolu_w", "tool_input": {"command": "ls"}})
+        self.git("worktree", "remove", "--force", wt)
+        self.hook(CHECK, {"cwd": self.repo, "session_id": "s1", "tool_name": "Read",
+                          "tool_use_id": "toolu_r", "tool_input": {"file_path": "x"}})
+        self.assertFalse(os.path.exists(wt))
+
     def test_switch_to_a_branch_off_main_restored(self):
         self.git("checkout", "-q", "-b", "x")
         with open(self.wf, "w") as f:
@@ -542,12 +553,9 @@ class RestoreTest(unittest.TestCase):
     def test_named_write_still_denied_before(self):
         pre, post = self.call("echo x > .claude/workflow.json")
         self.assertEqual(pre.returncode, 2)
-        # One line, with the route and the bead tail (loom-REQ-64).
+        # One line, with the route (loom-REQ-64). The spine adds the footer.
         self.assertEqual(pre.stderr.count(b"\n"), 1)
         self.assertIn(b"docs/reference/loom-plugin.md#loom-state-guard", pre.stderr)
-        self.assertTrue(pre.stderr.strip().endswith(
-            b"If you think this block is wrong, file a bead with what you ran and this "
-            b"message (bd create ...)."), pre.stderr)
         self.assertIsNone(post)
         self.assertEqual(self.read(), WF)
 

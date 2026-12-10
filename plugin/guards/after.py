@@ -23,7 +23,7 @@ from guards import record_guard, snapshot
 SNAPSHOT = "loom-state"
 STATE = ("A call changed %s, one of Loom's own state files, so Loom put back the copy "
          "it saved before the call. Changing Loom's state is the owner's move, so ask "
-         "them. See docs/reference/loom-plugin.md#loom-state-guard. " + record_guard.TAIL)
+         "them. See docs/reference/loom-plugin.md#loom-state-guard.")
 
 
 def lines_for(payload):
@@ -36,6 +36,12 @@ def lines_for(payload):
     return record_guard.post(payload, key) + out
 
 
+def report(out):
+    """One line from the record's pending_line() and STATE, which each name
+    their route (loom-REQ-64)."""
+    return " ".join(" ".join(x.split()) for x in out)
+
+
 def main(event):
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
@@ -45,6 +51,6 @@ def main(event):
         return 0
     out = lines_for(payload)
     if out:
-        sys.stderr.write(" ".join(" ".join(x.split()) for x in out) + "\n")
+        sys.stderr.write(report(out) + "\n")
         return 2
     return 0

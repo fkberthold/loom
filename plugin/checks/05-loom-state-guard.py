@@ -560,25 +560,9 @@ def bash_deny(guard, command):
         return blind(guard, command)
 
 
-# Every deny names the route and ends with the bead tail (loom-REQ-64).
-TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
-        "message (bd create ...).")
-ROUTE = "See docs/reference/loom-plugin.md#loom-state-guard for what each file is for."
-
-
-def with_tail(line, route=ROUTE):
-    """One line that says the route and ends with the bead tail."""
-    line = " ".join(line.split())
-    if TAIL in line:
-        return line
-    if route and route not in line:
-        line += " " + route
-    return line + " " + TAIL
-
-
-def deny(line, route=ROUTE):
-    sys.stderr.write(with_tail(line, route) + "\n")
-    sys.exit(2)
+# One stderr line and exit 2. Every caller's line names a route
+# (loom-REQ-64), and the spine adds the file-a-bead footer.
+from guards.common import deny  # noqa: E402
 
 
 def note(command):
@@ -646,9 +630,9 @@ def hold(payload, cwd):
     except Exception:
         got = None
     if got is not None:
-        kind, line = got
+        kind, line, diff = got
         if kind == "deny":
-            deny(line, route=None)
+            deny(record_guard.pending_line(diff))
         lines.append(line)
     return lines
 
@@ -669,7 +653,9 @@ def inspect(payload):
         if isinstance(path, str):
             hit = guard.protected(path)
             if hit:
-                deny("Loom's own state files are off limits to tools. %s is one of them." % hit)
+                deny("Loom's own state files are off limits to tools. %s is one of them. "
+                     "See docs/reference/loom-plugin.md#loom-state-guard for what each "
+                     "file is for." % hit)
         return
     if tool != "Bash":
         return
@@ -678,7 +664,8 @@ def inspect(payload):
         return
     line = bash_deny(guard, command)
     if line:
-        deny(line)
+        deny("%s See docs/reference/loom-plugin.md#loom-state-guard for what each "
+             "file is for." % line)
     save_workflow(payload, cwd)
     # The note pass stays quote-blind, so prose that names a file counts too.
     for seg in SPLIT.split(command.replace(">|", ">")):

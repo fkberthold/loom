@@ -60,15 +60,8 @@ class Deny(Exception):
     pass
 
 
-# Every deny names the rules to read and ends with the bead tail
-# (loom-REQ-64). The spine keeps only the first stderr line.
-ROUTE = "See docs/reference/intent-record.md for the route."
-TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
-        "message (bd create ...).")
-
-
-def with_tail(line):
-    return " ".join(line.split()) + " " + ROUTE + " " + TAIL
+# Every deny names the rules to read (loom-REQ-64), in main(). The spine
+# adds the file-a-bead footer, and keeps only the first stderr line.
 
 
 def parse(text):
@@ -202,10 +195,12 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         inspect(payload)
     except Deny as e:
-        sys.stderr.write(with_tail(str(e)) + "\n")
+        sys.stderr.write("%s See docs/reference/intent-record.md for the route.\n"
+                         % " ".join(str(e).split()))
         return 2
     except Exception as e:
-        sys.stderr.write("The apply gate failed: %s: %s\n"
+        sys.stderr.write("The apply gate failed: %s: %s. Retry once, then see "
+                         "docs/reference/intent-record.md.\n"
                          % (type(e).__name__, " ".join(str(e).split())[:200]))
         return 1
     return 0

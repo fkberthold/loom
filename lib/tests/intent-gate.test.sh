@@ -277,8 +277,19 @@ post() {
   RC=$?
   OUT="$(cat "$TMP/out")"
 }
+# owner TEXT: the owner types TEXT. The harness writes it to the transcript
+# first, and the hook reads it there (loom-mqfw third review).
 owner() {
-  python3 -I -c 'import json, sys; print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "prompt": sys.argv[2]}))' "$REPO" "$1" |
+  python3 -I -c '
+import json, sys
+from datetime import datetime, timezone
+repo, text, t = sys.argv[1:4]
+with open(t, "a") as f:
+    f.write(json.dumps({"type": "user", "origin": {"kind": "human"}, "promptSource": "typed",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "message": {"role": "user", "content": text}}) + "\n")
+print(json.dumps({"cwd": repo, "session_id": "s1", "prompt": text, "transcript_path": t}))
+' "$REPO" "$1" "$TMP/owner.jsonl" |
     python3 -I "$DISPATCH" UserPromptSubmit > "$TMP/out" 2> "$TMP/err"
   RC=$?
   OUT="$(cat "$TMP/out")"

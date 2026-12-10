@@ -26,8 +26,11 @@ OTHER = "project: demo\nrequirements: []\n# changed\n"
 BLOCK = ("The requirements record changed outside the Edit tool. Don't change the "
          "record any other way. Show the owner the diff in ")
 ASK = 'ask them to type "accept record change" or "reject record change".'
-TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
-        "message (bd create ...).")
+# While pending, Bash is denied, so the line carries only the owner route
+# and puts the bead report in the agent's note to the owner.
+TAIL = ("Only the owner can lift this block. If you think this block is wrong, put "
+        "what you ran and this message in your note to the owner, so they can file "
+        "a bead.")
 GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
@@ -400,6 +403,15 @@ class ReviewThreeTest(Base):
         self.row("accept record change")
         self.assertIsNone(self.blocked())
 
+    def test_owner_answer_before_any_hook_saw_the_change_settles(self):
+        # The owner saves in an editor and types the words at once. The change
+        # is older than the words, so they count.
+        self.write(OTHER)
+        time.sleep(0.05)
+        self.said("accept record change")
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), OTHER)
+
     def test_words_typed_before_a_newer_change_dont_settle_it(self):
         self.write(OTHER)
         self.assert_pending(OTHER)
@@ -429,7 +441,8 @@ class ReviewThreeTest(Base):
         with open(os.path.join(wt, REC), "a") as f:
             f.write("# wt change\n")
         self.assertEqual(self.event("PreToolUse", wpay()).returncode, 2)
-        self.said("accept record change")
+        # The reply from central's cwd settles the worktree's change itself.
+        self.assertIn("Loom took", self.reason(self.said("accept record change")))
         self.assertEqual(self.event("PreToolUse", wpay()).returncode, 0)
 
     def test_merge_of_an_approved_worktree_edit_passes(self):

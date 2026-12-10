@@ -201,7 +201,7 @@ Known limits, none of them denied:
 
 The same checks, with `loom-state-guard` on every PreToolUse and `05-record-owner-reply.py` on UserPromptSubmit, hold `.claude/requirements.yaml` to its approved baseline. See [The intent record](intent-record.md#the-approved-baseline).
 
-Every deny line from this guard says what to do instead, or names `docs/reference/loom-plugin.md#loom-state-guard`, and ends with "If you think this block is wrong, file a bead with what you ran and this message (bd create ...)." (loom-REQ-64).
+Every deny line from this guard says what to do instead, or names `docs/reference/loom-plugin.md#loom-state-guard` (loom-REQ-64). The spine adds the file-a-bead footer, except on a pending record block, which carries only the owner route. A sweep never writes into a checkout that's gone, like a removed worktree.
 
 The other way, `xargs rm` is denied when the same command line names a protected path only to read it.
 
@@ -214,7 +214,7 @@ The other way, `xargs rm` is denied when the same command line names a protected
 3. An Edit, Write or MultiEdit is rebuilt and compared with the record now. Each binding change needs a new history entry and an owner reply the transcript backs.
 4. Each call it judges leaves a note for the record's approved baseline: the sha an Edit or Write will leave, or `any` for a denied Bash call the owner may grant. See [The approved baseline](intent-record.md#the-approved-baseline).
 
-Each deny line ends with "See docs/reference/intent-record.md for the route." and "If you think this block is wrong, file a bead with what you ran and this message (bd create ...)." (loom-REQ-64).
+Each deny line ends with "See docs/reference/intent-record.md for the route." (loom-REQ-64), and the spine adds the file-a-bead footer. Only an allowed Edit leaves its note.
 
 A crash denies. [The intent record](intent-record.md) has the fields, the full rules, the deny lines and the limits.
 

@@ -55,12 +55,21 @@ ACCEPT = "accept record change"
 REJECT = "reject record change"
 READ_ONLY = ("Read", "Grep", "Glob")
 
-# Every block says the route and ends with this (loom-REQ-64).
-TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
-        "message (bd create ...).")
+# While a change is pending, Bash is denied, so the block carries only the
+# owner route. A bead report goes in the agent's note to the owner
+# (loom-REQ-64). OWNER_ONLY tells the spine to add no footer.
+OWNER_ONLY = "Only the owner can lift this block."
+PENDING_TAIL = ("If you think this block is wrong, put what you ran and this message "
+                "in your note to the owner, so they can file a bead.")
 BLOCK = ("The requirements record changed outside the Edit tool. Don't change the "
          "record any other way. Show the owner the diff in %s and ask them to type "
-         "\"accept record change\" or \"reject record change\". " + TAIL)
+         "\"accept record change\" or \"reject record change\". The rules are in "
+         "docs/reference/intent-record.md. " + OWNER_ONLY + " " + PENDING_TAIL)
+
+
+def pending_line(diff):
+    """The one line every block carries while a change is pending."""
+    return BLOCK % diff
 ACCEPTED = "Loom took .claude/requirements.yaml as it is now as the approved record."
 REJECTED = ("Loom put back the approved .claude/requirements.yaml. The changed text "
             "is in .claude/requirements.yaml.loom-displaced.")
@@ -257,9 +266,18 @@ def _flag(repo_key, path, kind, ref, data):
     _write(diff, (head + (body or "# The record is now missing.\n")).encode())
     old = pending(repo_key, path) or {}
     t = old.get("t") if old.get("observed") == _sha(data) else None
+    if t is None:
+        # When the change happened, as near as Loom can tell: the record's
+        # mtime. Owner words typed after it settle it, so an answer typed
+        # before any hook noticed still counts. Words typed before a newer
+        # change don't.
+        try:
+            t = min(os.path.getmtime(path), time.time())
+        except OSError:
+            t = time.time()
     _write(js, json.dumps({"kind": kind, "observed": _sha(data), "path": path,
                            "baseline": ref[0] if ref else None, "diff": diff,
-                           "t": t or time.time()}).encode())
+                           "t": t}).encode())
     return diff
 
 
@@ -301,7 +319,8 @@ def status(path, repo, repo_key, own=None, after_call=False):
             save(path, repo, repo_key, data, hist + [cur])
             _clear(repo_key, path)
             return None
-    return BLOCK % _flag(repo_key, path, st if st == "tampered" else "mismatch", w, data)
+    return pending_line(_flag(repo_key, path, st if st == "tampered" else "mismatch",
+                              w, data))
 
 
 def pending(repo_key, path):
@@ -421,7 +440,8 @@ def settle(repo, repo_key, transcript, verb=None):
 
 
 def pre(payload, repo_key):
-    """Every PreToolUse. Returns ("deny" | "context", line) or None."""
+    """Every PreToolUse. Returns ("deny" | "context", line, diff) or None.
+    diff is the pending diff file, for pending_line(), or None."""
     path, repo = locate(payload.get("cwd") or os.getcwd())
     if path is None:
         return None
@@ -434,8 +454,9 @@ def pre(payload, repo_key):
     if settled:
         line = status(path, repo, repo_key)
         if line is None:
-            return "context", " ".join(settled)
-    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line
+            return "context", " ".join(settled), None
+    diff = (pending(repo_key, path) or {}).get("diff")
+    return ("context" if payload.get("tool_name") in READ_ONLY else "deny"), line, diff
 
 
 def post(payload, repo_key):

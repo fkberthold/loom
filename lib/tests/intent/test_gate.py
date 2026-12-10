@@ -39,14 +39,12 @@ REPLY_DENY = ("loom-REQ-1's anchor matches the owner's reply to this change, so 
               "Anchor it to what the owner said before.")
 
 
-# Every deny the check writes names the rules and ends with the bead tail
-# (loom-REQ-64), on its one line.
-TAIL = ("If you think this block is wrong, file a bead with what you ran and this "
-        "message (bd create ...).")
+# Every deny the check writes names the rules on its one line (loom-REQ-64).
+# The spine adds the file-a-bead footer.
 
 
 def tailed(line):
-    return line + " See docs/reference/intent-record.md for the route. " + TAIL
+    return line + " See docs/reference/intent-record.md for the route."
 
 
 def quote_deny(quote, date=DAY, session="t", key="loom-REQ-1"):

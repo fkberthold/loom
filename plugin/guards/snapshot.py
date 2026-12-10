@@ -181,6 +181,10 @@ def restore(where):
     try:
         for e in entries:
             p = e["path"]
+            # A checkout removed since the copy was taken, like a deleted
+            # worktree, gets nothing written back into it.
+            if not os.path.isdir(os.path.dirname(os.path.dirname(p))):
+                continue
             data = _read(p)
             if _sha(data) == e["sha"] or _moved_to(e, data):
                 continue
