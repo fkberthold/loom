@@ -2,7 +2,7 @@
 
 > A PreToolUse check that denies central-context Bash operations
 > (`git merge`, `git push`, `bd close`, `bd update`, `bd dolt push`)
-> when the shell's working directory sits inside a worker worktree.
+> when the main session's working directory sits inside any linked worktree.
 
 `plugin/checks/06-cwd-drift-guard.py` replaced `hooks/cwd-drift-guard.sh` in loom-27ft.2. It runs on the spine dispatcher like every other check. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
 
@@ -35,8 +35,8 @@ For each Bash call that matched:
 
 1. A payload with an `agent_id` or `agent_type` of any value but null or an empty string passes. That marks a subagent, and a worker is meant to run from its own worktree (loom-ehv).
 2. The check takes the cwd from the payload and falls back to `os.getcwd()`. It resolves the path with `realpath`.
-3. A cwd outside `.claude/worktrees/agent-<id>` passes.
-4. Otherwise it exits 2 with one stderr line. The line names the worktree and the main root, and says to run `cd <main-root>` as its own Bash call.
+3. The check finds the linked worktree holding the cwd with `common.linked_worktree_root`. That covers `<repo>/.worktrees/<slug>`, `.claude/worktrees/agent-<id>`, a subdirectory of either and a worktree outside the repo folder (loom-27ft.6). A main checkout and a submodule of one pass, since neither has a `.git` file that points under `/worktrees/`.
+4. Otherwise it exits 2 with one stderr line. The line names the worktree root and the main root, and says to run `cd <main-root>` as its own Bash call. The main root comes from the worktree's `.git` file (`gitdir: <main>/.git/worktrees/<name>`), not from the path. A worktree with no readable `.git` file falls back to the `.claude/worktrees/agent-<id>` path pattern.
 
 Read-only operations (`git status`, `git log`, `git diff`, `git merge-base`, `bd list`, `bd show`) don't match and pass from any cwd. A `-` suffix doesn't match either, so `git merge-base`, `git push-cache`, `bd update-config` and `bd close-all` pass.
 
@@ -53,7 +53,7 @@ The old hook read `LOOM_CWD_DRIFT_GUARD_SKIP=1`. The spine ignores every `LOOM_*
 ## Deny message example
 
 ```
-Loom check cwd-drift-guard blocked this. This shell sits in the worker worktree /home/frank/repos/loom/.claude/worktrees/agent-a36b96c117ccefeda, so the command would hit the wrong tree. Run `cd /home/frank/repos/loom` as its own Bash call, then retry.
+Loom check cwd-drift-guard blocked this. This shell sits in the linked worktree /home/frank/repos/loom/.claude/worktrees/agent-a36b96c117ccefeda, so the command would hit the wrong tree. Run `cd /home/frank/repos/loom` as its own Bash call, then retry.
 ```
 
 ## Files
@@ -67,5 +67,6 @@ Loom check cwd-drift-guard blocked this. This shell sits in the worker worktree 
 
 - Closes loom-d2o (P3 bug, 2026-05-27)
 - Ported to a spine check in loom-27ft.2
+- Widened to any linked worktree in loom-27ft.6
 - Worker-side sibling: [edit-write-pwd-guard](edit-write-pwd-guard.md)
 - Worker-side smoke-battery companion: loom-g5k

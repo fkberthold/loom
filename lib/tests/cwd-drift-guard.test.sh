@@ -598,6 +598,119 @@ done
 rm -rf "$NG"
 
 # -------------------------------------------------------------------
+# 21. Any linked worktree counts for the main session (loom-27ft.6).
+# Bead worktrees live at <repo>/.worktrees/<slug>, and a worktree can sit
+# anywhere. The check finds the main root from the worktree's .git file.
+# -------------------------------------------------------------------
+
+echo "==> 21. Bead worktree at <repo>/.worktrees/<slug> → refuse (loom-27ft.6)"
+
+R=$(mktemp -d)
+MAIN="$R/main"
+mkdir -p "$MAIN"
+(cd "$MAIN" && git init -q && git config user.email t@t && git config user.name t)
+echo seed > "$MAIN/seed.txt"
+(cd "$MAIN" && git add seed.txt && git commit -q -m seed)
+MAIN_REAL=$(realpath "$MAIN")
+BWT="$MAIN/.worktrees/bead-x"
+(cd "$MAIN" && git worktree add -q "$BWT" -b frank/bead-x >/dev/null 2>&1)
+mkdir -p "$BWT/sub/deeper"
+OUTWT="$R/elsewhere-wt"
+(cd "$MAIN" && git worktree add -q "$OUTWT" -b frank/out-x >/dev/null 2>&1)
+
+out=$(run_hook "$BWT" Bash "git merge --no-ff frank/foo"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$BWT")" && echo "$out" | grep -qF "cd $MAIN_REAL" && echo "$out" | grep -q "as its own"; then
+  pass ".worktrees/<slug> cwd + git merge: refused, names worktree and main root"
+else
+  fail ".worktrees/<slug> cwd not refused or message wrong. rc=$rc" "$out"
+fi
+if [ "$(echo "$out" | wc -l)" -eq 1 ] && ! echo "$out" | grep -q "&&"; then
+  pass "deny is one line with no chained cd"
+else
+  fail "deny shape wrong" "$out"
+fi
+
+for cmd in "git push" "bd close loom-foo" "bd update loom-foo --claim" "bd dolt push"; do
+  out=$(run_hook "$BWT" Bash "$cmd"); rc=$?
+  if [ "$rc" -eq 2 ]; then
+    pass ".worktrees/<slug> + '$cmd': refused"
+  else
+    fail ".worktrees/<slug> + '$cmd' not refused. rc=$rc" "$out"
+  fi
+done
+
+echo "==> 21b. Subdirectory of a bead worktree → refuse"
+
+out=$(run_hook "$BWT/sub/deeper" Bash "git push"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "$(realpath "$BWT")" && ! echo "$out" | grep -qF "sub/deeper"; then
+  pass "subdirectory cwd: refused, deny names the worktree root"
+else
+  fail "subdirectory cwd not handled. rc=$rc" "$out"
+fi
+
+echo "==> 21c. Worktree outside the repo folder → refuse"
+
+out=$(run_hook "$OUTWT" Bash "git merge --no-ff frank/foo"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF "cd $MAIN_REAL"; then
+  pass "worktree beside the repo: refused, names the main root"
+else
+  fail "outside worktree not handled. rc=$rc" "$out"
+fi
+
+echo "==> 21d. Main checkout → allow"
+
+for cmd in "git merge --no-ff frank/foo" "git push" "bd close loom-foo" "bd update loom-foo --claim" "bd dolt push"; do
+  out=$(run_hook "$MAIN" Bash "$cmd"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "main checkout + '$cmd': allowed"
+  else
+    fail "main checkout refused. rc=$rc cmd=$cmd" "$out"
+  fi
+done
+
+echo "==> 21e. Subagent in a bead worktree → allow (unchanged)"
+
+out=$(run_hook_with_extra_payload "$BWT" Bash "git merge --no-ff frank/foo" '"agent_id":"w1"'); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "agent_id + bead worktree: allowed"
+else
+  fail "subagent refused in bead worktree. rc=$rc" "$out"
+fi
+out=$(run_hook_with_extra_payload "$BWT" Bash "git push" '"agent_type":"general-purpose"'); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "agent_type + bead worktree: allowed"
+else
+  fail "agent_type subagent refused in bead worktree. rc=$rc" "$out"
+fi
+
+echo "==> 21f. Read-only op in a bead worktree → allow"
+
+out=$(run_hook "$BWT" Bash "git merge-base HEAD main"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "git merge-base in bead worktree: allowed"
+else
+  fail "read-only op refused. rc=$rc" "$out"
+fi
+
+echo "==> 21g. Submodule of a main checkout is not a linked worktree → allow"
+
+SUBSRC="$R/subsrc"
+mkdir -p "$SUBSRC"
+(cd "$SUBSRC" && git init -q && git config user.email t@t && git config user.name t && echo s > s.txt && git add s.txt && git commit -q -m s)
+(cd "$MAIN" && git -c protocol.file.allow=always submodule add -q "$SUBSRC" vendor/sub >/dev/null 2>&1)
+if [ -f "$MAIN/vendor/sub/.git" ]; then
+  out=$(run_hook "$MAIN/vendor/sub" Bash "git push"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "submodule cwd + git push: allowed"
+  else
+    fail "submodule treated as a linked worktree. rc=$rc" "$out"
+  fi
+else
+  fail "submodule fixture not built (no .git file in vendor/sub)"
+fi
+rm -rf "$R"
+
+# -------------------------------------------------------------------
 echo ""
 echo "Tests: $passed passed, $failed failed"
 [ "$failed" -eq 0 ] || exit 1
