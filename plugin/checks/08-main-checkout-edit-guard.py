@@ -97,10 +97,12 @@ def body():
     if not top or not top.strip():
         return
     main = os.path.realpath(top.strip())
-    if not pathclass.is_source_or_test(raw, cwd):
-        return
     target = os.path.realpath(raw if os.path.isabs(raw) else os.path.join(cwd, raw))
     if not (target + "/").startswith(main + "/"):
+        return
+    # Classify the path inside the repo, so folders above it (a repo under
+    # docs/ or tests/) can't change the class.
+    if not pathclass.is_source_or_test(os.path.relpath(target, main), cwd):
         return
     if "/.claude/worktrees/" in target or "/.worktrees/" in target:
         return

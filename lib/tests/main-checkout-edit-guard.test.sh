@@ -39,7 +39,7 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # a JSON array for --json, "No issues found." (rc 0) for an empty text
 # listing. BD_RC makes it exit non-zero after printing. BD_SLEEP delays it.
 #
-# mk_fixture <space-separated in_progress ids>
+# mk_fixture <space-separated in_progress ids> [parent folder]
 #   echoes "main_dir<TAB>worktree_dir<TAB>bin_dir"
 #   An EMPTY id list makes the stub report no bead claimed.
 # --------------------------------------------------------------------
@@ -47,6 +47,8 @@ mk_fixture() {
   local ids="${1:-}"
   local root; root=$(mktemp -d)
   local main="$root/main"
+  # A second argument parks the repo under that parent folder, as proj.
+  [ -n "${2:-}" ] && main="$root/$2/proj"
   local wt="$root/wt"
   local bin="$root/bin"
 
@@ -534,6 +536,41 @@ else
   fail "dispatch.py did not deny with the worktree named. rc=$rc" "$out"
 fi
 rm -rf "$T" "$(dirname "$MAIN")"
+
+# ====================================================================
+echo "==> 14. Parent folders above the repo don't change the class (loom-27ft.7)"
+# ====================================================================
+
+for parent in docs tests; do
+  FX=$(mk_fixture "$IP" "$parent")
+  MAIN=$(echo "$FX" | cut -f1); BIN=$(echo "$FX" | cut -f3)
+  mkdir -p "$MAIN/src"
+  out=$(run_hook "$MAIN" "$BIN" Edit "$MAIN/src/main.py"); rc=$?
+  if [ "$rc" -eq 2 ]; then
+    pass "absolute source path in a repo under $parent/ is blocked"
+  else
+    fail "source path in a repo under $parent/ passed. rc=$rc" "$out"
+  fi
+  out=$(run_hook "$MAIN" "$BIN" Edit "$MAIN/README.md"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "absolute markdown path in a repo under $parent/ still passes"
+  else
+    fail "markdown path in a repo under $parent/ blocked. rc=$rc" "$out"
+  fi
+  out=$(run_hook "$MAIN" "$BIN" Edit "$MAIN/notes.txt"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "absolute other-class path in a repo under $parent/ passes"
+  else
+    fail "other-class path in a repo under $parent/ blocked. rc=$rc" "$out"
+  fi
+  out=$(run_hook "$MAIN" "$BIN" Edit "$MAIN/docs/guide.py"); rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "absolute docs/ path in a repo under $parent/ still passes"
+  else
+    fail "docs/ path in a repo under $parent/ blocked. rc=$rc" "$out"
+  fi
+  rm -rf "$(dirname "$(dirname "$MAIN")")"
+done
 
 # --------------------------------------------------------------------
 echo ""
