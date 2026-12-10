@@ -93,7 +93,7 @@ json_get_py() {
     printf '%s' "$input" | jq -r "${jq_path} // \"\""
   else
     printf '%s' "$input" \
-      | python3 -c "import json,sys; d=json.load(sys.stdin); print(${py_expr})"
+      | python3 -I -c "import json,sys; d=json.load(sys.stdin); print(${py_expr})"
   fi
 }
 
