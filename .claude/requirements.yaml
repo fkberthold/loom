@@ -897,3 +897,14 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-10, change: propose, reason: "captured on the spot from Frank's note on the testFramer UX finding"}
+
+  - id: loom-REQ-64
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "When a LOOM WORKFLOW check blocks an action, the LOOM WORKFLOW shall tell the agent how to do what it was trying to do or where to read the rules, and how to file a bead if it believes the block is wrong."
+    anchor: {quote: "We should _never_ have a hook that gives just a flat refusal.", date: 2026-12-10, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, on the loom-mqfw gate redesign"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-10, change: propose, reason: "captured on the spot from Frank's rule on refusal messages"}
