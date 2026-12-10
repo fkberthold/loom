@@ -1055,6 +1055,7 @@ class GateTest(unittest.TestCase):
                     "ls " + F + " | sed -n 's/.*/rm &/e'", "sed -i -n 1p " + F,
                     "sed -n -i 1p " + F, "sed -ni 1p " + F, "sed " + F,
                     "sed -n 1p --in-place " + F, "cat " + F + " | sed -n -e 1p -e 'w x'",
+                    "sed -n '1p\n' " + F, "sed '-n\n' 1p " + F,
                     "cat " + F + " | awk '{print}'", "ls " + F + " | awk '{system(\"rm \" $0)}'",
                     "cat " + F + " | less -o /tmp/x", "less -O/tmp/x " + F,
                     "cat " + F + " | less", "less -R " + F, "less " + F,

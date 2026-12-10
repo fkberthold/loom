@@ -66,8 +66,8 @@ SAFE_ENV = ("GIT_PAGER=cat", "PAGER=cat", "GIT_PAGER=", "PAGER=")
 # or whether it pages.
 GIT_GLOBAL = ("--no-pager", "-P")
 # sed scripts that only print a line or a range.
-SED_PRINT = re.compile(r"^(?:\d+|\$)(?:,(?:\d+|\$))?p$")
-SED_FLAGS = re.compile(r"^-[nEr]+$|^--(?:quiet|silent)$")
+SED_PRINT = re.compile(r"(?:\d+|\$)(?:,(?:\d+|\$))?p")
+SED_FLAGS = re.compile(r"-[nEr]+|--(?:quiet|silent)")
 # Commands that may mention the record in prose but not take it as a file.
 # A bare path word could be a file argument, so only a word with whitespace
 # in it, as in a quoted note, may name the record.
@@ -524,8 +524,8 @@ def _sed_ok(args):
     """sed printing a line or a range, with no other script or flag."""
     scripts = [a for a in args if not a.startswith("-")]
     flags = [a for a in args if a.startswith("-")]
-    return (bool(scripts) and SED_PRINT.match(scripts[0]) is not None
-            and all(SED_FLAGS.match(f) for f in flags))
+    return (bool(scripts) and SED_PRINT.fullmatch(scripts[0]) is not None
+            and all(SED_FLAGS.fullmatch(f) for f in flags))
 
 
 def _git_ok(args):
