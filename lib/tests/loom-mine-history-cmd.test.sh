@@ -301,7 +301,7 @@ rm -rf "$STUBS" "$REPO" "$NONGIT"
 #    confirmed live by the e2e-api-tests dogfood (e2e-api-tests →
 #    e2e_api_tests, the wrong wing).
 # =====================================================================
-echo "==> 4. wing default verbatim + --wing override"
+echo "==> 4. wing default basename rule + --wing override"
 
 STUBS=$(mk_stubs_dir)
 REPO=$(mk_fixture_repo "e2e-api-tests")
@@ -315,10 +315,10 @@ export GH_AUTH_OK=0
 #     mangled to e2e_api_tests). This is the loom-kx2 regression.
 out=$(CLAUDE_CALLS_FILE="$CALLS" CLAUDE_REPLY_FILE="$REPLY" \
       run_wrapper "$REPO" "$STUBS" --out "$OUT"); rc=$?
-if [ "$(cat "$OUT/wing" 2>/dev/null)" = "e2e-api-tests" ]; then
-  pass "wing default verbatim (e2e-api-tests stays e2e-api-tests, not e2e_api_tests)"
+if [ "$(cat "$OUT/wing" 2>/dev/null)" = "e2e_api_tests" ]; then
+  pass "wing default turns e2e-api-tests into e2e_api_tests"
 else
-  fail "wing default not verbatim: got '$(cat "$OUT/wing" 2>/dev/null)' want 'e2e-api-tests'" "$out"
+  fail "wing default wrong: got '$(cat "$OUT/wing" 2>/dev/null)' want 'e2e_api_tests'" "$out"
 fi
 
 # 4b. --wing override wins.
