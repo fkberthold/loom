@@ -161,7 +161,6 @@ nav:
           - dispatch-nudge: reference/hooks/dispatch-nudge.md
           - edit-after-failure-guard: reference/hooks/edit-after-failure-guard.md
           - loom-drift-nudge: reference/hooks/loom-drift-nudge.md
-          - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
           - post-rewrite: reference/hooks/post-rewrite.md
           - pre-push-mkdocs-strict: reference/hooks/pre-push-mkdocs-strict.md
           - pytest-tempdir-prune: reference/pytest-tempdir-prune.md
@@ -175,6 +174,7 @@ nav:
           - cwd-drift-guard: reference/cwd-drift-guard.md
           - edit-write-pwd-guard: reference/edit-write-pwd-guard.md
           - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
+          - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md

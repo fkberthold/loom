@@ -1,65 +1,50 @@
 #!/usr/bin/env bash
-# Fixture tests for hooks/main-checkout-edit-guard.sh (loom-vr6k).
+# Fixture tests for plugin/checks/08-main-checkout-edit-guard.py (ported from
+# hooks/main-checkout-edit-guard.sh in loom-27ft.3).
 #
 # THE GAP THIS CLOSES. plugin/checks/07-edit-write-pwd-guard.py (loom-ymc) is inert
-# from the main checkout BY DESIGN — its own resolution rules say "cwd is
-# NOT in a linked worktree -> exit 0". It models the WORKER->MAIN leak:
-# cwd sits in a worktree and the target path escapes it. The INVERSE —
-# central sitting in the MAIN checkout, hand-editing main, when the work
-# belongs in a worktree — was covered by nothing.
+# from the main checkout BY DESIGN: it models the WORKER->MAIN leak, where cwd
+# sits in a worktree and the target path escapes it. The INVERSE, central
+# sitting in the MAIN checkout and hand-editing main when the work belongs in
+# a worktree (loom-vr6k), was covered by nothing.
 #
-# Live instance: 2026-07-24 in liza_base, central wrote a P0 bug's RED
-# test directly into the main checkout, caught itself only after the
-# fact, and the user had to say "put it on a working tree" on the very
-# next bead. Three gates were down; this hook is one of them.
+# Live instance: 2026-07-24 in liza_base, central wrote a P0 bug's RED test
+# directly into the main checkout, and the user had to say "put it on a
+# working tree" on the very next bead.
 #
-# RED contract (verbatim from the bead):
-#   INVARIANT: an Edit/Write/MultiEdit whose target resolves inside the
-#   MAIN checkout (not a linked worktree) while at least one bead is
-#   in_progress AND whose path is source/test-eligible exits 2 with a
-#   message naming the expected worktree path and the recovery command;
-#   LOOM_MAIN_CHECKOUT_GUARD_SKIP=1 (literal "1" only) passes through;
-#   *.md / docs/ / *.json targets pass through; no in_progress bead
-#   passes through.
-#
-# POSTURE: BLOCK with bypass (gate-don't-advise, loom-wj26.1). The work
-# either belongs in a worktree or it does not — a correctness invariant,
-# not an attended decision. The bypass env var is deliberately PROMINENT
-# in the block message: CLAUDE.md waves inline work through for a change
-# that is <= ~15 lines AND touches a single non-test file AND adds no new
-# test, and that legitimate case needs an obvious escape hatch.
+# RED contract (from the bead):
+#   INVARIANT: an Edit/Write/MultiEdit whose target resolves inside the MAIN
+#   checkout (not a linked worktree) while at least one bead is in_progress
+#   AND whose path is source/test-eligible exits 2 with one line that names
+#   the expected worktree path and the recovery command. *.md / docs/ / *.json
+#   targets pass through. No in_progress bead passes through. The check runs
+#   only when LOOM_STATE is adopted. LOOM_MAIN_CHECKOUT_GUARD_SKIP is ignored.
 #
 # Run:  bash lib/tests/main-checkout-edit-guard.test.sh
 
 set -uo pipefail
 
 LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOOK="$LOOM_ROOT/hooks/main-checkout-edit-guard.sh"
+HOOK="$LOOM_ROOT/plugin/checks/08-main-checkout-edit-guard.py"
 
 passed=0
 failed=0
 pass() { echo "  PASS: $1"; passed=$((passed + 1)); }
 fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2" | sed 's/^/    /'; }
 
-# The hook must read the WORKTREE's libs, not MAIN's installed symlinks
-# ($HOME/.claude/lib/* are install.sh symlinks into MAIN, so a
-# HOME-first ladder would make a worktree's tests silently exercise
-# MAIN's helpers — the same dishonest-verification shadow
-# .claude/rules/dispatched-agents.md documents for Python imports).
-export LOOM_TEST_LIB_DIR="$LOOM_ROOT/lib"
-
 # --------------------------------------------------------------------
 # Fixture: a plain git repo (the "main checkout") plus a linked
 # worktree, and a stub `bd` on PATH whose `list --status=in_progress`
-# output is controlled per-case.
+# output is controlled per-case. The stub prints what real bd 1.3 prints:
+# a JSON array for --json, "No issues found." (rc 0) for an empty text
+# listing. BD_RC makes it exit non-zero after printing. BD_SLEEP delays it.
 #
-# mk_fixture <in_progress_line>
+# mk_fixture <space-separated in_progress ids>
 #   echoes "main_dir<TAB>worktree_dir<TAB>bin_dir"
-#   An EMPTY in_progress_line makes the stub print nothing (= no bead
-#   claimed).
+#   An EMPTY id list makes the stub report no bead claimed.
 # --------------------------------------------------------------------
 mk_fixture() {
-  local ip_line="${1:-}"
+  local ids="${1:-}"
   local root; root=$(mktemp -d)
   local main="$root/main"
   local wt="$root/wt"
@@ -72,12 +57,22 @@ mk_fixture() {
   (cd "$main" && git add seed.txt && git commit -q -m seed)
   (cd "$main" && git worktree add -q "$wt" -b worker >/dev/null 2>&1)
 
-  # `bd` stub. Only `list --status=in_progress` matters to the hook.
+  # `bd` stub. Only `list --status=in_progress` matters to the check.
   {
     echo '#!/usr/bin/env bash'
-    printf 'IP_LINE=%q\n' "$ip_line"
+    printf 'IDS=%q\n' "$ids"
+    echo '[ -n "${BD_SLEEP:-}" ] && sleep "$BD_SLEEP"'
     echo 'case "$*" in'
-    echo '  *"--status=in_progress"*) [ -n "$IP_LINE" ] && printf "%s\\n" "$IP_LINE"; exit 0 ;;'
+    echo '  *"--status=in_progress"*"--json"*)'
+    echo '    if [ -z "$IDS" ]; then echo "[]"; else'
+    echo '      printf "["; sep=""'
+    echo '      for i in $IDS; do printf "%s{\"id\":\"%s\",\"title\":\"t\",\"status\":\"in_progress\"}" "$sep" "$i"; sep=","; done'
+    echo '      echo "]"'
+    echo '    fi'
+    echo '    exit "${BD_RC:-0}" ;;'
+    echo '  *"--status=in_progress"*)'
+    echo '    if [ -z "$IDS" ]; then echo "No issues found."; else for i in $IDS; do echo "◐ $i ● P1 [bug] t"; done; fi'
+    echo '    exit "${BD_RC:-0}" ;;'
     echo 'esac'
     echo 'exit 0'
   } > "$bin/bd"
@@ -87,17 +82,18 @@ mk_fixture() {
 }
 
 # run_hook <cwd> <bin_dir> <tool> <file_path> [ENV=VAL ...]
+# The payload carries cwd. LOOM_STATE=adopted unless the caller overrides it.
 run_hook() {
   local cwd="$1" bin="$2" tool="$3" path="$4"; shift 4
   local payload
   payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": sys.argv[1], "tool_input": {"file_path": sys.argv[2]}}))
-' "$tool" "$path")
-  (cd "$cwd" && env PATH="$bin:$PATH" "$@" bash "$HOOK" <<<"$payload" 2>&1)
+print(json.dumps({"cwd": sys.argv[3], "tool_name": sys.argv[1], "tool_input": {"file_path": sys.argv[2]}}))
+' "$tool" "$path" "$cwd")
+  (cd "$cwd" && env PATH="$bin:$PATH" LOOM_STATE=adopted "$@" python3 -I "$HOOK" <<<"$payload" 2>&1)
 }
 
-IP="◐ loom-vr6k ● P1 [bug] main-checkout edit guard"
+IP="loom-vr6k"
 
 # ====================================================================
 echo "==> 1. MAIN checkout + in_progress bead + SOURCE file -> BLOCK"
@@ -105,6 +101,7 @@ echo "==> 1. MAIN checkout + in_progress bead + SOURCE file -> BLOCK"
 
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+MAIN_REAL=$(realpath "$MAIN")
 
 out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 2 ]; then
@@ -113,7 +110,13 @@ else
   fail "expected exit 2, got rc=$rc" "$out"
 fi
 
-if echo "$out" | grep -q '\.worktrees/loom-vr6k'; then
+if [ "$(echo "$out" | wc -l)" -eq 1 ]; then
+  pass "deny is one stderr line"
+else
+  fail "deny is not one line" "$out"
+fi
+
+if echo "$out" | grep -qF "$MAIN_REAL/.worktrees/loom-vr6k"; then
   pass "message names the EXPECTED WORKTREE PATH"
 else
   fail "message does not name the expected worktree path" "$out"
@@ -125,10 +128,10 @@ else
   fail "message does not name a recovery command" "$out"
 fi
 
-if echo "$out" | grep -q 'LOOM_MAIN_CHECKOUT_GUARD_SKIP=1'; then
-  pass "message names the bypass env var prominently"
+if echo "$out" | grep -q 'SKIP'; then
+  fail "deny line advertises a skip variable" "$out"
 else
-  fail "message does not name LOOM_MAIN_CHECKOUT_GUARD_SKIP=1" "$out"
+  pass "deny line carries no skip-variable advice"
 fi
 
 if echo "$out" | grep -q 'loom-vr6k'; then
@@ -148,8 +151,8 @@ out=$(run_hook "$MAIN" "$BIN" MultiEdit "lib/foo.sh"); rc=$?
 out=$(run_hook "$MAIN" "$BIN" Edit "$MAIN/lib/foo.sh"); rc=$?
 [ "$rc" -eq 2 ] && pass "absolute in-main source path blocked" || fail "absolute path not blocked. rc=$rc" "$out"
 
-# TEST files are eligible too — central hand-writing the RED test in
-# main is the exact liza_base incident.
+# TEST files are eligible too. Central hand-writing the RED test in main
+# is the exact liza_base incident.
 out=$(run_hook "$MAIN" "$BIN" Write "lib/tests/foo.test.sh"); rc=$?
 [ "$rc" -eq 2 ] && pass "test file also blocked (the liza_base shape)" || fail "test file not blocked. rc=$rc" "$out"
 
@@ -182,16 +185,16 @@ MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut
 
 out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 0 ]; then
-  pass "no bead in_progress: hook is silent"
+  pass "no bead in_progress: check is silent"
 else
-  fail "hook fired with no in_progress bead. rc=$rc" "$out"
+  fail "check fired with no in_progress bead. rc=$rc" "$out"
 fi
 
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================
 echo "==> 4. cwd inside a linked worktree -> pass through"
-#         (that is edit-write-pwd-guard's domain, not this hook's)
+#         (that is edit-write-pwd-guard's domain, not this check's)
 # ====================================================================
 
 FX=$(mk_fixture "$IP")
@@ -201,16 +204,16 @@ out=$(run_hook "$WT" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "worktree cwd + in-worktree source: silent"
 else
-  fail "hook fired from a worktree cwd. rc=$rc" "$out"
+  fail "check fired from a worktree cwd. rc=$rc" "$out"
 fi
 
 # A worker leaking INTO main is still edit-write-pwd-guard's job, not
-# this hook's — this hook must stay silent rather than double-block.
+# this check's. It must stay silent rather than double-block.
 out=$(run_hook "$WT" "$BIN" Edit "$MAIN/lib/foo.sh"); rc=$?
 if [ "$rc" -eq 0 ]; then
   pass "worktree cwd + main-path leak: silent (edit-write-pwd-guard owns it)"
 else
-  fail "hook double-blocked a worker leak. rc=$rc" "$out"
+  fail "check double-blocked a worker leak. rc=$rc" "$out"
 fi
 
 rm -rf "$(dirname "$MAIN")"
@@ -238,7 +241,7 @@ else
   fail "target under .worktrees/ blocked. rc=$rc" "$out"
 fi
 
-# A target entirely OUTSIDE the main checkout is not this hook's domain.
+# A target entirely OUTSIDE the main checkout is not this check's domain.
 OUTSIDE=$(mktemp -d)
 out=$(run_hook "$MAIN" "$BIN" Edit "$OUTSIDE/foo.sh"); rc=$?
 if [ "$rc" -eq 0 ]; then
@@ -251,25 +254,18 @@ rm -rf "$OUTSIDE"
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================
-echo "==> 6. LOOM_MAIN_CHECKOUT_GUARD_SKIP — literal \"1\" only (loom-b1l)"
+echo "==> 6. LOOM_MAIN_CHECKOUT_GUARD_SKIP is ignored (loom allow is the escape)"
 # ====================================================================
 
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 
-out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" LOOM_MAIN_CHECKOUT_GUARD_SKIP=1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "SKIP=1 bypasses"
-else
-  fail "SKIP=1 did not bypass. rc=$rc" "$out"
-fi
-
-for v in yes true 0 "" 10 TRUE; do
+for v in 1 yes true 0 ""; do
   out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" "LOOM_MAIN_CHECKOUT_GUARD_SKIP=$v"); rc=$?
   if [ "$rc" -eq 2 ]; then
-    pass "SKIP='$v' does NOT bypass (still blocked)"
+    pass "SKIP='$v' does not bypass (still blocked)"
   else
-    fail "SKIP='$v' wrongly bypassed. rc=$rc" "$out"
+    fail "SKIP='$v' bypassed the check. rc=$rc" "$out"
   fi
 done
 
@@ -301,40 +297,40 @@ fi
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================
-echo "==> 8. Fail-open paths: no bd on PATH, and a non-git cwd"
+echo "==> 8. Fail-open paths: no bd on PATH, non-git cwd, bad payload"
 # ====================================================================
 
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
 
 # bd absent -> cannot know whether a bead is claimed -> stay silent.
-# The PATH must still carry everything the hook needs to REACH its
-# `command -v bd` check (git, python3, coreutils), or it exits 0 earlier
-# and this case passes for the wrong reason. So build a PATH dir of
-# symlinks to those tools, deliberately without bd, and prove with a
-# control (same dir + the stub bd) that the hook gets that far and blocks.
-# "$BASH" is absolute because bash isn't in /usr/bin or /bin on NixOS.
+# The PATH must still carry everything the check needs to REACH its bd
+# lookup (git, python3), or it exits 0 earlier and this case passes for the
+# wrong reason. So build a PATH dir of symlinks to those tools, without bd,
+# and prove with a control (same dir + the stub bd) that the check gets that
+# far and blocks.
+PY=$(command -v python3)
 EMPTY_BIN=$(mktemp -d)
-for tool in git python3 jq env dirname head cut tr sed grep cat readlink realpath basename; do
+for tool in git python3 env; do
   tp=$(command -v "$tool" 2>/dev/null) || continue
   [ -x "$tp" ] && ln -s "$tp" "$EMPTY_BIN/$tool"
 done
 ln -s "$BASH" "$EMPTY_BIN/bash"   # the stub bd's `#!/usr/bin/env bash` needs it
 payload=$(python3 -c '
 import json, sys
-print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
-')
-ctl=$(cd "$MAIN" && env PATH="$BIN:$EMPTY_BIN" "$BASH" "$HOOK" <<<"$payload" 2>&1); ctl_rc=$?
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
+' "$MAIN")
+ctl=$(cd "$MAIN" && env PATH="$BIN:$EMPTY_BIN" LOOM_STATE=adopted "$PY" -I "$HOOK" <<<"$payload" 2>&1); ctl_rc=$?
 if [ "$ctl_rc" -eq 2 ]; then
-  pass "bd-absent control: with stub bd the hook reaches the bd check and blocks"
+  pass "bd-absent control: with stub bd the check reaches the bd lookup and blocks"
 else
-  fail "bd-absent control: hook did not reach the bd check. rc=$ctl_rc" "$ctl"
+  fail "bd-absent control: check did not reach the bd lookup. rc=$ctl_rc" "$ctl"
 fi
-out=$(cd "$MAIN" && env PATH="$EMPTY_BIN" "$BASH" "$HOOK" <<<"$payload" 2>&1); rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "bd absent: hook fails open"
+out=$(cd "$MAIN" && env PATH="$EMPTY_BIN" LOOM_STATE=adopted "$PY" -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "bd absent: check fails open, silent"
 else
-  fail "bd absent: hook did not fail open. rc=$rc" "$out"
+  fail "bd absent: check did not fail open. rc=$rc" "$out"
 fi
 rm -rf "$EMPTY_BIN"
 
@@ -342,50 +338,202 @@ rm -rf "$EMPTY_BIN"
 NOGIT=$(mktemp -d)
 out=$(run_hook "$NOGIT" "$BIN" Edit "lib/foo.sh"); rc=$?
 if [ "$rc" -eq 0 ]; then
-  pass "non-git cwd: hook fails open"
+  pass "non-git cwd: check fails open"
 else
-  fail "non-git cwd: hook did not fail open. rc=$rc" "$out"
+  fail "non-git cwd: check did not fail open. rc=$rc" "$out"
 fi
 rm -rf "$NOGIT"
+
+out=$(cd "$MAIN" && env PATH="$BIN:$PATH" LOOM_STATE=adopted python3 -I "$HOOK" <<<'{"tool_name":"Edit",' 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "malformed payload fails open"
+else
+  fail "malformed payload did not fail open. rc=$rc" "$out"
+fi
 
 rm -rf "$(dirname "$MAIN")"
 
 # ====================================================================
-echo "==> 9. Source ladder: LOOM_TEST_LIB_DIR is consulted FIRST"
-#         ($HOME/.claude/lib/* are install.sh symlinks into MAIN, so a
-#          HOME-first ladder makes a worktree's tests verify MAIN.)
+echo "==> 9. The check runs only when LOOM_STATE is adopted (it calls bd)"
 # ====================================================================
 
-if grep -n 'LOOM_TEST_LIB_DIR' "$HOOK" >/dev/null 2>&1; then
-  pass "hook references LOOM_TEST_LIB_DIR"
-else
-  fail "hook never consults LOOM_TEST_LIB_DIR"
-fi
-
-# The FIRST loom-hook-helpers.sh source line reached must be the
-# LOOM_TEST_LIB_DIR branch, not the $HOME one.
-first_helper_ladder=$(grep -nE 'LOOM_TEST_LIB_DIR|HOME/\.claude/lib' "$HOOK" \
-  | grep -vE '^[0-9]+:[[:space:]]*#' | head -1)
-case "$first_helper_ladder" in
-  *LOOM_TEST_LIB_DIR*) pass "LOOM_TEST_LIB_DIR precedes \$HOME/.claude/lib in the ladder" ;;
-  *) fail "ladder consults \$HOME/.claude/lib before LOOM_TEST_LIB_DIR" "$first_helper_ladder" ;;
-esac
-
-# And the sourcing must actually WORK with HOME pointed somewhere empty
-# (proving the repo-relative rung exists and resolves through symlinks).
 FX=$(mk_fixture "$IP")
 MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
-EMPTY_HOME=$(mktemp -d)
-out=$(cd "$MAIN" && env PATH="$BIN:$PATH" HOME="$EMPTY_HOME" LOOM_TEST_LIB_DIR= \
-        bash "$HOOK" <<<"$payload" 2>&1); rc=$?
-if [ "$rc" -eq 127 ]; then
-  fail "empty HOME + no LOOM_TEST_LIB_DIR: hook not invocable" "$out"
-elif echo "$out" | grep -qiE "command not found|No such file or directory"; then
-  fail "empty HOME + no LOOM_TEST_LIB_DIR: helper never sourced" "$out"
+
+for st in guest off ""; do
+  out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" "LOOM_STATE=$st"); rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+    pass "LOOM_STATE='$st': silent exit 0"
+  else
+    fail "LOOM_STATE='$st': check ran. rc=$rc" "$out"
+  fi
+done
+out=$(cd "$MAIN" && env -u LOOM_STATE PATH="$BIN:$PATH" python3 -I "$HOOK" <<<"$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
+' "$MAIN")" 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "LOOM_STATE unset: silent exit 0"
 else
-  pass "empty HOME + no LOOM_TEST_LIB_DIR: repo-relative rung resolves"
+  fail "LOOM_STATE unset: check ran. rc=$rc" "$out"
 fi
-rm -rf "$EMPTY_HOME" "$(dirname "$MAIN")"
+
+rm -rf "$(dirname "$MAIN")"
+
+# ====================================================================
+echo "==> 10. The payload's cwd decides, then getcwd()"
+# ====================================================================
+
+FX=$(mk_fixture "$IP")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+
+# Process cwd = a linked worktree, payload cwd = main -> blocks.
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
+' "$MAIN")
+out=$(cd "$WT" && env PATH="$BIN:$PATH" LOOM_STATE=adopted python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "process cwd = worktree, payload cwd = main: blocks" || fail "payload cwd ignored. rc=$rc" "$out"
+
+# Process cwd = main, payload cwd = a linked worktree -> silent.
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
+' "$WT")
+out=$(cd "$MAIN" && env PATH="$BIN:$PATH" LOOM_STATE=adopted python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "process cwd = main, payload cwd = worktree: silent" || fail "payload cwd ignored. rc=$rc" "$out"
+
+# No payload cwd -> getcwd().
+payload=$(python3 -c '
+import json
+print(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": "lib/foo.sh"}}))
+')
+out=$(cd "$MAIN" && env PATH="$BIN:$PATH" LOOM_STATE=adopted python3 -I "$HOOK" <<<"$payload" 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "no payload cwd: falls back to getcwd() and blocks" || fail "getcwd() fallback missing. rc=$rc" "$out"
+
+rm -rf "$(dirname "$MAIN")"
+
+# ====================================================================
+echo "==> 11. The state bead counts only while it is in progress"
+# ====================================================================
+
+# Both beads in progress: the state bead wins over the first listed one.
+FX=$(mk_fixture "loom-vr6k loom-xyz9")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+mkdir -p "$MAIN/.claude"
+echo '{"v":1,"bead":"loom-xyz9"}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-xyz9' && ! echo "$out" | grep -q 'loom-vr6k'; then
+  pass "message names the state bead when it is in progress"
+else
+  fail "state bead not preferred. rc=$rc" "$out"
+fi
+# A state bead that isn't in progress is stale. The first listed bead is named.
+echo '{"v":1,"bead":"loom-old1"}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-vr6k' && ! echo "$out" | grep -q 'loom-old1'; then
+  pass "stale state bead is ignored, the in-progress bead is named"
+else
+  fail "stale state bead named. rc=$rc" "$out"
+fi
+echo '{"v":1,"bead":null}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -q 'loom-vr6k'; then
+  pass "null state bead falls back to the in-progress list"
+else
+  fail "null bead did not fall back. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# A stale state bead with NOTHING in progress must allow. Real bd prints
+# "No issues found." with rc 0, so nothing about the listing looks empty.
+FX=$(mk_fixture "")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+mkdir -p "$MAIN/.claude"
+echo '{"v":1,"bead":"loom-old1"}' > "$MAIN/.claude/workflow-state.json"
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+  pass "stale state bead + no bead in progress: allowed"
+else
+  fail "stale state bead caused a deny. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# The listed id keeps its whole prefix (liza_base-6r49, dotted children).
+FX=$(mk_fixture "liza_base-6r49")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh"); rc=$?
+if [ "$rc" -eq 2 ] && echo "$out" | grep -qF '.worktrees/liza_base-6r49'; then
+  pass "message keeps the full liza_base-6r49 id"
+else
+  fail "bead id truncated. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# bd exits non-zero but prints a bead: the old hook still blocked, so does the check.
+FX=$(mk_fixture "$IP")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" BD_RC=1); rc=$?
+[ "$rc" -eq 2 ] && pass "bd rc=1 with a bead on stdout: still blocks" || fail "non-zero bd rc allowed. rc=$rc" "$out"
+
+# bd slower than the 4 s timeout: the check allows (the old hook waited).
+start=$SECONDS
+out=$(run_hook "$MAIN" "$BIN" Edit "lib/foo.sh" BD_SLEEP=6); rc=$?
+if [ "$rc" -eq 0 ] && [ -z "$out" ] && [ $((SECONDS - start)) -lt 6 ]; then
+  pass "bd slower than 4 s: allowed after the timeout"
+else
+  fail "slow bd not cut off. rc=$rc" "$out"
+fi
+# bd output that isn't JSON: fail open.
+rm -rf "$(dirname "$MAIN")"
+
+# ====================================================================
+echo "==> 12. A .. escape through a missing folder resolves with realpath"
+#         The old hook compared the unfolded text, so it blocked a target that
+#         really sits outside main. The check folds the .. first and allows it.
+# ====================================================================
+
+FX=$(mk_fixture "$IP")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+
+out=$(run_hook "$MAIN" "$BIN" Write "newdir/../../outside.sh"); rc=$?
+if [ "$rc" -eq 0 ]; then
+  pass "newdir/../../outside.sh resolves outside main: allowed"
+else
+  fail "target outside main through a missing folder blocked. rc=$rc" "$out"
+fi
+out=$(run_hook "$MAIN" "$BIN" Write "newdir/../lib/x.sh"); rc=$?
+if [ "$rc" -eq 2 ]; then
+  pass "newdir/../lib/x.sh stays in main: blocked"
+else
+  fail "in-main target through a missing folder allowed. rc=$rc" "$out"
+fi
+rm -rf "$(dirname "$MAIN")"
+
+# ====================================================================
+echo "==> 13. Through the spine dispatcher (plugin/spine/dispatch.py)"
+# ====================================================================
+
+FX=$(mk_fixture "$IP")
+MAIN=$(echo "$FX" | cut -f1); WT=$(echo "$FX" | cut -f2); BIN=$(echo "$FX" | cut -f3)
+MAIN_REAL=$(realpath "$MAIN")
+T=$(mktemp -d)
+mkdir -p "$T/home" "$T/plugin/checks" "$MAIN/.claude"
+cp "$LOOM_ROOT/plugin/checks/08-main-checkout-edit-guard.py" "$T/plugin/checks/"
+cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+echo '{"state":"adopted"}' > "$MAIN/.claude/workflow.json"
+payload=$(python3 -c '
+import json, sys
+print(json.dumps({"cwd": sys.argv[1], "session_id": "s1", "tool_name": "Write", "tool_input": {"file_path": "lib/new.sh"}}))
+' "$MAIN")
+out=$(printf '%s' "$payload" | env PATH="$BIN:$PATH" HOME="$T/home" CLAUDE_PLUGIN_ROOT="$T/plugin" python3 -I "$LOOM_ROOT/plugin/spine/dispatch.py" PreToolUse 2>&1 >/dev/null); rc=$?
+first=$(echo "$out" | sed -n 1p)
+if [ "$rc" -eq 2 ] && echo "$first" | grep -q "Loom check main-checkout-edit-guard blocked this" && echo "$first" | grep -qF "$MAIN_REAL/.worktrees/loom-vr6k"; then
+  pass "dispatch.py denies a main-checkout source edit, first line names the worktree"
+else
+  fail "dispatch.py did not deny with the worktree named. rc=$rc" "$out"
+fi
+rm -rf "$T" "$(dirname "$MAIN")"
 
 # --------------------------------------------------------------------
 echo ""

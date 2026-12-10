@@ -86,7 +86,7 @@ esac
 #
 # The predicate itself lives in lib/loom-hook-helpers.sh
 # (`loom_is_source_or_test`, loom-p5ee) and is SHARED with
-# hooks/main-checkout-edit-guard.sh (loom-vr6k). It resolves the
+# plugin/checks/08-main-checkout-edit-guard.py (loom-vr6k, ported in loom-27ft.3). It resolves the
 # project's source/test globs HYBRID-style: from the constitution's
 # `language.runtime` when one is readable, else from a widened built-in
 # list covering py/sh/go/js/ts/rb/rs.

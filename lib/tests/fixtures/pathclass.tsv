@@ -1,0 +1,182 @@
+# runtime<TAB>path<TAB>expected class
+# runtime "-" means no constitution. Anything else is written verbatim as language.runtime.
+# Both the bash loom_path_class and plugin/guards/pathclass.py must print the expected class.
+-	README.md	other
+-	docs/reference/foo.md	other
+-	docs/anything.txt	other
+-	settings.snippet.json	other
+-	a/docs/x.py	other
+-	lib/foo.sh	source
+-	lib/tests/foo.test.sh	test
+-	lib/tests/foo.sh	test
+-	hooks/foo.sh	source
+-	scripts/loom-foo	source
+-	src/scripts/loom-foo	source
+-	tests/x.txt	test
+-	test/x.txt	test
+-	spec/x.txt	test
+-	a/__tests__/x.js	test
+-	foo.bats	test
+-	foo_test.sh	test
+-	pkg/mod.py	source
+-	pkg/test_mod.py	test
+-	test_mod.py	test
+-	conftest.py	test
+-	pkg/conftest.py	test
+-	pkg/mod_test.py	test
+-	cmd/main.go	source
+-	cmd/main_test.go	test
+-	web/app.ts	source
+-	web/app.spec.ts	test
+-	web/app.test.js	test
+-	lib/thing.rb	source
+-	lib/thing_spec.rb	test
+-	src/lib.rs	source
+-	src/lib_test.rs	test
+-	notes.txt	other
+-	Makefile	other
+-	x/y/z.cfg	other
+python	pkg/mod.py	source
+python	pkg/test_mod.py	test
+python	pkg/mod_test.py	test
+python	cmd/main.go	other
+python	lib/foo.sh	source
+python	web/app.test.js	other
+py	pkg/conftest.py	test
+python3	pkg/mod.py	source
+bash	lib/foo.sh	source
+bash	hooks/foo.sh	source
+bash	pkg/mod.py	other
+bash	lib/tests/foo.test.sh	test
+bash	cmd/main.go	other
+go	cmd/main.go	source
+go	cmd/main_test.go	test
+go	pkg/mod.py	other
+golang	cmd/main.go	source
+node	web/app.ts	source
+node	web/app.spec.ts	test
+node	web/app.test.js	test
+node	cmd/main.go	other
+typescript	web/app.tsx	source
+ruby	lib/thing.rb	source
+ruby	lib/thing_spec.rb	test
+ruby	lib/thing.py	other
+rust	src/lib.rs	source
+rust	src/lib_test.rs	test
+rust	src/lib.rs.bak	other
+"python"	pkg/mod.py	source
+"python"	pkg/test_mod.py	test
+'go'	cmd/main.go	source
+Python	pkg/mod.py	source
+Python	cmd/main.go	source
+cobol	cmd/main.go	source
+cobol	pkg/mod.py	source
+null	cmd/main.go	source
+python	docs/x.py	other
+python	README.md	other
+# front matter: plain block, runtime bash
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\n---\nbody\n
+# front matter: text before the first fence
+@body	pkg/mod.py	other	title\n---\nlanguage:\n  runtime: bash\n---\nbody\n
+# front matter: blank line before the first fence
+@body	pkg/mod.py	other	\n---\nlanguage:\n  runtime: bash\n---\nbody\n
+# front matter: CRLF line ends
+@body	pkg/mod.py	other	---\r\nlanguage:\r\n  runtime: bash\r\n---\r\nbody\r\n
+# front matter: fence with a trailing space
+@body	pkg/mod.py	other	--- \nlanguage:\n  runtime: bash\n---\nbody\n
+# front matter: no closing fence
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\n
+# front matter: empty block, document start twice
+@body	pkg/mod.py	source	---\n---\nlanguage:\n  runtime: bash\n---\n
+# front matter: quoted language key
+@body	pkg/mod.py	other	---\n"language":\n  runtime: bash\n---\nbody\n
+# front matter: double-quoted value
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: "bash"\n---\nbody\n
+# front matter: single-quoted value
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: 'bash'\n---\nbody\n
+# front matter: comment after the value
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash # pinned\n---\nbody\n
+# front matter: comment after language:
+@body	pkg/mod.py	other	---\nlanguage: # pinned\n  runtime: bash\n---\nbody\n
+# front matter: first child indented 4
+@body	pkg/mod.py	other	---\nlanguage:\n    runtime: bash\n---\nbody\n
+# front matter: comment lines and blanks in the block
+@body	pkg/mod.py	other	---\n# hi\n\nlanguage:\n  # c\n  runtime: bash\n---\nbody\n
+# front matter: flow mapping for language
+@body	pkg/mod.py	other	---\nlanguage: {runtime: bash}\n---\nbody\n
+# front matter: line ending in [
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nlist: [\n  a]\n---\nbody\n
+# front matter: line ending in {
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nmap: {\n  a: b}\n---\nbody\n
+# front matter: block scalar with |
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nnotes: |\n  text\n---\nbody\n
+# front matter: block scalar with >
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nnotes: >\n  text\n---\nbody\n
+# front matter: block scalar for runtime
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: >\n    bash\n---\nbody\n
+# front matter: tab after the colon
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime:\tbash\n---\nbody\n
+# front matter: odd quote count on a line
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nnote: it's\n---\nbody\n
+# front matter: duplicate top-level key
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nforbidden: a\nforbidden: b\n---\nbody\n
+# front matter: duplicate top-level language
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nlanguage:\n  runtime: go\n---\nbody\n
+# front matter: duplicate runtime
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\n  runtime: go\n---\nbody\n
+# front matter: anchor
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nbase: &a x\n---\nbody\n
+# front matter: alias
+@body	pkg/mod.py	other	---\nbase: &a x\nref: *a\nlanguage:\n  runtime: bash\n---\nbody\n
+# front matter: tag
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nt: !!str x\n---\nbody\n
+# front matter: multi-line plain scalar
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nnotes: a\n  b\n---\nbody\n
+# front matter: runtime value on the next line
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime:\n    bash\n---\nbody\n
+# front matter: runtime: with no space
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime:bash\n---\nbody\n
+# front matter: runtime deeper than the first child
+@body	pkg/mod.py	other	---\nlanguage:\n  extra:\n    runtime: bash\n  runtime: go\n---\nbody\n
+# front matter: runtime only deeper
+@body	pkg/mod.py	source	---\nlanguage:\n  extra:\n    runtime: bash\n---\nbody\n
+# front matter: language with a scalar value
+@body	pkg/mod.py	source	---\nlanguage: bash\n---\nbody\n
+# front matter: list under language
+@body	pkg/mod.py	source	---\nlanguage:\n- runtime: bash\n---\nbody\n
+# front matter: runtime at the top level
+@body	pkg/mod.py	source	---\nruntime: bash\n---\nbody\n
+# front matter: front matter is a bare scalar
+@body	pkg/mod.py	source	---\nfalse\n---\nbody\n
+# front matter: unclosed flow list elsewhere
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nforbidden: [a, b\n---\nbody\n
+# front matter: quoted list items elsewhere
+@body	pkg/mod.py	other	---\nlanguage:\n  runtime: bash\nforbidden:\n  - "pip install"\n  - "npm install"\n---\nbody\n
+# front matter: tilde runtime
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: ~\n---\nbody\n
+# front matter: null runtime
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: null\n---\nbody\n
+# front matter: empty runtime
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime:\n---\nbody\n
+# front matter: capitalized runtime
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: Bash\n---\nbody\n
+# front matter: mismatched quotes
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: "bash'\n---\nbody\n
+# front matter: hash without a space
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash#x\n---\nbody\n
+# front matter: bool-looking runtime
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: yes\n---\nbody\n
+# front matter (round 2): second colon in a plain value
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nfoo: bar: baz\n---\n
+# front matter (round 2): two quoted scalars on one value
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nfoo: "a" "b"\n---\n
+# front matter (round 2): junk after a closing quote
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\n  version: "1"x\n---\n
+# front matter (round 2): bare dash value
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nx: -\n---\n
+# front matter (round 2): bare question mark value
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nx: ? a\n---\n
+# front matter (round 2): sequence with uneven indent
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\nx:\n   - a\n  - b\n---\n
+# front matter (round 2): bad escape in a double-quoted value
+@body	pkg/mod.py	source	---\nlanguage:\n  runtime: bash\ny: "a\\q"\n---\n

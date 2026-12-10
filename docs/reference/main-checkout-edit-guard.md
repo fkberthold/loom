@@ -1,126 +1,94 @@
-# main-checkout-edit-guard hook
+# main-checkout-edit-guard check
 
-> PreToolUse hook that blocks Edit/Write/MultiEdit calls on a
-> source or test file in the MAIN checkout while a bead is
-> `in_progress` — the work belongs in a worktree.
+> A PreToolUse check that denies Edit, Write and MultiEdit calls on a source or test file in the main checkout while a bead is `in_progress`. The work belongs in a worktree.
+
+`plugin/checks/08-main-checkout-edit-guard.py` replaced `hooks/main-checkout-edit-guard.sh` in loom-27ft.3. It runs on the spine dispatcher. See [The Loom plugin](loom-plugin.md) for the header format and the exit protocol.
+
+It runs only in an adopted repo, because it calls `bd`. The check returns at once unless `LOOM_STATE` is `adopted`. A guest repo or an Off repo never sees it.
 
 ## Why this exists
 
 Closes loom-vr6k.
 
-`edit-write-pwd-guard` (loom-ymc, now `plugin/checks/07-edit-write-pwd-guard.py`) is **inert from the main
-checkout by design**. Its own resolution rules say "cwd is NOT in a
-linked worktree → exit 0", because it models the *worker→MAIN leak*:
-cwd sits inside a worktree and the target path escapes it. The exact
-inverse — central sitting in the main checkout, editing main, when
-loom's one-bead = one-branch = one-worktree convention says the edit
-belonged in a worktree — was covered by nothing.
+The [edit-write-pwd-guard](edit-write-pwd-guard.md) check is inert from the main checkout by design. It models the worker to MAIN leak, where cwd sits inside a worktree and the target path escapes it. The inverse had no cover. Central sits in the main checkout and edits main, when the one-bead, one-branch, one-worktree convention says the edit belongs in a worktree.
 
-Live instance: 2026-07-24 in liza_base, central wrote a P0 bug's RED
-test **directly into the main checkout**, caught itself only after the
-fact, and the user had to say "put it on a working tree" on the very
-next bead. Three gates were down at once; this hook is one of them.
+On 2026-07-24 in liza_base, central wrote a P0 bug's RED test straight into the main checkout. It caught itself after the fact, and the user had to say "put it on a working tree" on the very next bead. Typing `Write tests/test_foo.py` feels the same as the worktree version, so the mistake stays invisible until merge time or until a human notices.
 
-Rule-discipline alone does not hold here. The main checkout is where
-central *already is* — nothing about typing `Write tests/test_foo.py`
-feels different from the correct worktree-relative version, so the
-mistake is invisible at the moment it is made and only surfaces at
-merge time (or, as in liza_base, when a human notices).
+## Sibling checks
 
-## Sibling hooks
+The three worktree-hygiene guards split the failure space by where cwd is and what is being issued.
 
-The three worktree-hygiene guards partition the failure space by
-*where cwd is* and *what is being issued*:
-
-| Hook | cwd | Catches |
+| Check | cwd | Catches |
 |---|---|---|
-| `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) | worktree | Edit/Write target escapes **out** of the worktree into MAIN |
-| `main-checkout-edit-guard.sh` (this hook) | main checkout | Edit/Write target stays **in** MAIN when it should have been in a worktree |
-| `plugin/checks/06-cwd-drift-guard.py` (loom-d2o) | worktree | central-context **Bash** op (`git merge`, `bd close`, …) issued from a worktree |
+| `plugin/checks/07-edit-write-pwd-guard.py` (loom-ymc) | worktree | Edit or Write target escapes out of the worktree into MAIN |
+| `plugin/checks/08-main-checkout-edit-guard.py` (this check) | main checkout | Edit or Write target stays in MAIN when it belongs in a worktree |
+| `plugin/checks/06-cwd-drift-guard.py` (loom-d2o) | worktree | central-context Bash op (`git merge`, `bd close`) issued from a worktree |
 
-All three share the realpath canonicalization shape, the `exit 2`
-convention, and the literal-`"1"` bypass-env convention (loom-b1l).
-The first two are deliberately non-overlapping: when cwd is a linked
-worktree this hook exits immediately, so a worker leak is blocked
-once by `edit-write-pwd-guard`, never double-blocked.
+The first two never overlap. When cwd is a linked worktree this check returns at once, so a worker leak is denied once by edit-write-pwd-guard and never twice.
 
-## Posture — block, not nudge
+## Header
 
-**BLOCK with bypass**, per gate-don't-advise (loom-wj26.1). The work
-either belongs in a worktree or it does not; that is a *correctness
-invariant*, not an attended decision a human is supposed to weigh in
-on. The dividing question from
-[gate-dont-advise.md](../explanation/gate-dont-advise.md) — *is a
-human supposed to weigh in?* — answers **no** here, so this is a gate,
-not a nudge-not-block UX (loom-yb5).
-
-The escape hatch is deliberately **prominent in the block message**.
-CLAUDE.md waves inline work through when the change is ≤ ~15 lines
-AND touches a single non-test file AND adds no new test; that
-legitimate case must read as an obvious one-env-var step rather than
-a wall.
-
-Note that `workflow-state`'s `dispatch=inline:<reason>` field does
-**not** suppress this hook. That field records the dispatch-vs-inline
-call (whose nudge is `dispatch-nudge.sh`'s job); it says nothing about
-*which tree* the inline work happens in. Honoring it here would open a
-silent hole in the invariant.
-
-## What the hook checks
-
-For each Edit/Write/MultiEdit tool call, in order — every rung
-fails **open**:
-
-1. `LOOM_MAIN_CHECKOUT_GUARD_SKIP=1` (literal `"1"`) → exit 0.
-2. `tool_name` not in {`Edit`, `Write`, `MultiEdit`} → exit 0.
-3. Empty `tool_input.file_path` → exit 0 (the tool will reject it).
-4. `lib/loom-hook-helpers.sh` / `lib/worktree-detect.sh`
-   unresolvable → exit 0.
-5. cwd **is** a linked worktree → exit 0. That is
-   `edit-write-pwd-guard`'s domain; never double-block.
-6. cwd is not inside a git repo → exit 0 (no main checkout to
-   protect).
-7. The path is not **source/test-eligible** → exit 0. See below.
-8. The resolved target is **outside** the main checkout → exit 0.
-9. The resolved target is under `.worktrees/` or
-   `.claude/worktrees/` → exit 0. The edit *is* worktree work, just
-   issued with a main-rooted path.
-10. `bd` is absent from `PATH`, or `bd list --status=in_progress`
-    is empty → exit 0. Without a claimed bead there is no "this
-    belongs in a worktree" to assert; routine main-checkout
-    maintenance stays unblocked.
-11. Otherwise → **exit 2** with the message below.
-
-### Source/test eligibility
-
-Step 7 delegates to the shared `loom_is_source_or_test` predicate in
-`lib/loom-hook-helpers.sh` (loom-p5ee) — the same language-aware
-classifier `dispatch-nudge.sh` uses. It resolves the project's
-source/test globs hybrid-style: from the constitution's
-`language.runtime` when one is readable, else from a widened built-in
-list covering py/sh/go/js/ts/rb/rs.
-
-Its EXCLUDE layer is what makes the pass-throughs work: `*.md`,
-anything under `docs/`, and `*.json` classify as `other` whatever the
-runtime, so documentation and config edits in the main checkout are
-never gated. TEST files **are** eligible alongside sources — central
-hand-writing the RED test in main is precisely the liza_base
-incident.
-
-## Bypass
-
-```bash
-LOOM_MAIN_CHECKOUT_GUARD_SKIP=1
+```
+# check: main-checkout-edit-guard
+# event: PreToolUse
+# tools: Edit|Write|MultiEdit
+# fail: open
 ```
 
-Per the loom-b1l literal-`"1"` convention: `=yes`, `=true`, `=0`,
-empty, and other truthy-looking values are all rejected. Bypasses
-should be explicit and conspicuous in transcripts.
+## Posture: deny, not nudge
 
-Prefer creating the worktree over reaching for the bypass. Reserve it
-for the CLAUDE.md inline threshold (≤ ~15 lines, single non-test file,
-no new test) and for genuinely bead-adjacent main-checkout maintenance
-that happens to land on a source file.
+This is a gate under gate-don't-advise (loom-wj26.1). The work either belongs in a worktree or it doesn't. That's a correctness invariant, so no human weighs in on it per call. See [gate-dont-advise](../explanation/gate-dont-advise.md).
+
+The `dispatch=inline:<reason>` field in `workflow-state` doesn't suppress this check. That field records the dispatch-versus-inline call, which is `dispatch-nudge.sh`'s job. It says nothing about which tree the inline work happens in.
+
+## What the check does
+
+For each Edit, Write or MultiEdit call, in order. Every step fails open.
+
+1. `LOOM_STATE` isn't `adopted`: pass.
+2. The tool isn't Edit, Write or MultiEdit: pass.
+3. `tool_input.file_path` is empty: pass. The tool rejects it.
+4. The check takes the cwd from the payload and falls back to `os.getcwd()`.
+5. The cwd is inside a linked worktree: pass. That's edit-write-pwd-guard's side.
+6. The cwd isn't inside a git repo: pass.
+7. The path isn't source or test eligible: pass. See below.
+8. The target, resolved with `realpath`, is outside the main checkout: pass.
+9. The resolved target is under `.worktrees/` or `.claude/worktrees/`: pass. That edit is worktree work issued with a main-rooted path.
+10. `bd` isn't on `PATH`: pass. The check runs `bd list --status=in_progress --json --limit 0` with a 4 second timeout. A timeout, output that isn't a JSON list or an empty list passes. With no claimed bead there's no worktree to ask for. A non-zero exit from `bd` doesn't pass on its own. If stdout still parses and lists a bead, the check goes on, as the old hook did.
+11. Otherwise the check exits 2 with one stderr line.
+
+The old hook ran `bd list --status=in_progress` as text. Real bd prints `No issues found.` with exit 0 for an empty result, so the text form can't tell "none" from "some". The JSON form can.
+
+`realpath` folds `..` even after a folder that doesn't exist yet. The old hook compared the unfolded text, so `newdir/../../x` could look inside main when it sat outside. The check follows the real path.
+
+### Source and test eligibility
+
+Step 7 uses `plugin/guards/pathclass.py`, the Python copy of `loom_path_class` in `lib/loom-hook-helpers.sh` (loom-p5ee). A marketplace install carries only `plugin/`, so the check can't source the bash one. `lib/tests/pathclass-parity.test.sh` runs both classifiers over the rows of `lib/tests/fixtures/pathclass.tsv`. It fails when a row's bash or Python class differs from the fixture or from the other copy. A second pass runs the constitution rows with `yq` off `PATH`, where both copies must fall back. It covers those rows only, not every possible path. The bash copy stays until `dispatch-nudge.sh` is ported or retired (loom-ltnw).
+
+The class comes from the constitution's `language.runtime` when one is readable, else from a widened built-in list for py, sh, go, js, ts, rb and rs. Python reads the constitution the way bash does. It cuts the front matter between the first two `---` fences and makes one `yq -o=json` call on it, with a 3 second timeout, then takes `language.runtime` from the JSON. A missing `yq`, a timeout, a non-zero exit or a runtime that isn't a string all select the fallback set, as in bash. So the two copies agree on every file `yq` accepts and every file it rejects. Without `yq` on `PATH` both fall back. Markdown, JSON and anything under `docs/` classify as `other` whatever the runtime, so docs and config edits in main are never gated. Test files are eligible next to sources, since central hand-writing the RED test in main is the liza_base incident.
+
+### Which bead gets named
+
+The deny names the bead from `.claude/workflow-state.json` when its `bead` field is set and that bead is in the in-progress list. That's the bead central is working. Nothing clears the field when a bead closes, so a bead that isn't in progress is stale and the check ignores it. Otherwise the first bead in the list is named. The ids come straight from the JSON, so `liza_base-` and `tla-puzzles-` prefixes survive whole (loom-p5ee D2 and D3).
+
+## Deny message example
+
+```
+Loom check main-checkout-edit-guard blocked this. Write on /home/frank/repos/liza_base/tests/test_alarm_ack.py edits the main checkout while liza_base-9f2 is in progress. Run `git worktree add /home/frank/repos/liza_base/.worktrees/liza_base-9f2 -b frank/liza_base-9f2`, then edit there, or run /dispatch-middle liza_base-9f2.
+```
+
+## No bypass variable
+
+The old hook read `LOOM_MAIN_CHECKOUT_GUARD_SKIP=1`. The spine ignores every `LOOM_*_SKIP` variable. Legitimate inline work, meaning a change of about 15 lines or fewer to a single non-test file with no new test, still has an escape. The main session asks the owner, who types `loom allow main-checkout-edit-guard`. Then `loom exception main-checkout-edit-guard --last-deny` records the grant and the edit retries once. A worker reports the block to the main session instead.
+
+## Changes from the old hook
+
+- `LOOM_MAIN_CHECKOUT_GUARD_SKIP` is ignored.
+- It runs only when `LOOM_STATE` is `adopted`.
+- The cwd comes from the payload.
+- A `bd` that takes longer than 4 seconds allows the edit. The old hook waited for it.
+- A stale state bead with nothing in progress allows the edit. The old hook named the stale bead.
+- `..` after a missing folder is folded before the check against main.
 
 ## Tools matched
 
@@ -128,81 +96,18 @@ that happens to land on a source file.
 - `Write`
 - `MultiEdit`
 
-Not matched (intentionally): `Read` (read-only), `NotebookEdit`
-(different `tool_input` shape — add if observed), and `Bash` / `Glob`
-/ `Grep` (a different layer; `cwd-drift-guard` covers the Bash side).
-
-## Failure message example
-
-```
-[main-checkout-edit-guard] BLOCKED: Write refused.
-
-  file_path     = tests/test_alarm_ack.py
-  resolves to   = /home/frank/repos/liza_base/tests/test_alarm_ack.py
-  main checkout = /home/frank/repos/liza_base
-  in_progress   = liza_base-9f2
-
-You are editing a source/test file directly in the MAIN checkout while
-liza_base-9f2 is in_progress. Loom's convention is one bead = one branch
-(frank/liza_base-9f2) = one worktree — the work belongs in a worktree, not in
-main's working tree. This is the inverse of the worker->MAIN leak
-plugin/checks/07-edit-write-pwd-guard.py catches, and it is why a P0 bug's RED test
-landed in main on 2026-07-24 (loom-vr6k).
-
-Expected worktree:
-  /home/frank/repos/liza_base/.worktrees/liza_base-9f2
-
-To recover:
-  git worktree add /home/frank/repos/liza_base/.worktrees/liza_base-9f2 -b frank/liza_base-9f2
-  cd /home/frank/repos/liza_base/.worktrees/liza_base-9f2
-  # re-issue the edit against the worktree copy
-
-Or dispatch the middle instead (the cheaper default):
-  /dispatch-middle liza_base-9f2
-
-BYPASS — for legitimately-inline work. CLAUDE.md waves inline through
-when the change is <= ~15 lines AND touches a single non-test file AND
-adds no new test. Set in the session env and retry:
-
-  LOOM_MAIN_CHECKOUT_GUARD_SKIP=1
-```
-
-### Which bead gets named
-
-The message names the bead from `workflow-state`'s `bead` field when
-it is set — that is the bead central is actually working. The
-`bd list --status=in_progress` scan is only a **fallback** for when
-the field is unset; keying on the first listed bead is wrong whenever
-a project carries more than one concurrent claim (loom-p5ee D2/D3).
-The fallback's id regex admits `_` and `-` inside the project prefix,
-so prefixes like `liza_base-` and `tla-puzzles-` survive intact.
-
-`workflow-state.sh` is **optional** to this hook: if the lib cannot be
-resolved, the bd-list fallback still names a bead, so a missing lib
-degrades the message, never the gate.
+Not matched on purpose: `Read` (read-only), `NotebookEdit` (a different `tool_input` shape) and Bash, Glob and Grep (a different layer). The [cwd-drift-guard](cwd-drift-guard.md) check covers the Bash side.
 
 ## Files
 
-- Hook: `hooks/main-checkout-edit-guard.sh`
-- Shared path classifier: `lib/loom-hook-helpers.sh`
-  (`loom_is_source_or_test`, `loom_path_class`)
-- Worktree detector (shared with `bd-worktree-preseed`):
-  `lib/worktree-detect.sh`. The edit-write-pwd-guard check doesn't use
-  it. It uses `linked_worktree_root` in `plugin/guards/common.py`.
-- Tests: `lib/tests/main-checkout-edit-guard.test.sh` (38 fixture
-  cases)
-- Registration: `settings.snippet.json` → `PreToolUse` →
-  `Edit|Write|MultiEdit`
+- Check: `plugin/checks/08-main-checkout-edit-guard.py`
+- Path classifier: `plugin/guards/pathclass.py`
+- Shared helpers: `plugin/guards/common.py`
+- Bash classifier, kept for `dispatch-nudge.sh`: `lib/loom-hook-helpers.sh` (`loom_is_source_or_test`, `loom_path_class`)
+- Tests: `lib/tests/main-checkout-edit-guard.test.sh`, `lib/tests/pathclass-parity.test.sh`
 
 ## Lineage
 
 - Closes loom-vr6k (2026-07-25)
 - Inverse of loom-ymc
-  ([edit-write-pwd-guard.md](edit-write-pwd-guard.md))
-- Central-side Bash sibling: loom-d2o
-  ([cwd-drift-guard.md](cwd-drift-guard.md))
-- Shared source/test classifier: loom-p5ee (also consumed by
-  [dispatch-nudge.md](hooks/dispatch-nudge.md))
-- Literal-`"1"` bypass-env convention: loom-b1l / loom-0hi
-- Posture: loom-wj26.1
-  ([gate-dont-advise.md](../explanation/gate-dont-advise.md))
+- Ported to a spine check in loom-27ft.3

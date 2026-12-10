@@ -115,8 +115,9 @@ loom_env_enabled() {
 # ---------------------------------------------------------------------------
 # SOURCE/TEST PATH CLASSIFICATION (loom-p5ee)
 #
-# Shared by hooks/dispatch-nudge.sh and hooks/main-checkout-edit-guard.sh
-# (loom-vr6k). Answers "is this file_path a SOURCE file, a TEST file, or
+# Shared by hooks/dispatch-nudge.sh and, as plugin/guards/pathclass.py,
+# plugin/checks/08-main-checkout-edit-guard.py (loom-vr6k, loom-27ft.3).
+# lib/tests/pathclass-parity.test.sh keeps the two copies equal. Answers "is this file_path a SOURCE file, a TEST file, or
 # neither?" for an arbitrary project — NOT just loom's own bash layout.
 #
 # WHY THIS EXISTS. dispatch-nudge.sh used to hardcode loom's layout:
