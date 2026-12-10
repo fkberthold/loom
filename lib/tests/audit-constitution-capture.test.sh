@@ -128,12 +128,15 @@ detect_constitution_fingerprint() {
     grep -qE '^test:'  "$root/Makefile" && test="make test"
     grep -qE '^lint:'  "$root/Makefile" && lint="make lint"
   fi
-  # --- canonical commands: ./scripts/* presence (does not override Makefile) ---
-  [ -z "$build" ] && [ -x "$root/scripts/build" ] && build="./scripts/build"
-  [ -z "$test" ]  && [ -x "$root/scripts/test" ]  && test="./scripts/test"
-  [ -z "$lint" ]  && [ -x "$root/scripts/lint" ]  && lint="./scripts/lint"
-  [ -z "$gen" ]   && [ -x "$root/scripts/gen" ]   && gen="./scripts/gen"
-  [ -z "$dev" ]   && [ -x "$root/scripts/server" ] && dev="./scripts/server"
+  # --- canonical commands: script/ then scripts/ presence (does not override Makefile) ---
+  local d
+  for d in script scripts; do
+    [ -z "$build" ] && [ -x "$root/$d/build" ]  && build="./$d/build"
+    [ -z "$test" ]  && [ -x "$root/$d/test" ]   && test="./$d/test"
+    [ -z "$lint" ]  && [ -x "$root/$d/lint" ]   && lint="./$d/lint"
+    [ -z "$gen" ]   && [ -x "$root/$d/gen" ]    && gen="./$d/gen"
+    [ -z "$dev" ]   && [ -x "$root/$d/server" ] && dev="./$d/server"
+  done
 
   # Emit sorted, stable fingerprint. Empty fields stay empty.
   printf 'canonical_commands.build=%s\n' "$build"
@@ -212,6 +215,18 @@ assert_eq "E language.runtime=bash"         "bash"         "$(fp_field "$fpE" la
 assert_eq "E canonical_commands.build=make build" "make build" "$(fp_field "$fpE" canonical_commands.build)"
 assert_eq "E canonical_commands.test=make test"   "make test"  "$(fp_field "$fpE" canonical_commands.test)"
 assert_eq "E canonical_commands.lint=./scripts/lint" "./scripts/lint" "$(fp_field "$fpE" canonical_commands.lint)"
+
+# ---- Fixture F: singular script/ convention (loom-6kt9) ----
+echo "==> Fixture F: singular script/ convention"
+F="$TMP/singular"; mkdir -p "$F/script" "$F/scripts"
+printf '#!/usr/bin/env bash\necho wired test\n' >"$F/script/test"; chmod +x "$F/script/test"
+printf '#!/usr/bin/env bash\necho plural lint\n' >"$F/scripts/lint"; chmod +x "$F/scripts/lint"
+printf '#!/usr/bin/env bash\necho singular lint\n' >"$F/script/lint"; chmod +x "$F/script/lint"
+printf '#!/usr/bin/env bash\necho plural gen\n' >"$F/scripts/gen"; chmod +x "$F/scripts/gen"
+fpF="$(detect_constitution_fingerprint "$F")"
+assert_eq "F canonical_commands.test=./script/test" "./script/test" "$(fp_field "$fpF" canonical_commands.test)"
+assert_eq "F script/ wins over scripts/ for lint" "./script/lint" "$(fp_field "$fpF" canonical_commands.lint)"
+assert_eq "F scripts/ still fills gen" "./scripts/gen" "$(fp_field "$fpF" canonical_commands.gen)"
 
 # =====================================================================
 # 2. Re-run drift — mutating devbox.json -> nix surfaces per-field
@@ -301,6 +316,11 @@ assert_contains "SKILL: go.mod -> go" \
   "$SKILL_FILE" 'go\.mod'
 assert_contains "SKILL: Makefile / scripts -> canonical_commands" \
   "$SKILL_FILE" 'Makefile|\./scripts/'
+
+assert_contains "SKILL: canonical_commands probes singular script/ first" \
+  "$SKILL_FILE" 'script/<verb>.*then.*scripts/<verb>|`<root>/script/<verb>`'
+assert_contains "onboarder: canonical_commands probes singular script/ first" \
+  "$AGENT_FILE" 'script/<verb>.*then.*scripts/<verb>'
 
 echo "==> SKILL.md documents the capture-flow invariants"
 # loom-42cw.1 (D8/D9) SPLIT this gate. Detected fields (shell,

@@ -2248,10 +2248,13 @@ The detection heuristics (all filesystem-marker based, relative to
   `test:` / `lint:` target → `make build` / `make test` / `make lint`
   for those verbs. For any verb the Makefile does not cover (and for
   all five verbs when there is no Makefile), an executable
-  `<root>/scripts/<verb>` fills it: `scripts/build` → build,
-  `scripts/test` → test, `scripts/lint` → lint, `scripts/gen` → gen,
-  `scripts/server` → dev. The Makefile target wins over the script for
-  the same verb. Verbs with neither signal stay EMPTY.
+  `<root>/script/<verb>` fills it, checked first, then
+  `<root>/scripts/<verb>`. Both spellings are accepted, like the
+  item 23 directory recognizer: `script/build` → build,
+  `script/test` → test, `script/lint` → lint, `script/gen` → gen,
+  `script/server` → dev (or the same names under `scripts/`). The
+  Makefile target wins over the script for the same verb. Verbs with
+  neither signal stay EMPTY.
 - **`forbidden`** / **`bypass_patterns`** — NOT auto-detected. These
   encode a project-specific lock-in posture (e.g. forbid `pip install`
   on a uv project) that is a human judgment, not a filesystem signal.
