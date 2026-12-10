@@ -644,6 +644,16 @@ assert_contains "self-recovery is contrasted with the wrong-repo ABORT" \
 assert_contains "brief authors may only claim isolation the dispatch requested" \
   'only assert isolation (that )?the dispatch (actually )?requested'
 assert_contains "cites loom-fl2f" 'loom-fl2f'
+assert_contains "step 2b says STOP writing, not ABORT, on a main checkout" \
+  'STOP writing'
+assert_contains "step 2b notes it assumes step 2 passed" \
+  'assumes step 2 passed'
+assert_contains "step 2b tells a self-made worktree to re-run the battery" \
+  're-runs? the (whole )?battery inside it'
+assert_contains "step 5 says --is-ancestor prints nothing, read the exit code" \
+  'print nothing, so read each exit code'
+assert_contains "solo case also skips merge-base HEAD origin/main" \
+  'and `merge-base HEAD origin/main`'
 
 # =====================================================================
 # 14. Step 5 compares main and origin/main by ancestry (loom-jaod)

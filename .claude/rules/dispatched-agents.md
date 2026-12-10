@@ -87,8 +87,11 @@ git rev-parse --git-common-dir
 ```
 
 If the two outputs are identical, you are in the main checkout and the
-dispatch gave you no worktree. ABORT before you write anything, then
-follow "Linked-worktree check" below.
+dispatch gave you no worktree. STOP writing, then follow "Linked-worktree
+check" below. This step assumes step 2 passed. From a subdirectory of a
+main checkout the two strings differ (`.git` against `../.git`) though
+they name the same place, so fix the cwd first. A worker that creates its
+own worktree re-runs the whole battery inside it.
 
 **Step 3 — import.** The project's Python (if any) must resolve inside
 the worktree. Substitute `<project_name>`; skip entirely if the
@@ -143,8 +146,9 @@ git merge-base HEAD main
 git merge-base HEAD origin/main
 ```
 
-Each `--is-ancestor` call exits 0 for yes and 1 for no. Read the outputs
-and compare them yourself. The comparison is the agent's job, not the
+Check the identical case first. Then read the `--is-ancestor` calls.
+They print nothing, so read each exit code: 0 means yes and 1 means no.
+Compare the outputs yourself. The comparison is the agent's job, not the
 shell's:
 
 - **The two tips are identical.** Both refs agree, so the tip is that
@@ -181,7 +185,7 @@ git rebase main
 `git rev-parse origin/main` reports an unknown revision. That is not a
 failure (the loom-hsb solo-workspace precedent). With no remote there is
 no fresher tip to be had, so the local ref IS ground truth. Skip both
-`--is-ancestor` calls, compare `main` against `merge-base HEAD main`,
+`--is-ancestor` calls and `merge-base HEAD origin/main`, compare `main` against `merge-base HEAD main`,
 and say in your report that the remote comparison was unavailable.
 
 (Use `scripts/loom-rebase-worktree origin/main` instead of a plain
@@ -191,7 +195,8 @@ the Base-freshness section below.)
 Each section below documents the failure mode that motivates one
 smoke test, plus the mechanical-fix hook that backstops it. The
 sections form a single pre-flight battery: step 0 (constitution
-read) + repo identity + pwd + import + bd state + base-freshness.
+read) + repo identity + pwd + linked worktree (2b) + import + bd state +
+base-freshness.
 
 ## Step 0 — read the constitution (loom-ld4)
 
@@ -373,9 +378,9 @@ and the owner's `loom allow edit-write-pwd-guard` is the escape. See
 ten workers on the loom-42cw wave. Every brief opened "in an isolated
 git worktree of the loom repo" and none passed an isolation flag.
 The harness gave none of them a worktree, correctly, because none was
-asked for. The dispatch did not request isolation. Step 2 passed for all ten, since `realpath .` and
-`git rev-parse --show-toplevel` both return the repo root in the main
-checkout. The property the isolation rules rest on is a LINKED
+asked for. The dispatch did not request isolation. Step 2 passed for
+all ten, since `realpath .` and `git rev-parse --show-toplevel` both
+return the repo root in the main checkout. The property the isolation rules rest on is a LINKED
 worktree, and nothing read it.
 
 **The signal.** `git rev-parse --git-dir` and
@@ -384,13 +389,14 @@ checkout and different paths in a linked worktree. `git branch
 --show-current` returning the default branch instead of
 `frank/<bead-id>` agrees with it. Step 2b reads the first two.
 
-**The cwd reset makes it a leak.** An agent thread's cwd resets to the session root between Bash calls.
+**The cwd reset makes it a leak.**
+An agent thread's cwd resets to the session root between Bash calls.
 So a `cd` in one call does not hold for the next. A worker that makes its own worktree, runs one `cd` and
 assumes it stuck writes every later edit into main. One of the ten did
 that and left 36 insertions across two files in the shared tree.
 After you create a worktree, prefix every Bash call with
 `cd <worktree> && ` and give every Edit and Write an absolute path under
-the worktree.
+the worktree. Then re-run the battery inside it.
 
 **The pwd guard can't help.** The `edit-write-pwd-guard` check is inert
 when there is no worktree. It refuses writes that resolve outside the
@@ -398,17 +404,17 @@ worktree root, and with no worktree there is no root to be outside of.
 
 **Prescribed response: recover, don't abort.** When the repo is right
 and only the isolation is missing, create your own worktree on
-`frank/<bead-id>` and continue in it. That is the
-opposite of the wrong-repo response under "Repo identity", which is ABORT. Wrong repo
-means the brief and the checkout disagree about what the work is. Missing
-isolation means they agree and only the sandbox is absent. Say in your
-report that you made the worktree yourself. Nine of ten workers guessed
+`frank/<bead-id>` and continue in it.
+That is the opposite of the wrong-repo response under "Repo identity",
+which is ABORT. Wrong repo means the brief and the checkout disagree
+about what the work is. Missing isolation means they agree and only the
+sandbox is absent. Say in your report that you made the worktree yourself. Nine of ten workers guessed
 this right and the tenth didn't, so the file says it.
 
 **Brief authors.** A brief may only assert isolation the dispatch actually requested.
 This parallels the loom-stdi rule to state the repo from
-`git rev-parse --show-toplevel`. Both fail the same way, by
-asserting an environment fact nothing checked. If you didn't pass
+`git rev-parse --show-toplevel`. Both fail the same way, by asserting
+an environment fact nothing checked. If you didn't pass
 `isolation: "worktree"`, don't write "in an isolated worktree".
 
 This is per-dispatch, so like repo identity it earns a battery step
@@ -1029,7 +1035,7 @@ also catch it mechanically; the convention is the read-only
 diagnostic.
 
 The hook composes with the worker-side battery: workers use the
-six-step pre-flight smoke battery above; central uses the
+pre-flight smoke battery above (steps 0 to 5, with 2b); central uses the
 cwd-drift hook on returning from each dispatch wave. Defense in
 depth.
 
