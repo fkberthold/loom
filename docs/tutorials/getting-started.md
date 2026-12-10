@@ -248,7 +248,8 @@ You did not have to remember to:
 You did have to:
 
 - Pick the bead.
-- Approve drafts (the drawer body, the KG triples, the merge option).
+- Read the one-line summaries of what loom filed and merged. You can
+  redirect if one is wrong.
 - Approve the actual code change. Loom does not do the work for you,
   and on a non-trivial bead it does not do it *in the conversation*
   either — the dispatched implementer makes the change and hands it

@@ -35,11 +35,10 @@ only what is new.
   from what is installed** in the loom checkout. A phase whose primitive
   is not built is **skipped with a logged reason**, never silently
   dropped and never a hard error.
-- **Per-phase checkpoint interactivity.** You are in the loop once per
-  phase (announce → confirm → run → show → proceed). This is the middle
-  path between two rejected extremes: not a one-shot autonomous
-  juggernaut, and not a per-file nag (each delegated primitive owns its
-  own internal approval granularity).
+- **Announce each phase, gate none of them.** You see every phase
+  boundary go past (announce → run → show → proceed) and aren't asked to
+  approve a phase the enumeration already decided. The gates that remain
+  belong to the delegated primitives, P4's cost preview above all.
 
 ## The five phases
 
@@ -71,36 +70,31 @@ which two it could not do and why. A future loom version that lands the
 missing primitives lights those phases up with no change to the
 orchestrator — the enumeration reads the filesystem, not a frozen list.
 
-## The per-phase checkpoint loop
+## The per-phase loop
 
 For each phase in the dynamically-enumerated list:
 
 1. **Announce.** A one-line banner: which phase, what it will do, which
-   primitive it delegates to. A skipped phase announces its skip +
-   reason and continues (no confirm beat — there's nothing to confirm).
-2. **Confirm.** `Run phase <Pn> (<name>)? (yes / skip / stop)`, then a
-   conversational pause until your next message. `yes` → run; `skip` →
-   record `skipped (user)` and move on; `stop` → end cleanly, writing
-   the resume state so a later `--resume` picks up here. This is a
-   conversational pause, not a tool-permission gate —
-   `--dangerously-skip-permissions` removes the permission layer, not
-   this per-phase user-approval beat.
-3. **Run.** Delegate to the owning primitive. The delegated primitive
-   owns its **own** internal interactivity — P1's per-item audit gate,
-   P3's per-file scaffold approval, P4's two-pass cost-preview gate.
-   `loom-adopt` does not re-implement or override those.
-4. **Show.** Surface the delegated primitive's result summary verbatim.
-5. **Proceed.** Move to the next phase's announce/confirm beat.
+   primitive it delegates to. A skipped phase announces its skip and
+   reason, then continues.
+2. **Run.** Delegate to the owning primitive. The delegated primitive
+   owns its **own** internal interactivity, like P1's per-item audit
+   gate and P4's two-pass cost-preview gate. `loom-adopt` doesn't
+   re-implement or override those.
+3. **Show.** Surface the delegated primitive's result summary verbatim.
+4. **Proceed.** Move to the next phase.
 
-### The two nested gates at P4
+There is no confirm beat between phases. The presence probes already
+decided which phases run, and the announce banner tells you what's
+happening either way.
 
-P4 (history-mine) carries **two gates that compose**: the per-phase
-`confirm` beat authorizes *entering* P4, and the
+### The gate at P4
+
+P4 (history-mine) carries one gate, and it's the mine's own. The
 [`/loom-mine-history`](loom-mine-history.md) **two-pass cost-preview
-gate** inside P4 is a second, finer gate that still requires its own
-explicit go-ahead before any spend. `loom-adopt` does not bypass,
-pre-confirm, or re-implement the cost gate — neither gate substitutes
-for the other.
+gate** requires an explicit go-ahead before any spend. Reaching P4 isn't
+consent to spend. `loom-adopt` does not bypass, pre-confirm, or
+re-implement the cost gate.
 
 ## Idempotency + resume model
 
@@ -117,8 +111,8 @@ watermark.
   scaffold/docs/constitution and present only the genuinely-missing
   pieces. This is what makes `loom-adopt` double as a "refresh"
   pass.
-- **Resumable after interruption.** If a run is interrupted (`stop`, or
-  a crash), the run-state file records the unfinished phase. A later
+- **Resumable after interruption.** If a run is interrupted (a crash
+  or a closed session), the run-state file records the unfinished phase. A later
   `--resume` resumes at that phase, treating already-`done`
   phases as skip-satisfied. Without `--resume`, a plain re-run still
   reaches the same end-state (idempotent); `--resume` is the
@@ -173,8 +167,8 @@ pass did and did not do.
   runs in full.
 - **Does not run a phase whose primitive is unbuilt** — such phases skip
   with a logged reason.
-- **Does not auto-run end-to-end** — the per-phase checkpoint requires a
-  typed `yes` / `skip` / `stop`.
+- **Does not gate phases of its own** — it announces each phase and runs
+  it. Only the delegated primitives ask you anything.
 - **Does not commit on your behalf** beyond what the delegated
   primitives do — you review and commit the adoption changes.
 

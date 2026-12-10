@@ -78,23 +78,22 @@ For the mechanism underneath this flow, see
    (`--apply-drift` implies `--check=drift`, so you can run this
    directly and skip step 2 if you don't need the standalone report.)
 
-4. **Approve, skip, or quit — per file.** For each drifted item you'll
-   see a diff preview followed by a prompt:
+4. **Read the summary.** The skill approves each drifted item itself.
+   Every item is a copy of one file loom owns to a path loom owns, so
+   there's no call for you to make per file. When it finishes it says
+   what synced:
 
    ```text
-       --- a/.claude/loom-templates/diataxis-README.md
-       +++ b/templates/diataxis-README.md
-       @@ ...
-   Item: <root>/.claude/loom-templates/diataxis-README.md (queued from
-   <loom>/templates/diataxis-README.md). Apply? (approve/skip/quit):
+   Synced <N> file(s) from loom's current templates: <targets>. Owned
+   files were applied in place. Scaffold files went to
+   .claude/loom-templates/ for you to diff against your own.
    ```
 
-   Nothing is written without an explicit `approve`. `skip` leaves
-   that one file untouched; `quit` stops the queue immediately and
-   leaves every remaining item — even ones later in the list — unresolved.
-   This is enforced by the underlying `~/.claude/scripts/loom-drift-resolve`
-   engine itself, not just by the skill's prose, so it holds even if
-   you drive the script by hand outside an agent session.
+   Nothing is written without an explicit `approve`. The underlying
+   `~/.claude/scripts/loom-drift-resolve` engine enforces that, not just the
+   skill's prose. If you drive the script by hand, it still prompts per
+   item (`approve/skip/quit`). `skip` leaves that one file untouched.
+   `quit` stops the queue and leaves every remaining item unresolved.
 
 ## The one file that IS applied live
 
@@ -107,12 +106,8 @@ heuristic, drawer-first capture, gate-don't-advise, the
 explore → design → build ladder). It carries no variable
 substitutions, it says "do not edit" in its own header, and you are
 never expected to hand-edit it. So `--apply-drift` queues it at its
-**real path** and an `approve` writes it there:
-
-```text
-Item: <root>/.claude/rules/loom-conventions.md (queued from
-<loom>/templates/rules/loom-conventions.md). Apply? (approve/skip/quit):
-```
+**real path** and the sync writes it there. The closing summary names
+it.
 
 This is also how the file gets **seeded** the first time. A project
 that has never carried it reports:
@@ -121,7 +116,7 @@ that has never carried it reports:
 [DRIFT] <root>/.claude/rules/loom-conventions.md (absent — never seeded from templates/rules/loom-conventions.md)
 ```
 
-— and the same `approve` creates it, parent directories included. Your
+— and the same sync creates it, parent directories included. Your
 own `CLAUDE.md` gets a one-line pointer to it from
 `/audit-project --apply-onboarding` (the
 `[AUTOFIX:loom-conventions-pointer]` item), and stays 100%
@@ -131,10 +126,8 @@ else in it, ever.
 If you disagree with something in the conventions file, **do not patch
 your copy** — the next resync overwrites it and takes your
 disagreement with it. Raise it against loom instead. If you want none
-of it, decline the item; declining is remembered by nothing, so the
-nudge keeps offering, which is deliberate (an opt-out should be
-explicit — set `LOOM_DRIFT_NUDGE_SKIP=1` — never silently inferred
-from a skip).
+of it, set `LOOM_DRIFT_NUDGE_SKIP=1`. An opt-out should be explicit and
+never inferred from a skip.
 
 Note this check does **not** consult the sync stamp. It compares the
 bytes on disk against loom's current copy, so a project whose stamp
@@ -145,7 +138,7 @@ failure this check was added for.
 ## The mirror, not a live resync
 
 **For every OTHER item, `--apply-drift` does not touch your project's
-real files.** An `approve` writes loom's current template content to a
+real files.** The sync writes loom's current template content to a
 project-local **mirror** path:
 
 ```text
@@ -189,25 +182,21 @@ Re-run the check:
 ```
 
 The stamp shows "in sync" only if step 3 actually **applied** at least
-one item. A run where you `skip`ped every item applies nothing, leaves
-the project byte-identical, and therefore leaves the nudge firing —
-zero applied is a *check*, not a sync (`loom-uh4i`). This is
-deliberate: before that fix, merely *looking* at a project marked it
+one item. A run that applies nothing leaves the project byte-identical
+and leaves the nudge firing. Zero applied is a *check*, not a sync
+(`loom-uh4i`). Before that fix, merely *looking* at a project marked it
 synced, so the detector could be quieted without a single file
 changing.
 
-If you applied **some** items and skipped others, the run does count as
-a sync: you were shown loom's current convention set and acted on it.
-The stamp records loom's whole current hash, so the files you
-deliberately skipped won't resurface as `[DRIFT]` lines next time —
-track any skipped work the ordinary way, e.g. a follow-up bead, if you
-intend to come back to it.
+If you drove the engine by hand and skipped some items, the run still
+counts as a sync. The stamp records loom's whole current hash, so the
+files you skipped won't resurface as `[DRIFT]` lines next time. Track
+any skipped work the ordinary way, e.g. a follow-up bead.
 
 If you've decided you don't want loom's conventions in this project at
-all, opt out explicitly with `LOOM_DRIFT_NUDGE_SKIP=1` in the
-project's environment rather than by skipping items — an opt-out
-inferred from a skip is exactly the silent-silencing behavior
-`loom-uh4i` removed.
+all, opt out with `LOOM_DRIFT_NUDGE_SKIP=1` in the project's
+environment. An opt-out inferred from a skip is the silent-silencing
+behavior `loom-uh4i` removed.
 
 ## Related
 

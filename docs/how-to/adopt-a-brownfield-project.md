@@ -6,7 +6,7 @@ the [`loom-adopt`](../reference/loom-adopt.md) skill. It hasn't returned to the 
 
 The skill walks the project
 through five dependency-ordered phases (audit → scripts → docs → mine →
-constitution), pausing for your confirmation once per phase and
+constitution), announcing each phase as it runs and
 delegating each phase to the primitive that owns it.
 
 This page walks a real brownfield adoption end-to-end. The shape that
@@ -78,10 +78,10 @@ orchestrator is for the full treatment, not a single step.
    the wing it reports** — that's the wing P4 and P5 consume downstream.
 
    ```text
-   Run phase P1 (workflow-infra)? (yes / skip / stop)
+   P1 (workflow-infra): auditing via /audit-project --apply
    ```
 
-   Answer `yes`. If P1 reveals the project isn't loom-manageable (the
+   You don't answer anything to start it. If P1 reveals the project isn't loom-manageable (the
    audit refuses), the whole run stops with that message — the later
    phases have no foundation.
 
@@ -105,9 +105,8 @@ orchestrator is for the full treatment, not a single step.
 8. **P4 — history-mine (`/loom-mine-history`).** This is the
    decision-archaeology phase: it mines the project's git/PR history into
    `provenance:mined` decision drawers in the wing P1 resolved.
-   **P4 carries a second gate inside the per-phase confirm.** Entering P4
-   only authorizes the phase; before any spend you see the mine's
-   own **two-pass cost preview**:
+   **P4 carries a gate of its own.** Reaching P4 isn't consent to spend.
+   Before any spend you see the mine's own **two-pass cost preview**:
 
    - The mine runs a **zero-spend dry-run** first and shows you a
      cost-preview line:
@@ -119,8 +118,7 @@ orchestrator is for the full treatment, not a single step.
 
    - It then **stops and waits** for your explicit go-ahead. Only after
      you confirm does the paid LLM salience+draft pass run and file the
-     drawers. `loom-adopt` does not pre-confirm or bypass this gate —
-     the two gates compose; neither substitutes for the other.
+     drawers. `loom-adopt` does not pre-confirm or bypass this gate.
 
    If the preview is too expensive, decline and re-run with
    `--max-units` or `--since` to tighten the scope (the mine's flags are
@@ -218,8 +216,8 @@ re-walking the completed ones.
 
 ## Resume an interrupted adoption
 
-If a run is interrupted — you answered `stop`, or the session crashed
-mid-phase — the run-state file
+If a run is interrupted (the session crashed
+mid-phase), the run-state file
 (`<root>/.claude/loom-adopt-state.json`, gitignored) records the
 unfinished phase. Pick up where it left off with the skill argument `--resume`.
 
