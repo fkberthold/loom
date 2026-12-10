@@ -8,7 +8,9 @@
 # Locked contract (per loom-6p6 brief):
 #   1. Generic prefix-agnostic regex (the shape the retired bd-close-capture hook used).
 #   2. Time window = most-recent bd close timestamp; fallback '7 days ago'.
-#   3. Match BOTH "Merge <prefix>-XXX:" AND bare "<prefix>-XXX:" subjects.
+#   3. Count an id only when the subject is a merge ("Merge frank/<id>" or
+#      "Merge <id>") or ends with the id in parentheses ("... (<id>)").
+#      A bare mention ("file <id>") is not a merge (loom-3bkd).
 #   4. Discovery snippet lives inline in commands/wrap-up.md, bounded by
 #      "# DISCOVERY:START" and "# DISCOVERY:END" markers (sed-extractable).
 #   5. Cross-check each ID via `bd show <id> --json`; keep only open or
@@ -149,7 +151,7 @@ T2=$(mktemp -d)
 mk_fake_bd "$T2"
 mk_fixture_repo "$T2/repo" \
   "Merge foo-abc: ship something" \
-  "bar-xyz: ship something else"
+  "ship something else (bar-xyz)"
 
 cat >"$T2/status" <<'EOF'
 foo-abc=open
@@ -253,7 +255,7 @@ echo "==> 6. Bare-ID subjects picked up; bd-show-not-found filters non-beads"
 T6=$(mktemp -d)
 mk_fake_bd "$T6"
 mk_fixture_repo "$T6/repo" \
-  "proj-abc: bd: post-rewrite re-export" \
+  "Fix the re-export (proj-abc)" \
   "Update meta-tag handling in foo"
 
 # bd show knows about proj-abc (open). It does NOT know about meta-tag —
@@ -265,9 +267,9 @@ EOF
 out=$(FAKE_BD_CLOSED_AT="" FAKE_BD_STATUS_FILE="$T6/status" \
   run_snippet "$T6/repo" "$T6"); rc=$?
 if echo "$out" | grep -q "proj-abc"; then
-  pass "bare-ID subject 'proj-abc: ...' captured"
+  pass "paren-tagged subject '... (proj-abc)' captured"
 else
-  fail "bare-ID subject not captured" "rc=$rc out=$out"
+  fail "paren-tagged subject not captured" "rc=$rc out=$out"
 fi
 if ! echo "$out" | grep -q "meta-tag"; then
   pass "regex-matching non-bead 'meta-tag' rejected by bd-show cross-check"
@@ -288,7 +290,7 @@ mk_fake_bd "$T7"
 mk_fixture_repo "$T7/repo" \
   "Merge foo-abc: A" \
   "Merge bar_baz-def.2: B" \
-  "liza_base-zzz: C"
+  "C (liza_base-zzz)"
 
 cat >"$T7/status" <<'EOF'
 foo-abc=open
@@ -400,6 +402,42 @@ if command -v zsh >/dev/null 2>&1; then
 else
   echo "  SKIP: zsh not installed; cannot verify zsh portability"
 fi
+
+# ---------------------------------------------------------------------------
+# 11. A mention is not a merge (loom-3bkd)
+# ---------------------------------------------------------------------------
+
+echo "==> 11. Filed, bookkeeping and lineage mentions are not merges"
+
+T11=$(mktemp -d)
+mk_fake_bd "$T11"
+mk_fixture_repo "$T11/repo" \
+  "beads: close foo-aaa, foo-bbb; file foo-ccc" \
+  "Merge frank/foo-ddd: real work" \
+  "Ship the thing (foo-eee)" \
+  "bd: post-rewrite re-export from dolt (foo-fff)" \
+  "Watch upstream change, see foo-ggg for lineage"
+
+cat >"$T11/status" <<'EOF'
+foo-aaa=open
+foo-bbb=open
+foo-ccc=open
+foo-ddd=open
+foo-eee=open
+foo-fff=open
+foo-ggg=open
+EOF
+
+out=$(FAKE_BD_CLOSED_AT="" FAKE_BD_STATUS_FILE="$T11/status" \
+  run_snippet "$T11/repo" "$T11"); rc=$?
+seen=$(echo "$out" | grep -E '^  [a-z]' | awk '{print $1}' | tr '\n' ' ' | sed 's/ $//')
+if [ "$seen" = "foo-ddd foo-eee" ]; then
+  pass "only the merge and the paren-tagged commit count (foo-ddd foo-eee)"
+else
+  fail "mentions leaked into the merged-but-open list" "expected='foo-ddd foo-eee' got='$seen' rc=$rc"
+fi
+
+rm -rf "$T11"
 
 # ---------------------------------------------------------------------------
 # Summary

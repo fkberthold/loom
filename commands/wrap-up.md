@@ -30,8 +30,14 @@ try: d=json.load(sys.stdin)
 except Exception: d=[]
 print(max((x.get("closed_at","") for x in d if x.get("closed_at")), default=""))' 2>/dev/null)
 [ -z "$since" ] && since='7 days ago'
+# A mention is not a merge (loom-3bkd). Count an id only when the subject
+# is a merge ("Merge frank/<id>: ...") or ends with the id in parentheses
+# ("... (<id>)"). Skip bd:/beads: bookkeeping subjects, which name beads
+# they filed, closed or re-exported.
+idre='[a-z][a-z0-9_-]*-[0-9a-z]{3,}(\.[0-9a-z]+)*'
 ids=$(git log --since="$since" --format='%s' main 2>/dev/null \
-  | grep -oE '[a-z][a-z0-9_-]*-[0-9a-z]{3,}(\.[0-9a-z]+)*' \
+  | grep -vE '^(bd|beads):' \
+  | sed -nE "s/^Merge ([a-z]+\/)?($idre)([^a-z0-9._-].*)?$/\2/p;s/^.*\(($idre)\)$/\1/p" \
   | sort -u)
 open_ids=""
 for id in $ids; do
