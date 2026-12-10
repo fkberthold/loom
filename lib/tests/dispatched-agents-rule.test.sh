@@ -602,11 +602,11 @@ if [ -f "$RULE_FILE" ]; then
   fi
 fi
 
-# And the owned downstream template mirrors the principle (project-
-# agnostic wording — no `origin/main` literal required there, but the
-# remote-vs-local distinction must be stated).
-assert_file_contains "owned template states the remote-vs-local ref distinction" \
-  "$LOOM_ROOT/templates/rules/loom-conventions.md" \
+# And the conventions skill (moved out of the owned template, loom-cu1y)
+# mirrors the principle. Its wording is project-agnostic, so it needs no
+# `origin/main` literal, but it must state the remote-vs-local distinction.
+assert_file_contains "conventions skill states the remote-vs-local ref distinction" \
+  "$LOOM_ROOT/plugin/skills/conventions/SKILL.md" \
   '[Rr]emote-tracking ref|tip is the remote|remote.s tip'
 
 # =====================================================================
@@ -679,13 +679,13 @@ assert_contains "step 5 has a rebase onto local main for the leading case" \
 assert_not_contains "step 5 no longer names origin/main authoritative unconditionally" \
   'Treat `origin/main` as the authoritative tip'
 assert_contains "cites loom-jaod" 'loom-jaod'
-# The owned downstream template must not claim the remote is always ahead
-# (loom-xgxl): it names the descendant ref instead.
-assert_file_contains "owned template compares by descendant ref (loom-xgxl)" \
-  "$LOOM_ROOT/templates/rules/loom-conventions.md" \
+# The conventions skill (moved from the owned template, loom-cu1y) must not
+# claim the remote is always ahead (loom-xgxl). It names the descendant ref.
+assert_file_contains "conventions skill compares by descendant ref (loom-xgxl)" \
+  "$LOOM_ROOT/plugin/skills/conventions/SKILL.md" \
   'whichever ref is the descendant'
-assert_file_contains "owned template says local ref can lead the remote (loom-xgxl)" \
-  "$LOOM_ROOT/templates/rules/loom-conventions.md" \
+assert_file_contains "conventions skill says local ref can lead the remote (loom-xgxl)" \
+  "$LOOM_ROOT/plugin/skills/conventions/SKILL.md" \
   'can also lead the remote'
 
 # =====================================================================
