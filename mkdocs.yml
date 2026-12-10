@@ -167,6 +167,7 @@ nav:
           - git-push-bd-sync: reference/hooks/git-push-bd-sync.md
           - main-checkout-edit-guard: reference/main-checkout-edit-guard.md
           - pytest-tempdir-prune: reference/pytest-tempdir-prune.md
+      - bd primer slices: reference/bd-primer-slices.md
       - Helper scripts:
           - reference/helper-scripts.md
           - loom-claim-provenance: reference/loom-claim-provenance.md
