@@ -42,7 +42,7 @@ fail() { echo "  FAIL: $1"; failed=$((failed + 1)); [ -n "${2:-}" ] && echo "$2"
 # one not), two commands, two subagents (never curated), two hooks (one
 # curated). The curated registry inside the script is keyed on real loom
 # names, so the fixture reuses two of them (explore = curated skill;
-# constitution-enforce = curated hook) to exercise the preserve-curated path.
+# bd-remember-guest-guard = curated hook) to exercise the preserve-curated path.
 # ---------------------------------------------------------------------
 build_fixture() {
   local r="$1"
@@ -57,12 +57,12 @@ build_fixture() {
   printf '# working-a-bead command\n' >"$r/commands/working-a-bead.md"
   printf '# drawer-author agent\n' >"$r/agents/drawer-author.md"
   printf '# project-onboarder agent\n' >"$r/agents/project-onboarder.md"
-  printf '#!/usr/bin/env bash\n# constitution-enforce\n' >"$r/hooks/constitution-enforce.sh"
+  printf '#!/usr/bin/env bash\n# bd-remember-guest-guard\n' >"$r/hooks/bd-remember-guest-guard.sh"
   printf '#!/usr/bin/env bash\n# git-push-bd-sync\n' >"$r/hooks/git-push-bd-sync.sh"
 
   # Curated rich pages (must be preserved, never regenerated):
   printf '# explore — reference\n\nRich hand-authored prose.\n' >"$r/docs/reference/explore.md"
-  printf '# constitution-enforce hook\n\nRich hand-authored prose.\n' >"$r/docs/reference/constitution-enforce-hook.md"
+  printf '# bd-remember-guest-guard hook\n\nRich hand-authored prose.\n' >"$r/docs/reference/bd-remember-guest-guard.md"
 
   # Minimal index + dump pages per category (the generator lists these).
   for nav in skills slash-commands subagents hooks; do
@@ -140,7 +140,7 @@ if grep -q 'hooks/git-push-bd-sync.sh' "$R1/docs/reference/hooks/git-push-bd-syn
 else
   fail "generated hook wrapper code-fence-includes its .sh source" "$(cat "$R1/docs/reference/hooks/git-push-bd-sync.md" 2>/dev/null)"
 fi
-# CURATED preservation: explore (skill) + constitution-enforce (hook) NOT overwritten,
+# CURATED preservation: explore (skill) + bd-remember-guest-guard (hook) NOT overwritten,
 # and NO generated page created at the category path shadowing them.
 if [ "$(cat "$R1/docs/reference/explore.md")" = "$curated_before" ]; then
   pass "curated page (explore.md) preserved verbatim"
@@ -164,7 +164,7 @@ for needle in \
   'reference/skills/feature-a-bead.md' \
   'reference/slash-commands/wrap-up.md' \
   'reference/subagents/drawer-author.md' \
-  'reference/constitution-enforce-hook.md' \
+  'reference/bd-remember-guest-guard.md' \
   'reference/hooks/git-push-bd-sync.md' \
   'reference/skills/all-skills.md'; do
   if printf '%s' "$navblock" | grep -q "$needle"; then
