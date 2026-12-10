@@ -26,6 +26,7 @@
 
 # Resolve our directory and source workflow-config.sh exactly once.
 # BASH_SOURCE is unset under zsh, so fall back to zsh's %x (loom-gyz3).
+# shellcheck disable=SC2296
 __rog_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 # shellcheck source=workflow-config.sh
 . "$__rog_lib_dir/workflow-config.sh"

@@ -25,6 +25,7 @@
 # bd_mode must be one of: host, personal, none.
 
 # Ensure project root resolution helper is available.
+# shellcheck disable=SC2296
 __WFC_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-${(%):-%x}}")" && pwd)"
 # shellcheck source=workflow-mode.sh
 . "$__WFC_LIB_DIR/workflow-mode.sh"
