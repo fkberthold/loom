@@ -215,6 +215,9 @@ echo z > z.txt && git add z.txt
 commit_rc -m "Add z"
 check "adopted commit allowed" '[ $RC -eq 0 ]'
 
+echo "==> realpath_of_empty_fails"
+check "empty path doesn't resolve to the cwd" '! _githooks_realpath "" > /dev/null'
+
 echo "==> exclude_block_round_trip"
 newrepo excl guest
 printf '# mine\nlocal-thing\n' > .git/info/exclude
