@@ -141,7 +141,7 @@ find /tmp/my-design -type f -name '*.template' \
   -exec sh -c 'mv "$1" "${1%.template}"' _ {} \;
 ```
 
-After substitution, `grep -r '{{' /tmp/my-design` must return nothing —
+After substitution, `grep '{{' /tmp/my-design/DESIGN-DOC.md` must return nothing —
 any surviving `{{ ... }}` is an unfilled placeholder.
 
 ## Cross-references

@@ -191,6 +191,21 @@ assert_in "$CMD_FILE" "command invokes the design-a-cycle skill" \
   'design-a-cycle'
 
 # =====================================================================
+# 10. The unsubstituted-token check is scoped to the substituted doc
+#     (loom-p9q1): a recursive grep also scans the copied template
+#     README, which discusses the token syntax in prose.
+# =====================================================================
+echo "==> Scaffold token check is scoped to DESIGN-DOC.md (loom-p9q1)"
+if grep -qE "grep -r '\{\{'" "$SKILL_FILE"; then
+  fail "SKILL.md does not prescribe a recursive grep for tokens" \
+    "(found grep -r '{{' which also scans the copied README.md)"
+else
+  pass "SKILL.md does not prescribe a recursive grep for tokens"
+fi
+assert_in "$SKILL_FILE" "token check targets DESIGN-DOC.md" \
+  "grep .*'\{\{'.*DESIGN-DOC\.md"
+
+# =====================================================================
 # Summary
 # =====================================================================
 echo

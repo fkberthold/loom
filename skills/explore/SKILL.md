@@ -145,7 +145,7 @@ cp templates/exploration/EXPLORATION.md.template /tmp/explore-seed/EXPLORATION.m
 sed -i \
   -e "s|{{ question }}|<the exploration question>|g" \
   -e "s|{{ wing }}|<project-wing>|g" /tmp/explore-seed/EXPLORATION.md
-# After substitution, grep -r '{{' must return nothing.
+# After substitution, grep '{{' /tmp/explore-seed/EXPLORATION.md must return nothing.
 ```
 
 Then file the populated body via `mempalace_add_drawer` into
