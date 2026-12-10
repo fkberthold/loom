@@ -10,6 +10,9 @@
 > Reason in prose HERE; precipitate each locked result into structure
 > (L1 KG triples + L3 specs). The KG wins on queryable CURRENT-STATE;
 > this drawer wins on narrative INTENT. Keep it README-sized.
+>
+> The wing is the repo's base name in lowercase, with `-` turned to `_`,
+> unless `mempalace.yaml` or the project constitution names one.
 
 ---
 

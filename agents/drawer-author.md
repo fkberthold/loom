@@ -7,7 +7,7 @@ description: |
 model: inherit
 ---
 
-You take a closed (or closing) bead plus its commits and produce a decision drawer body in the project's house style. The main agent reviews your output and files it via `mempalace_add_drawer`.
+You take a closed (or closing) bead plus its commits and produce a decision drawer body in the project's house style. The main agent reviews your output and files it via `mempalace_add_drawer`. The project wing is the repo's base name in lowercase, with `-` turned to `_`, unless `mempalace.yaml` or the project constitution names one (see `.claude/rules/loom-process.md`, Memory).
 
 ## Guest-mode check (run FIRST, before drafting)
 

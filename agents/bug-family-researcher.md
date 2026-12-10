@@ -15,7 +15,7 @@ From the prompt: bead title or symptom description; optionally bead-id, suspecte
 
 ## Search recipe (run in order; each informs the next)
 
-1. **MemPalace semantic search**: `mempalace_search` with the bead title (lightly cleaned) and symptom phrase. Flag any decision drawer in the project's `decisions` room.
+1. **MemPalace semantic search**: `mempalace_search` with the bead title (lightly cleaned) and symptom phrase. Flag any decision drawer in the project's `decisions` room. The project wing is the repo's base name in lowercase, with `-` turned to `_`, unless `mempalace.yaml` or the project constitution names one (see `.claude/rules/loom-process.md`, Memory).
 2. **MemPalace KG query**: for each named entity (function, error message, prompt, layer), run `mempalace_kg_query`. Pay particular attention to predicates like `is_sibling_of`, `caused_by`, `superseded_by`, `members_of_family`.
 3. **MemPalace diary scan**: `mempalace_diary_read("claude-opus", 5)` (or whichever agent is most relevant). Diary entries surface the *why* behind decisions.
 4. **bd memories**: `bd memories <keyword>` for tribal facts. (Boundary: bd memories = tribal facts; MemPalace drawers = decisions.)

@@ -111,7 +111,7 @@ find /tmp/design-<topic> -type f -name '*.template' \
 ```
 
 Then file the populated body as a drawer via `mempalace_add_drawer`
-into the project's **`<wing>/decisions`** room. The two tokens are
+into the project's **`<wing>/decisions`** room. The project wing is the repo's base name in lowercase, with `-` turned to `_`, unless `mempalace.yaml` or the project constitution names one (see `.claude/rules/loom-process.md`, Memory). The two tokens are
 `{{ topic }}` (the cycle's topic) and `{{ wing }}` (the project wing,
 e.g. `loom`). After substitution,
 `grep '{{' /tmp/design-<topic>/DESIGN-DOC.md` must return nothing.
