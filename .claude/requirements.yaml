@@ -1,3 +1,6 @@
+# Edit this file only with the Edit tool. Loom checks every change.
+# Any other route stops the session until the owner accepts or rejects it.
+# The rules for items live in .claude/rules/loom-process.md (Requirements capture).
 project: loom
 budget: 40
 glossary:
