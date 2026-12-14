@@ -39,3 +39,5 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-58@1 (ears, owner): The LOOM WORKFLOW shall bring its memory behavior to every repo that runs the current Loom.
 - loom-REQ-59@1 (ears, agreed): If the machine has no LIVE PALACE configured, then the LOOM WORKFLOW shall report memory as not set up and let tasks proceed.
 - loom-REQ-61@1 (ears, owner): If a tool that Loom's test suite needs is missing, then the LOOM WORKFLOW shall install it or refuse to proceed until it is installed.
+- loom-REQ-62@1 (ears, owner): When a SESSION starts or compacts, the LOOM WORKFLOW shall deliver the tracker's whole primer to the SESSION, whatever its size.
+- loom-REQ-64@1 (ears, owner): When a LOOM WORKFLOW check blocks an action, the LOOM WORKFLOW shall tell the agent how to do what it was trying to do or where to read the rules, and how to file a bead if it believes the block is wrong.

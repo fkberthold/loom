@@ -881,7 +881,7 @@ requirements:
 
   - id: loom-REQ-62
     type: ears
-    status: proposed
+    status: active
     source: owner
     rev: 1
     text: "When a SESSION starts or compacts, the LOOM WORKFLOW shall deliver the tracker's whole primer to the SESSION, whatever its size."
@@ -889,6 +889,7 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-09, change: propose, reason: "captured on the spot from Frank's answer on loom-sd0d"}
+      - {rev: 1, date: 2026-12-14, change: activate, reason: "yes/no once loom-sd0d was built", reply: {text: "yes on both.", date: 2026-12-14}}
 
   - id: loom-REQ-63
     type: ears
@@ -903,7 +904,7 @@ requirements:
 
   - id: loom-REQ-64
     type: ears
-    status: proposed
+    status: active
     source: owner
     rev: 1
     text: "When a LOOM WORKFLOW check blocks an action, the LOOM WORKFLOW shall tell the agent how to do what it was trying to do or where to read the rules, and how to file a bead if it believes the block is wrong."
@@ -911,3 +912,4 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-10, change: propose, reason: "captured on the spot from Frank's rule on refusal messages"}
+      - {rev: 1, date: 2026-12-14, change: activate, reason: "yes/no once loom-1n9g was built", reply: {text: "yes on both.", date: 2026-12-14}}
