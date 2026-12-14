@@ -19,17 +19,16 @@ import os
 import re
 import sys
 
-# In rework under another bead. The spine footer still covers them.
-ALLOW = {
-    "plugin/checks/05-loom-state-guard.py",
-    "plugin/checks/10-intent-apply-gate.py",
-    "plugin/guards/record_guard.py",
-}
+# Files the scan skips. loom-mqfw's three files left it once their deny
+# lines carried a route.
+ALLOW = set()
 # Functions that build a deny line a check passes on. Every string they
 # return is a deny template. A builder whose file is absent is skipped.
 BUILDERS = {
     "down_line": "plugin/memory/recovery.py",
     "tooling_violation": "plugin/guards/constitution.py",
+    "pending_line": "plugin/guards/record_guard.py",
+    "report": "plugin/guards/after.py",
 }
 MARK = re.compile(r"`[^`]+`|\b(Use|Run|Fix|Save|Bring|Try|Retry|Restart) |"
                   r"\bsee |Source: |\.md\b")

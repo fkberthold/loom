@@ -254,9 +254,29 @@ An owner who wants one change through anyway types `loom allow intent-apply-gate
 
 **It stops accidents, not an adversary.** The gate keeps an agent from editing the record without the owner's reply by mistake. A deliberate bypass can get past it.
 
-**It sees one Bash call at a time.** A variable or a folder set in an earlier call can't be seen. In a repo with a record, a redirect to a `$`-built path, or a writer given one, is refused only when the path points at the record. That's when the word's own text says `requirements` in any case or ends at a `.claude` folder, where a variable could finish the record's path. A variable it uses that got such a value earlier in the same call counts too. So `X=.claude; rm $X/r.yaml` and `echo x > "$D/.claude/$F"` are refused. `rm "$TMP/x"`, `echo x > $OUT` and `rm -rf "$WT/.claude/worktrees/a"` pass, since a path deeper than `.claude` can't be the record. A `$(...)` in that spot counts when the call mentions either word anywhere. The writers are `rm`, `mv`, `cp`, `tee`, `sed`, `truncate` and the like, plus `xargs`. A variable that got the record's path in an earlier call passes. In a repo without a record, the rule is off.
+**Built paths are caught after the call, not before.** The Bash block reads only the text, so a glob, a variable, an array subscript or code that builds the path passes it. The approved baseline below is what catches those (loom-mqfw).
 
-**Indirect writes slip past.** A script that writes the record, or code that builds the path at run time, as in `python3 -c` string sums or a `base64 -d | sh`, hides the path from the scan. An interpreter given a `$`-built path isn't counted as a writer. The two read-only scripts are matched by path, so another script saved under a path that ends the same way passes.
+**A deliberate bypass can still get through.** Wiping both baseline witnesses and the hook log, then committing the change, gets past the baseline, since first sight takes a record that matches the last commit. A call that `cd`s into another repo isn't compared either.
+
+### The approved baseline
+
+Loom keeps the record's approved baseline: its sha256 and bytes as of the last approved change. `loom-state-guard` compares the record with it on every PreToolUse, and `loom-state-restore` and `loom-state-restore-failed` do on every PostToolUse and PostToolUseFailure. So a failed call, a cancelled one and a background writer are all caught by the next event (loom-mqfw). The logic lives in `plugin/guards/record_guard.py`.
+
+**A mismatch writes nothing.** Loom saves a diff under `~/.loom/state/<repo-key>/record-pending/` and denies every tool but Read, Grep and Glob with one line: the record changed outside the Edit tool, don't change it any other way, show the owner the diff and ask them to type "accept record change" or "reject record change". The line names the diff file and this page. Bash is denied, so the line has no exception or `bd create` footer. It tells the agent to put any bead report in its note to the owner (loom-REQ-64).
+
+**Only the owner's typed words settle it.** The prompt must be exactly the phrase, in any case, with an optional trailing period, so "do NOT accept record change yet" settles nothing. `05-record-owner-reply.py` reads the UserPromptSubmit payload, but it settles only when the payload has no `agent_id` and the latest row the owner typed in the session transcript is that phrase, typed after the change. The change's time is the record's mtime, but never earlier than the baseline's last save, so an old mtime from `touch -d`, `cp -p` or `mv` can't reuse an earlier answer. A turn Claude Code starts on its own, like a task notification, writes no typed row. When the hook runs before the transcript holds the prompt, the next PreToolUse settles it. Text in the record, a Bash echo or an agent's message never settles it, and no `loom` command does. One answer settles every pending change in the repo, worktrees included, and the block and the reply list each one. With nothing pending, the reply says so.
+
+- "accept record change" takes the record as it is now as the approved one.
+- "reject record change" puts back the approved copy from the baseline, never from git. The displaced bytes go to `.claude/requirements.yaml.loom-displaced`, which the repo's `info/exclude` keeps out of git.
+- Anything else in the prompt changes nothing.
+
+So after a pull, a merge, a rebase, a stash, a checkout or an editor save that changed the record, the owner says which way it goes.
+
+**Approved changes need no reply.** An Edit, Write or MultiEdit the apply gate allowed leaves a note with the sha it expects, for that call only. Its own PostToolUse takes the record as the new baseline. Another agent's event that sees the record at that sha leaves it alone, so a hook landing first doesn't flag it. When the same agent moves on to another call first, the noted Edit never ran (a declined permission prompt, say), so the note is dropped and the same bytes written another way stay pending. A denied Edit leaves no note. A record that equals another checkout's current baseline passes, and so does one an approved change made before when a Bash call moved HEAD onto it (a merge, a pull or a rebase). So central merging a worker's approved Edit needs no reply, but `git checkout HEAD~1 -- .claude` or a stash that drops an approved edit goes pending. A denied Bash call the owner granted with `loom allow` keeps what it wrote, through its own PostToolUse only.
+
+**Two witnesses.** The baseline sits in `~/.loom/state/<repo-key>/baseline/` and in the repo's git folder under `loom/baseline/`. They must agree. One missing leaves the other as reject's source. Two that disagree, or both missing once Loom has set a baseline here (the hook log or a pending state remembers), count as tampering, and reject has no source. Then the owner runs `! git checkout <ref> -- .claude/requirements.yaml` and types "accept record change".
+
+**First sight.** With neither witness and nothing in the hook log, the first event takes the record when it matches the last commit. Otherwise it's pending like any other change.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

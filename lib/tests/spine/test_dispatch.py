@@ -163,5 +163,31 @@ class OutputCutTest(MatcherErrorTest):
         self.assertTrue(ctx.endswith("[cut]"), msg=ctx[-40:])
 
 
+class DenyTargetTest(MatcherErrorTest):
+    def test_deny_record_keeps_a_replayable_target(self):
+        # loom-mqfw. A false deny can only be replayed from the log when the
+        # target holds the whole command, up to a cap, plus the full sha.
+        path = os.path.join(self.tmp.name, "checks", "10-no.sh")
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n# check: no\n# event: PreToolUse\n"
+                    "# tools: Bash\n# fail: open\n# reason: r\n"
+                    "# added: 2026-12-09\necho no >&2; exit 2\n")
+        os.chmod(path, 0o755)
+        st = types.SimpleNamespace(name="adopted", root=self.tmp.name,
+                                   repo_key="k", guest={})
+        mid = "echo " + "x" * 1500
+        big = "echo " + "y" * 5000
+        for cmd in (mid, big):
+            dispatch.run_tool_event("PreToolUse", {
+                "tool_name": "Bash", "session_id": "s",
+                "tool_input": {"command": cmd}}, st)
+        recs = [r for r in log.read("k")
+                if r.get("kind") == "check" and r.get("outcome") == "deny"]
+        self.assertEqual(recs[0]["target"], mid)
+        self.assertEqual(len(recs[1]["target"]), dispatch.TARGET_CAP)
+        self.assertEqual(dispatch.TARGET_CAP, 2000)
+        self.assertEqual(recs[1]["target_sha"], dispatch.exceptions.target_sha(big))
+
+
 if __name__ == "__main__":
     unittest.main()
