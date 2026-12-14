@@ -325,22 +325,30 @@ def _flag(repo_key, path, kind, ref, data):
     return diff
 
 
-def status(path, repo, repo_key, who=None, own=False, after_call=False, call=None):
+def status(path, repo, repo_key, who=None, own=False, call=None):
     """Check the record. Returns None when it's approved, or the block line.
 
     who is the payload of the event. own is True in that call's PostToolUse,
-    so its note counts. call is what its PreToolUse saw (HEAD), for a Bash
-    call. after_call is True after a tool call, whose PreToolUse set the
-    witnesses, so finding none then means the call deleted them."""
+    so its note counts. call is what a Bash call's PreToolUse saw: HEAD, and
+    whether a baseline existed, so finding none after it means the call
+    deleted it."""
     st, w = load(path, repo, repo_key)
     data = _read(path)
     cur = _sha(data)
     if st == "none":
-        if (after_call or _ever(repo_key, path) or pending(repo_key, path)
-                or data != snapshot.committed(path)):
+        # No baseline. That's tampering only when something shows one
+        # existed: the hook log, a pending state, or this call's PreToolUse,
+        # which saw a baseline. Otherwise it's a fresh install, and the
+        # first event may well be a PostToolUse, since the call that
+        # installs the gate ran its PreToolUse under the old plugin
+        # (loom-1r5q). First sight adopts a record that matches HEAD, or any
+        # record when HEAD holds none.
+        head = snapshot.committed(path)
+        if (_ever(repo_key, path) or pending(repo_key, path)
+                or (call or {}).get("had_baseline")
+                or (head is not None and data != head)):
             st = "tampered"
         else:
-            # First sight takes the record as the last commit has it.
             save(path, repo, repo_key, data, [cur] if cur else [])
             _clear(repo_key, path)
             return None
@@ -507,8 +515,10 @@ def pre(payload, repo_key):
     if path is None:
         return None
     if payload.get("tool_name") == "Bash" and payload.get("tool_use_id"):
+        had = load(path, repo, repo_key)[0] != "none"
         _write(os.path.join(_calls_dir(repo_key), snapshot.call_key(payload) + ".json"),
-               json.dumps({"head": snapshot.head_and_mains(path)[0]}).encode())
+               json.dumps({"head": snapshot.head_and_mains(path)[0],
+                           "had_baseline": had}).encode())
     line = status(path, repo, repo_key, who=payload)
     if line is None:
         return None
@@ -525,7 +535,12 @@ def pre(payload, repo_key):
 
 
 def post(payload, repo_key):
-    """PostToolUse and PostToolUseFailure. Returns report lines."""
+    """PostToolUse and PostToolUseFailure. Returns report lines.
+
+    A read can't change the record, and its PreToolUse already gave the
+    pending line as context, so a read gets no block after (loom-1r5q)."""
+    if payload.get("tool_name") in READ_ONLY:
+        return []
     path, repo = locate(payload.get("cwd") or os.getcwd())
     if path is None:
         return []
@@ -538,7 +553,7 @@ def post(payload, repo_key):
             call = json.loads(raw.decode("utf-8")) if raw else None
         except ValueError:
             call = None
-    line = status(path, repo, repo_key, who=payload, own=True, after_call=True, call=call)
+    line = status(path, repo, repo_key, who=payload, own=True, call=call)
     return [line] if line else []
 
 

@@ -36,6 +36,9 @@ GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
 
 
 class Base(unittest.TestCase):
+    # Fire one PreToolUse at the end of setUp, so the baseline exists.
+    first_event = True
+
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -56,8 +59,9 @@ class Base(unittest.TestCase):
         self.t = os.path.join(self.tmp, "s1.jsonl")
         open(self.t, "w").close()
         self.arrange()
-        # First sight sets the baseline to the committed record.
-        self.assertIsNone(self.blocked())
+        if self.first_event:
+            # First sight sets the baseline to the committed record.
+            self.assertIsNone(self.blocked())
 
     def arrange(self):
         """Git state a test needs before the first hook event."""
@@ -551,6 +555,65 @@ class ReviewFourTest(Base):
                                             "agent_id": "a1", "prompt": "accept record change",
                                             "transcript_path": self.t})
         self.assertEqual(r.stdout, b"")
+
+
+class InstallTest(Base):
+    """loom-1r5q. A machine or repo that installs the gate has no baseline
+    and nothing in the hook log. The record that matches HEAD is adopted
+    silently, whatever event comes first."""
+
+    first_event = False
+
+    def arrange(self):
+        self.git("checkout", "-q", "-b", "b")
+        with open(os.path.join(self.repo, "README.md"), "a") as f:
+            f.write("b\n")
+        self.git("commit", "-q", "-am", "b")
+        self.git("checkout", "-q", "main")
+
+    def test_post_with_no_pre_adopts_the_committed_record(self):
+        # The merge that installs the gate runs its PreToolUse under the old
+        # plugin, so the first event the guard sees is a PostToolUse.
+        p = self.payload("Bash", command="git merge -q --no-ff -m m b")
+        self.run_bash("git merge -q --no-ff -m m b")
+        post = self.event("PostToolUse", p)
+        self.assertEqual(post.stdout, b"", post.stdout)
+        self.assertIsNone(self.blocked())
+
+    def test_first_full_call_through_the_dispatcher_adopts(self):
+        pre, post = self.call("git merge -q --no-ff -m m b")
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        self.assertEqual(pre.stdout + post.stdout, b"")
+        self.assertIsNone(self.blocked())
+
+    def test_record_never_committed_is_adopted(self):
+        self.git("rm", "-q", "--cached", REC)
+        self.git("commit", "-q", "-m", "untrack")
+        self.assertIsNone(self.blocked())
+        self.assertEqual(self.read(), SEED)
+
+    def test_record_that_differs_from_head_still_flags(self):
+        self.write(OTHER)
+        self.assertIsNotNone(self.blocked())
+
+    def test_a_baseline_the_log_remembers_still_flags(self):
+        self.assertIsNone(self.blocked())
+        self.run_bash("rm -rf .git/loom; d=~/.lo; rm -rf ${d}om/state")
+        self.assertIsNotNone(self.blocked())
+
+
+class ReadWhilePendingTest(Base):
+    def test_read_gets_context_at_pre_and_no_block_after(self):
+        self.write(OTHER)
+        for tool in ("Read", "Grep", "Glob"):
+            p = self.payload(tool, file_path="README.md", pattern="x")
+            pre = self.event("PreToolUse", p)
+            self.assertEqual(pre.returncode, 0)
+            self.assertIn(b"changed outside the Edit tool", pre.stdout)
+            for ev in ("PostToolUse", "PostToolUseFailure"):
+                post = self.event(ev, p)
+                self.assertEqual(post.stdout, b"", (tool, ev, post.stdout))
+        self.assertIsNotNone(self.blocked())
 
 
 if __name__ == "__main__":
