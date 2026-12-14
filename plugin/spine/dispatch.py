@@ -124,6 +124,34 @@ def run_check(check, payload, env, timeout=10.0):
     return Result("error", ("exit %d: %s" % (proc.returncode, first)).strip())
 
 
+_LISTENERS = {}
+
+
+def run_listen(check, payload, key):
+    """Call a listen check's handle(payload) in-process. Never raises.
+
+    It gets a shallow copy of the payload. Anything it prints is dropped, since
+    the dispatcher's stdout goes to the model."""
+    import contextlib
+    import io
+    sink = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            mod = _LISTENERS.get(check.path)
+            if mod is None:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location(
+                    "loom_listen_" + check.name.replace("-", "_"), check.path)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                _LISTENERS[check.path] = mod
+            mod.handle(dict(payload))
+    # SystemExit too, so a listen check's sys.exit can't end the dispatcher
+    # before the checks after it run.
+    except (Exception, SystemExit) as e:
+        _err(key, check.name, "listen check failed: %s: %s" % (type(e).__name__, e))
+
+
 def _safe_log(key, record):
     try:
         log.append(key or "_unknown", record)
@@ -211,8 +239,11 @@ def run_tool_event(event, payload, st):
     base = _base(payload, event)
     contexts, deny_line, deny_name, had_error = [], None, None, False
     crashed = False
-    env = check_env(st, payload) if todo else None
+    env = check_env(st, payload) if any(not c.listen for c in todo) else None
     for c in todo:
+        if c.listen:
+            run_listen(c, payload, st.repo_key)
+            continue
         t0 = _now_ms()
         if c.name in match_errors:
             outcome, text = "error", match_errors[c.name]
@@ -252,6 +283,9 @@ def run_tool_event(event, payload, st):
     else:
         call = "error" if had_error else ("context" if contexts else "pass")
     _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
+    if event in registry.LISTEN_EVENTS:
+        # A deny on Stop would keep the turn going, so nothing gets out.
+        return 0, "", ""
     if deny_name is None:
         if contexts:
             text = "\n\n".join(contexts)
@@ -293,20 +327,25 @@ def _pointer(path):
 def run_session_start(payload, st):
     import status
     cdir = checks_dir()
-    all_checks, header_errors = [], []
+    all_checks, header_errors, seen = [], [], set()
     for ev in registry.EVENTS:
         cs, errs = registry.load(cdir, ev)
-        all_checks.extend(cs)
+        # A check that lists several events loads once per event. Count it once.
+        all_checks.extend(c for c in cs if c.path not in seen)
+        seen.update(c.path for c in cs)
         if not header_errors:
             header_errors = errs
     for e in header_errors:
         _err(st.repo_key, "_header", e)
-    ss = sorted((c for c in all_checks if c.event == "SessionStart"),
+    ss = sorted((c for c in all_checks if "SessionStart" in c.events),
                 key=lambda c: (c.priority, c.name))
     base = _base(payload, "SessionStart")
-    env = check_env(st, payload) if ss else None
+    env = check_env(st, payload) if any(not c.listen for c in ss) else None
     texts = []
     for c in ss:
+        if c.listen:
+            run_listen(c, payload, st.repo_key)
+            continue
         t0 = _now_ms()
         try:
             res = run_check(c, payload, env)
@@ -395,6 +434,10 @@ def main(argv):
             payload["tool_input"] = {}
         if not isinstance(payload.get("tool_name"), str):
             payload["tool_name"] = ""
+        # The harness sends this. A replay or a test may not, and the event
+        # log reads it (loom-41om).
+        if not isinstance(payload.get("hook_event_name"), str):
+            payload["hook_event_name"] = event
         cwd = payload.get("cwd")
         st = state_mod.resolve(cwd if isinstance(cwd, str) and cwd else os.getcwd())
         if st.name == "off":
