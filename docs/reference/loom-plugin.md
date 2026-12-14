@@ -118,13 +118,14 @@ A check is one executable file in `plugin/checks/`, named `<NN>-<check>.<ext>`, 
 | Field | Meaning |
 |---|---|
 | `check` | The check's name. Must match the filename without its number prefix and extension. |
-| `event` | `PreToolUse`, `PostToolUse` or `SessionStart`. |
-| `tools` | A regex on the tool name. Required for the two tool events. |
+| `event` | One or more of `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `SessionStart`, `Stop` and `SubagentStop`, split by spaces or commas. On `Stop` and `SubagentStop` the spine drops any deny or context, since a deny there would keep the turn going. |
+| `tools` | A regex on the tool name. Required when the check names a tool event. |
 | `match` | Optional. `path <glob>`, `command <regex>`, or `path <glob> command <regex>`. With both, a Bash call goes by the regex and every other tool by the glob. |
 | `fail` | `open` or `closed`. What a crash of this check means. |
 | `reason` | One sentence on why the check exists. |
 | `added` | The date and the piece that added it. |
 | `priority` | An integer. Required for SessionStart, where checks share one budget. |
+| `listen` | Optional, `yes` only. The check is a `.py` file with `handle(payload)`, and the spine calls it in-process instead of starting a process. It must be `fail: open`. Its output and its exceptions are dropped, so it can't block or add context. `01-event-log.py` (loom-41om) is the one listen check. |
 
 Example:
 

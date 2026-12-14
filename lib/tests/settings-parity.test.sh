@@ -403,9 +403,10 @@ for name in sorted(os.listdir(checks_dir)):
         head = open(os.path.join(checks_dir, name), errors="replace").read(4000)
     except OSError:
         continue
-    m = re.search(r"^# event: *(\S+)", head, re.M)
-    if m and m.group(1) not in registered:
-        problems.append("DARK: %s listens on %s, which hooks.json doesn'"'"'t register" % (name, m.group(1)))
+    m = re.search(r"^# event: *(.+)$", head, re.M)
+    for ev in (re.split(r"[\s,]+", m.group(1).strip()) if m else []):
+        if ev not in registered:
+            problems.append("DARK: %s listens on %s, which hooks.json doesn'"'"'t register" % (name, ev))
 print("\n".join(problems) or "ok")
 sys.exit(1 if problems else 0)
 ' "$1" "$2" 2>&1)
@@ -431,9 +432,9 @@ if [ "$RC" != "0" ] && echo "$OUT" | grep -q "MISSING: PostToolUse"; then
 else
   fail "a hooks.json without PostToolUse fails, naming the event" "(rc=$RC out=$OUT)"
 fi
-printf '#!/usr/bin/env python3\n# check: zz\n# event: Stop\n' >"$fix/checks/99-zz.py"
+printf '#!/usr/bin/env python3\n# check: zz\n# event: PreToolUse PreCompact\n' >"$fix/checks/99-zz.py"
 check_plugin_hooks "$PLUGIN_HOOKS" "$fix/checks"
-if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on Stop"; then
+if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on PreCompact"; then
   pass "a check on an unregistered event fails, naming the check"
 else
   fail "a check on an unregistered event fails, naming the check" "(rc=$RC out=$OUT)"

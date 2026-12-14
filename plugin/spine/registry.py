@@ -6,11 +6,15 @@ import sys
 from dataclasses import dataclass
 from typing import Optional
 
-EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "SessionStart")
+EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit",
+          "SessionStart", "Stop", "SubagentStop")
 TOOL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure")
+# The spine never blocks or adds context on these. Stop's exit 2 would keep
+# the turn going, so a check here can only listen (loom-41om).
+LISTEN_EVENTS = ("Stop", "SubagentStop")
 REQUIRED = ("check", "event", "fail", "reason", "added")
 KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
-         "priority")
+         "priority", "listen")
 _NAME_RE = re.compile(r"^\d+-(.+?)(\.[^.]+)?$")
 # Shell punctuation, plus the quotes, commas and brackets a path sits
 # between inside code, as in open(".claude/requirements.yaml","w").
@@ -32,6 +36,13 @@ class Check:
     # A `path <glob> command <regex>` match tests Bash with the regex and
     # every other tool with the glob.
     match_command: Optional[str] = None
+    # Every event the check registers for. `event` is the first of them. A
+    # header may list several, split by spaces or commas (loom-41om).
+    events: tuple = ()
+    # A listen check is a Python file with handle(payload). The spine calls it
+    # in-process, skipping a process start, and ignores what it returns. It
+    # can't block, add context or print (loom-41om).
+    listen: bool = False
 
 
 class HeaderError(Exception):
@@ -89,13 +100,17 @@ def parse_header(path):
         raise HeaderError(
             path, "field check is '%s' but the filename gives '%s'"
             % (f["check"], expected))
-    event = f["event"]
-    if event not in EVENTS:
-        raise HeaderError(path, "unknown event: %s" % event)
+    events = tuple(e for e in re.split(r"[\s,]+", f["event"]) if e)
+    for e in events:
+        if e not in EVENTS:
+            raise HeaderError(path, "unknown event: %s" % e)
+    if len(set(events)) != len(events):
+        raise HeaderError(path, "field event names an event twice")
+    event = events[0]
     if f["fail"] not in ("open", "closed"):
         raise HeaderError(path, "field fail must be open or closed")
     tools = None
-    if event in TOOL_EVENTS:
+    if any(e in TOOL_EVENTS for e in events):
         if not f.get("tools"):
             raise HeaderError(path, "missing field: tools")
         try:
@@ -103,7 +118,7 @@ def parse_header(path):
         except re.error as e:
             raise HeaderError(path, "field tools is not a regex: %s" % e)
     priority = None
-    if event == "SessionStart":
+    if "SessionStart" in events:
         if not f.get("priority"):
             raise HeaderError(path, "missing field: priority")
         try:
@@ -131,7 +146,20 @@ def parse_header(path):
             except re.error as e:
                 raise HeaderError(path, "field match is not a regex: %s" % e)
     return Check(f["check"], path, event, tools, kind, value, f["fail"],
-                 f["reason"], f["added"], priority, command)
+                 f["reason"], f["added"], priority, command, events,
+                 _listen(path, f))
+
+
+def _listen(path, f):
+    if "listen" not in f:
+        return False
+    if f["listen"] != "yes":
+        raise HeaderError(path, "field listen must be yes")
+    if f["fail"] != "open":
+        raise HeaderError(path, "a listen check must be fail: open")
+    if not path.endswith(".py"):
+        raise HeaderError(path, "a listen check must be a .py file")
+    return True
 
 
 def load(checks_dir, event):
@@ -149,7 +177,7 @@ def load(checks_dir, event):
         except HeaderError as e:
             errors.append(e)
             continue
-        if c.event == event:
+        if event in c.events:
             checks.append(c)
     return checks, errors
 
