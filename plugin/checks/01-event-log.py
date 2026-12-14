@@ -15,19 +15,41 @@ its own costs about 18 ms and the budget is 10. Run as a file, it does the
 same from stdin.
 <repo> is a hash of the git common dir, so a repo's worktrees share one log.
 Each line carries a seq taken under flock, so lines from parallel hooks get a
-strict order even when their wall times tie.
+strict order even when their wall times tie. The lock is never waited on for
+more than LOCK_WAIT_S. When it can't be had, the event is dropped and one line
+is appended to <repo>.dropped, so drops are counted and a stuck holder can't
+hang a hook.
+
+A prompt's text is never logged (owner decision, 2026-12-14). A
+UserPromptSubmit line has the prompt's length and record_reply, which is
+"accept" or "reject" when the prompt is exactly the owner's reply to a pending
+record change, else null. Bash commands and file paths are logged whole.
 
 LOOM_EVENT_LOG=0 turns it off. LOOM_EVENT_LOG_MAX_BYTES sets the size at which
 the log rotates to <repo>.jsonl.1 (default 20 MB). LOOM_EVENT_LOG_DIR moves
-the log folder, for tests."""
+the log folder, for tests. Every file it makes is mode 0600."""
 import os
+import re
 import sys
 
 MAX_BYTES = 20_000_000
 TARGET_CAP = 80
-# Tool inputs that name what a call acts on, in the order tried.
-TARGET_KEYS = ("file_path", "notebook_path", "path", "pattern", "url",
-               "skill", "subagent_type", "description")
+LOCK_WAIT_S = 0.2
+LOCK_POLL_S = 0.005
+# Tool inputs that name what a call acts on, in the order tried. The first
+# two are logged whole; the rest are cut to TARGET_CAP.
+WHOLE_KEYS = ("file_path", "notebook_path")
+TARGET_KEYS = WHOLE_KEYS + ("path", "pattern", "url", "skill",
+                            "subagent_type", "description")
+# A copy of plugin/guards/record_guard.py VERB, so the log needn't import the
+# guard. lib/tests/spine/test_event_log.py holds the two to the same answers.
+VERB = re.compile(r"(accept|reject) record change\.?", re.I)
+
+
+def record_reply(text):
+    """ "accept" or "reject" when text is exactly the record reply, else None."""
+    m = VERB.fullmatch(" ".join(text.split())) if isinstance(text, str) else None
+    return m.group(1).lower() if m else None
 
 
 def _read(path):
@@ -61,9 +83,11 @@ def common_dir(cwd):
 
 
 def target(payload, event):
+    """What the event acts on. Never the text of a prompt."""
+    whole = False
     if event == "UserPromptSubmit":
-        t = payload.get("prompt")
-    elif event == "SessionStart":
+        return None
+    if event == "SessionStart":
         t = payload.get("source")
     elif event == "SubagentStop":
         t = payload.get("agent_type")
@@ -71,13 +95,18 @@ def target(payload, event):
         ti = payload.get("tool_input")
         ti = ti if isinstance(ti, dict) else {}
         t = ti.get("command") if payload.get("tool_name") == "Bash" else None
-        if not isinstance(t, str):
-            t = next((ti[k] for k in TARGET_KEYS
-                      if isinstance(ti.get(k), str) and ti[k]), None)
+        whole = isinstance(t, str)
+        if not whole:
+            key = next((k for k in TARGET_KEYS
+                        if isinstance(ti.get(k), str) and ti[k]), None)
+            t = ti[key] if key else None
+            whole = key in WHOLE_KEYS
     if not isinstance(t, str):
         return None
     t = t.strip()
-    return t[:TARGET_CAP] if t else None
+    if not t:
+        return None
+    return t if whole else t[:TARGET_CAP]
 
 
 def failed(resp):
@@ -106,6 +135,10 @@ def record(payload, now):
            "tool": payload.get("tool_name") or None,
            "target": target(payload, event),
            "cwd": payload.get("cwd")}
+    if event == "UserPromptSubmit":
+        prompt = payload.get("prompt")
+        rec["prompt_len"] = len(prompt) if isinstance(prompt, str) else None
+        rec["record_reply"] = record_reply(prompt)
     if payload.get("agent_type"):
         rec["agent_type"] = payload["agent_type"]
     if event == "PostToolUseFailure" and payload.get("is_interrupt"):
@@ -130,14 +163,39 @@ def max_bytes():
         return MAX_BYTES
 
 
+def _lock(fd):
+    """Take the lock within LOCK_WAIT_S, never longer. True when held."""
+    import fcntl
+    import time
+    end = time.monotonic() + LOCK_WAIT_S
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(LOCK_POLL_S)
+
+
+def _count_drop(base):
+    """Append one line per dropped event. O_APPEND keeps it whole, lock-free."""
+    fd = os.open(base + ".dropped", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+    try:
+        os.write(fd, b"1\n")
+    finally:
+        os.close(fd)
+
+
 def append(rec, base):
     """Take the next seq under flock and append REC to BASE.jsonl."""
-    import fcntl
     import json
-    os.makedirs(os.path.dirname(base), exist_ok=True)
+    os.makedirs(os.path.dirname(base), mode=0o700, exist_ok=True)
     fd = os.open(base + ".seq", os.O_RDWR | os.O_CREAT, 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        if not _lock(fd):
+            _count_drop(base)
+            return
         raw = os.pread(fd, 32, 0).strip()
         seq = (int(raw) if raw.isdigit() else 0) + 1
         rec = dict(rec, seq=seq)
@@ -165,10 +223,15 @@ def handle(payload):
         return
     if not isinstance(payload, dict):
         return
+    # The harness always sends both. Without them this isn't a hook event,
+    # and falling back to the process cwd once logged an all-null line into
+    # the live log.
+    event, cwd = payload.get("hook_event_name"), payload.get("cwd")
+    if not (isinstance(event, str) and event and isinstance(cwd, str) and cwd):
+        return
     import hashlib
     import time
-    cwd = payload.get("cwd")
-    cdir = common_dir(cwd if isinstance(cwd, str) and cwd else os.getcwd())
+    cdir = common_dir(cwd)
     if cdir is None:
         return
     t = time.time()

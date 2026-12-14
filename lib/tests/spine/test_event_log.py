@@ -2,6 +2,8 @@
 
 RED: INVARIANT: the event-log check never blocks, never prints, and adds
 under 10 ms median per event."""
+import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -35,6 +37,8 @@ class Base(unittest.TestCase):
         with open(os.path.join(self.repo, ".claude", "workflow.json"), "w") as f:
             f.write('{"state":"adopted"}')
         self.logs = os.path.join(self.tmp, "events")
+        self.key = hashlib.sha1(os.path.realpath(
+            os.path.join(self.repo, ".git")).encode()).hexdigest()[:16]
         self.env = dict(os.environ, HOME=os.path.join(self.tmp, "home"),
                         LOOM_EVENT_LOG_DIR=self.logs)
         self.env.pop("LOOM_EVENT_LOG", None)
@@ -182,12 +186,72 @@ class LineTest(Base):
         for k in ("seq", "time", "session_id", "agent_id", "tool_use_id",
                   "event", "tool", "target", "cwd"):
             self.assertIn(k, a)
-        self.assertEqual(a["target"], ("echo " + "x" * 200)[:80])
+        # Bash commands go in whole (owner decision 2026-12-14).
+        self.assertEqual(a["target"], "echo " + "x" * 200)
         self.assertEqual((a["agent_id"], a["agent_type"]), ("a1", "w"))
         self.assertEqual(b["target"], "/x/y.py")
         self.assertTrue(b["failed"])
         self.assertTrue(c["interrupt"])
         self.assertEqual([x["seq"] for x in (a, b, c)], [1, 2, 3])
+
+    def test_prompt_text_never_logged(self):
+        # Owner decision 2026-12-14: a prompt's text never reaches the log.
+        cases = [("my secret plan for the garden", None),
+                 ("Accept record change.", "accept"),
+                 ("  reject   record change ", "reject"),
+                 ("please accept record change", None),
+                 ("accept record change now", None)]
+        for text, _want in cases:
+            r = self.run_check(self.payload("UserPromptSubmit", prompt=text,
+                                            tool_name=None, tool_input=None,
+                                            tool_use_id=None))
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        got = self.lines()
+        self.assertEqual(len(got), len(cases))
+        raw = "".join(open(os.path.join(self.logs, n)).read()
+                      for n in os.listdir(self.logs) if n.endswith(".jsonl"))
+        for word in ("secret", "garden", "please", "now", "record change"):
+            self.assertNotIn(word, raw)
+        for line, (text, want) in zip(got, cases):
+            self.assertNotIn("prompt", line)
+            self.assertIsNone(line["target"])
+            self.assertEqual(line["prompt_len"], len(text))
+            self.assertEqual(line["record_reply"], want, text)
+
+    def test_reply_flag_matches_the_record_guard(self):
+        # The log copies record_guard's phrase rule to stay cheap. This keeps
+        # the copy honest.
+        sys.path.insert(0, PLUGIN)
+        from guards import record_guard
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("evlog", CHECK)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for text in ("accept record change", "Reject Record Change.",
+                     " accept  record\nchange ", "accept record changes",
+                     "accept record change..", "x accept record change", "",
+                     None, 7):
+            self.assertEqual(mod.record_reply(text), record_guard._verb(text), repr(text))
+
+    def test_no_event_name_or_cwd_writes_nothing(self):
+        # A payload the harness didn't send (no event, or no cwd) used to
+        # log an all-null line against the process cwd's repo.
+        for stdin in (b"{}", json.dumps({"hook_event_name": "PreToolUse"}).encode(),
+                      json.dumps({"cwd": self.repo}).encode()):
+            r = subprocess.run([CHECK], input=stdin, capture_output=True,
+                               env=self.env, cwd=self.repo, timeout=20)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        self.assertEqual(self.lines(), [])
+
+    def test_files_are_owner_only(self):
+        env = dict(self.env, LOOM_EVENT_LOG_MAX_BYTES="400")
+        for _ in range(3):
+            self.run_check(self.payload("PreToolUse"), env)
+        names = os.listdir(self.logs)
+        self.assertIn(self.key + ".jsonl.1", names)
+        for n in names:
+            mode = os.stat(os.path.join(self.logs, n)).st_mode & 0o777
+            self.assertEqual(mode, 0o600, n)
 
     def test_worktrees_share_one_log(self):
         wt = os.path.join(self.tmp, "wt")
@@ -222,6 +286,76 @@ class LineTest(Base):
         self.assertEqual(seqs[-1], 6)
         name = [n for n in os.listdir(self.logs) if n.endswith(".jsonl")][0]
         self.assertLessEqual(os.path.getsize(os.path.join(self.logs, name)), 600)
+
+
+class LockTest(Base):
+    def test_held_lock_drops_the_event_fast_and_counts_it(self):
+        # A stuck lock holder must never hang a hook (review fix 2).
+        self.run_check(self.payload("PreToolUse"))
+        fd = os.open(os.path.join(self.logs, self.key + ".seq"), os.O_RDWR)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            for n in (1, 2):
+                t = time.monotonic()
+                r = self.run_check(self.payload("PreToolUse"))
+                took = time.monotonic() - t
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+                self.assertLess(took, 1.0)
+                # One line per dropped event, appended without a lock.
+                with open(os.path.join(self.logs, self.key + ".dropped")) as f:
+                    self.assertEqual(len(f.read().splitlines()), n)
+        finally:
+            os.close(fd)
+        self.assertEqual(len(self.lines()), 1)
+        mode = os.stat(os.path.join(self.logs, self.key + ".dropped")).st_mode & 0o777
+        self.assertEqual(mode, 0o600)
+        self.run_check(self.payload("PreToolUse"))
+        self.assertEqual([x["seq"] for x in self.lines()], [1, 2])
+
+
+class SpineInProcessTest(Base):
+    def plugin(self, *checks):
+        plug = os.path.join(self.tmp, "plugin")
+        os.makedirs(os.path.join(plug, "checks"), exist_ok=True)
+        for name, text in checks:
+            p = os.path.join(plug, "checks", name)
+            if text is None:
+                shutil.copy2(CHECK, p)
+            else:
+                with open(p, "w") as f:
+                    f.write(text)
+                os.chmod(p, 0o755)
+        return plug
+
+    def dispatch(self, plug, event="PreToolUse", env=None):
+        env = dict(env or self.env, CLAUDE_PLUGIN_ROOT=plug)
+        return subprocess.run(["python3", "-I", DISPATCH, event],
+                              input=json.dumps(self.payload(event)).encode(),
+                              capture_output=True, env=env, timeout=20)
+
+    def test_off_switch_through_the_spine(self):
+        # Review fix 4: the in-process path honors LOOM_EVENT_LOG=0 too.
+        plug = self.plugin(("01-event-log.py", None))
+        r = self.dispatch(plug, env=dict(self.env, LOOM_EVENT_LOG="0"))
+        self.assertEqual(r.returncode, 0)
+        self.assertFalse(os.path.exists(self.logs))
+        self.dispatch(plug)
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_listen_check_sys_exit_is_contained(self):
+        # Review fix 3: SystemExit from a listen check can't end the
+        # dispatcher, so a later check still gets to deny.
+        exiter = ("# check: exiter\n# event: PreToolUse\n# tools: .*\n"
+                  "# fail: open\n# reason: r\n# added: 2026-12-14\n"
+                  "# listen: yes\nimport sys\n"
+                  "def handle(p):\n    sys.exit(3)\n")
+        deny = ("#!/usr/bin/env bash\n# check: deny\n# event: PreToolUse\n"
+                "# tools: .*\n# fail: closed\n# reason: r\n# added: 2026-12-14\n"
+                "echo nope >&2\nexit 2\n")
+        plug = self.plugin(("01-exiter.py", exiter), ("10-deny.sh", deny))
+        r = self.dispatch(plug)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(b"nope", r.stderr)
 
 
 class ConcurrencyTest(Base):

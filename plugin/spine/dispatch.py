@@ -146,7 +146,9 @@ def run_listen(check, payload, key):
                 spec.loader.exec_module(mod)
                 _LISTENERS[check.path] = mod
             mod.handle(dict(payload))
-    except Exception as e:
+    # SystemExit too, so a listen check's sys.exit can't end the dispatcher
+    # before the checks after it run.
+    except (Exception, SystemExit) as e:
         _err(key, check.name, "listen check failed: %s: %s" % (type(e).__name__, e))
 
 
