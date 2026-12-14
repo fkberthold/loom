@@ -276,7 +276,7 @@ So after a pull, a merge, a rebase, a stash, a checkout or an editor save that c
 
 **Two witnesses.** The baseline sits in `~/.loom/state/<repo-key>/baseline/` and in the repo's git folder under `loom/baseline/`. They must agree. One missing leaves the other as reject's source. Two that disagree, or both missing once Loom has set a baseline here (the hook log or a pending state remembers), count as tampering, and reject has no source. Then the owner runs `! git checkout <ref> -- .claude/requirements.yaml` and types "accept record change".
 
-**First sight.** With neither witness and nothing in the hook log, the first event takes the record when it matches the last commit. Otherwise it's pending like any other change.
+**First sight.** With neither witness, nothing in the hook log and no pending state, the first event takes the record when it matches the last commit, or whatever record there is when no commit holds one. That event may be a PostToolUse, since the call that installs the gate ran its PreToolUse under the old plugin (loom-1r5q). A Bash call whose PreToolUse saw a baseline, and whose PostToolUse finds none, counts as tampering. A record that differs from the last commit is pending like any other change. While a change is pending, Read, Grep and Glob get the pending line as context before they run and nothing after.
 
 **A commit message can trip it.** A heredoc message body that names the record path counts as a command naming the record. Leave the path out of the message.
 

@@ -43,7 +43,8 @@ class GuardTest(unittest.TestCase):
                "LOOM_REPO_KEY": KEY, "LOOM_STATE": "adopted",
                "LOOM_REPO_ROOT": self.cwd, "LOOM_TRANSCRIPT": ""}
         data = raw if raw is not None else json.dumps(payload).encode()
-        return subprocess.run([CHECK], input=data, capture_output=True, env=env)
+        return subprocess.run([CHECK], input=data, capture_output=True, env=env,
+                              cwd=self.tmp)
 
     def tool(self, name, **inp):
         return self.run_check({"cwd": self.cwd, "session_id": "s1",
