@@ -55,7 +55,10 @@ MODULES = {
 OPAQUE = {"os.path.relpath", "delta.summary", "delta.error_line",
           "candidates.names_shown"}
 FORBIDS = {"delta-answered-before-plan", "delta-needs-readable-record",
-           "ask-two-options"}
+           "ask-two-options", "delta-item-format"}
+# Records with no old check. They run in watch mode on their own, and only
+# the engine renders their text (loom-vpne.4).
+NEW_RULES = {"delta-item-format"}
 ACTION = "plugin/intent/candidates.py:message"
 
 # --- main's literal text, copied verbatim before the move ----------------
@@ -222,8 +225,8 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual((data["area"], data["title"]),
                          ("intent", "Intent rules"))
 
-    def test_five_records_all_watch(self):
-        self.assertEqual(len(rulebook.RECORDS), 5)
+    def test_six_records_all_watch(self):
+        self.assertEqual(len(rulebook.RECORDS), 6)
         self.assertEqual({r["mode"] for r in rulebook.RECORDS.values()},
                          {"watch"})
         self.assertEqual({r["portable"] for r in rulebook.RECORDS.values()},
@@ -245,7 +248,8 @@ class RecordsTest(unittest.TestCase):
         want = {"delta-answered-before-plan": ["loom-REQ-60"],
                 "delta-needs-readable-record": ["loom-REQ-60"],
                 "ask-two-options": [], "capture-session-id": [],
-                "candidates-come-back": []}
+                "candidates-come-back": [],
+                "delta-item-format": ["loom-REQ-60"]}
         self.assertEqual({rid: r["requirements"]
                           for rid, r in rulebook.RECORDS.items()}, want)
 
@@ -282,6 +286,8 @@ class RecordsTest(unittest.TestCase):
         }
         reached = set()
         for rid, r in rulebook.RECORDS.items():
+            if rid in NEW_RULES:
+                continue
             self.assertEqual(len(r["boundary"]), 1, rid)
             b = r["boundary"][0]
             self.assertEqual((b["at"], b["tool"], b["replaces"]), want[rid])
@@ -341,7 +347,7 @@ class EmitTest(unittest.TestCase):
             given = {k.arg for k in call.keywords}
             self.assertEqual(need, given, where)
         every = {(r, k) for r, rec in rulebook.RECORDS.items()
-                 for k in rec["messages"]}
+                 for k in rec["messages"] if r not in NEW_RULES}
         self.assertEqual(every - used, set(), "records no check emits")
 
     def test_deny_is_an_emitter(self):
@@ -527,7 +533,7 @@ class InstalledLayoutTest(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         lines = r.stdout.splitlines()
         self.assertTrue(lines[0].startswith(self.cache), lines[0])
-        self.assertEqual(lines[1:], ["5", OLD_SESSION.format("s")])
+        self.assertEqual(lines[1:], ["6", OLD_SESSION.format("s")])
 
     def test_checks_15_16_20_from_the_copy(self):
         root = self.repo(record_text([("demo-REQ-1", "active"),

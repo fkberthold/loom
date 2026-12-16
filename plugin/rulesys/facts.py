@@ -46,7 +46,7 @@ TERMINATORS = {"claimed": ("closed", "same"), "edited": ("compacted", "any")}
 # tuples. Their names equal cond.NOW_ONLY.
 SIDE_FACTS = {name: "plugin/intent/rulefacts.py:%s" % name for name in (
     "delta_unanswered", "record_unreadable", "options_over_cap",
-    "capture_session", "candidates_waiting")}
+    "capture_session", "candidates_waiting", "delta_format_gap")}
 # The longest a side fact may take. A slower provider reads as unknown.
 SIDE_LIMIT_S = 1.5
 

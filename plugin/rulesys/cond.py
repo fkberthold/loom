@@ -29,12 +29,13 @@ FACTS = {
     "options_over_cap": 2,
     "capture_session": 1,
     "candidates_waiting": 1,
+    "delta_format_gap": 1,
 }
 
 # Facts known only for the current call. They go under now and nowhere else.
 NOW_ONLY = frozenset(("delta_unanswered", "record_unreadable",
                       "options_over_cap", "capture_session",
-                      "candidates_waiting"))
+                      "candidates_waiting", "delta_format_gap"))
 
 # Per fact: (call phrase, negated call phrase, event noun, past phrase).
 # "{0}" is the argument. An event noun takes "a" or "an" in front.
@@ -78,6 +79,11 @@ PHRASES = {
         "the record holds candidates waiting for the owner's yes or no",
         "no candidates are waiting", "waiting candidates",
         "candidates were waiting"),
+    "delta_format_gap": (
+        "the write leaves a changed Requirements delta item outside the "
+        "standard format",
+        "every changed Requirements delta item follows the standard format",
+        "delta format gap", "a delta item skipped the format"),
 }
 
 OPS = ("all", "any", "not", "now", "exists", "since", "before", "holds",

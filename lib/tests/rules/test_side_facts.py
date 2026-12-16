@@ -67,7 +67,7 @@ class GrammarTest(unittest.TestCase):
         self.assertEqual({n: cond.FACTS[n] for n in cond.NOW_ONLY}, {
             "delta_unanswered": 2, "record_unreadable": 1,
             "options_over_cap": 2, "capture_session": 1,
-            "candidates_waiting": 1})
+            "candidates_waiting": 1, "delta_format_gap": 1})
         self.assertEqual(cond.PHRASES["options_over_cap"], (
             "a question carries more authored options than the cap",
             "no question carries more authored options than the cap",

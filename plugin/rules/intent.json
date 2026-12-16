@@ -188,6 +188,38 @@
       "messages": {
         "main": "Requirement candidates wait for the owner's yes/no: {Names}. {route}"
       }
+    },
+    {
+      "id": "delta-item-format",
+      "statement": "Each item a Requirements delta brings for a yes or no follows the standard presentation format.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Write|Edit|MultiEdit",
+          "match": "path docs/superpowers/specs/*.md"
+        }
+      ],
+      "condition": {
+        "now": {
+          "fact": "delta_format_gap",
+          "args": [
+            "Gap"
+          ]
+        }
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Give each item a title, then Problem, Proposal with your words and exact text and flags, Effect, My pick, Your call and References.",
+      "pointer": "docs/reference/intent-rules.md in the loom repo, delta-item-format",
+      "why": "Frank settled the format on 2026-11-27 so he can decide each item from what it says. Each item gets its own answer.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-60"
+      ],
+      "messages": {
+        "main": "A Requirements delta item skips the standard format. {Gap}. {route} Rules: {pointer}."
+      }
     }
   ]
 }

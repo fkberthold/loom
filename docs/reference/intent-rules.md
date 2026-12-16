@@ -11,6 +11,7 @@ Each rule below is one record in `plugin/rules/intent.json`. A suite test fails 
 | [`ask-two-options`](#ask-two-options) | forbid | block | watch | `Research more or split the question, then ask again with two options at most.` |
 | [`capture-session-id`](#capture-session-id) | perform | context | watch | none |
 | [`candidates-come-back`](#candidates-come-back) | perform | context | watch | `Bring them to the owner at the end of the current task, with each one's exact text.` |
+| [`delta-item-format`](#delta-item-format) | forbid | block | watch | `Give each item a title, then Problem, Proposal with your words and exact text and flags, Effect, My pick, Your call and References.` |
 
 ## delta-answered-before-plan
 
@@ -127,6 +128,29 @@ Message:
 
 ```
 Requirement candidates wait for the owner's yes/no: <Names>. Bring them to the owner at the end of the current task, with each one's exact text.
+```
+
+## delta-item-format
+
+Each item a Requirements delta brings for a yes or no follows the standard presentation format.
+
+Why: Frank settled the format on 2026-11-27 so he can decide each item from what it says. Each item gets its own answer.
+
+- Duty: forbid
+- Level: block
+- Mode: watch
+- Portable: yes
+- Boundaries:
+    - tool Write|Edit|MultiEdit, `path docs/superpowers/specs/*.md`
+- Condition: fires when the write leaves a changed Requirements delta item outside the standard format
+- Route: `Give each item a title, then Problem, Proposal with your words and exact text and flags, Effect, My pick, Your call and References.`
+- Read more: docs/reference/intent-rules.md in the loom repo, delta-item-format
+- Serves: loom-REQ-60
+
+Message:
+
+```
+A Requirements delta item skips the standard format. <Gap>. Give each item a title, then Problem, Proposal with your words and exact text and flags, Effect, My pick, Your call and References. Rules: docs/reference/intent-rules.md in the loom repo, delta-item-format.
 ```
 
 ## Probes and escape hatches
