@@ -8,12 +8,14 @@
 """Prune the event log and the watch log at session start.
 
 It asks bd for every bead and treats each one whose status isn't closed as
-open work. Then it runs rulesys.retention.prune on the repo's logs. Events
-about open work stay however old they are. A repo with no .beads folder has
-no open work to protect, so it prunes by active days alone. When bd fails,
-times out or prints something other than a list, nothing is pruned that run,
-and a note goes to the spine log. The event log still rotates to numbered
-archives, so nothing is lost and no file grows past its cap.
+open work. bd gets BEADS_DIR as the dispatcher sets it, so a personal-mode
+guest's database counts. Then it runs rulesys.retention.prune on the repo's
+logs. Events about open work stay however old they are. A repo with no bd
+workspace by any route has no open work to protect, so it prunes by active
+days alone. When bd fails, times out or prints something other than a list,
+nothing is pruned that run, and a note goes to the spine log. The event log
+still rotates to numbered archives, so nothing is lost and no file grows
+past its cap.
 
 It prints nothing and exits 0 on every path. The repo is LOOM_REPO_ROOT, or
 the payload's cwd when the dispatcher didn't set one. It never touches the
@@ -51,10 +53,10 @@ def note(text):
         pass
 
 
-def open_ids(root):
+def open_ids(root, env):
     """The ids of every bead not yet closed, or None when bd can't say."""
     try:
-        r = subprocess.run(BD_ARGS, cwd=root, capture_output=True,
+        r = subprocess.run(BD_ARGS, cwd=root, capture_output=True, env=env,
                            timeout=BD_TIMEOUT_S, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -71,12 +73,38 @@ def open_ids(root):
             and x.get("status") != "closed"}
 
 
-def has_beads(root, common_dir):
-    """True when the checkout or its main checkout holds a .beads folder."""
-    dirs = [root]
-    if common_dir:
-        dirs.append(os.path.dirname(common_dir))
-    return any(os.path.isdir(os.path.join(d, ".beads")) for d in dirs)
+def bd_env(root):
+    """bd's environment for ROOT, and whether ROOT has a bd workspace.
+
+    A personal-mode guest's database sits under ~/.loom/guests, so BEADS_DIR
+    is set as the dispatcher sets it. A repo has no workspace only when every
+    route is empty. That means no BEADS_DIR, a guest mode of none or host,
+    and no .beads folder in or above the checkout or the main checkout. When
+    unsure it counts as having one, and a failed bd call prunes nothing."""
+    import state
+    env = dict(os.environ)
+    st = state.resolve(root)
+    bdir = state.beads_dir(st)
+    if bdir:
+        env["BEADS_DIR"] = bdir
+    if env.get("BEADS_DIR"):
+        return env, True
+    if st.name == "guest":
+        mode = st.guest.get("bd_mode")
+        if mode not in ("host", "none"):
+            return env, True
+        if mode == "none":
+            return env, False
+    for start in {root, st.root or root, st.main_root or root}:
+        cur = os.path.realpath(start)
+        while True:
+            if os.path.isdir(os.path.join(cur, ".beads")):
+                return env, True
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            cur = parent
+    return env, False
 
 
 def body():
@@ -86,8 +114,9 @@ def body():
     base = facts.event_log_base(root)
     if base is None:
         return
-    if has_beads(root, facts._logger().common_dir(root)):
-        ids = open_ids(root)
+    env, has_bd = bd_env(root)
+    if has_bd:
+        ids = open_ids(root, env)
         if ids is None:
             note("bd unreadable, so nothing was pruned this run")
             return

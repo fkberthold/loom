@@ -459,10 +459,8 @@ def run_session_start(payload, st):
         status.touch_marker(st)
     except OSError as e:
         _err(st.repo_key, "_dispatcher", "cannot write marker: %s" % e)
-    if (st.name == "guest" and st.guest.get("bd_mode") == "personal"
-            and os.environ.get("CLAUDE_ENV_FILE")):
-        line = "export BEADS_DIR=%s\n" % os.path.join(
-            log.loom_home(), "guests", st.repo_key, ".beads")
+    if state_mod.beads_dir(st) and os.environ.get("CLAUDE_ENV_FILE"):
+        line = "export BEADS_DIR=%s\n" % state_mod.beads_dir(st)
         try:
             with open(os.environ["CLAUDE_ENV_FILE"], "a") as f:
                 f.write(line)

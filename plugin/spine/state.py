@@ -95,6 +95,19 @@ def resolve(cwd):
     return State(name, repo.toplevel, repo.main_root, repo_key(repo.main_root), g)
 
 
+def beads_dir(st):
+    """The BEADS_DIR a personal-mode guest's bd reads, else None.
+
+    Loom keeps such a guest's database outside the repo, under
+    ~/.loom/guests/<repo key>/.beads. The dispatcher exports it for the
+    session, and checks that call bd pass it themselves."""
+    if (st.name == "guest" and st.guest.get("bd_mode") == "personal"
+            and st.repo_key):
+        home = os.environ.get("HOME") or os.path.expanduser("~")
+        return os.path.join(home, ".loom", "guests", st.repo_key, ".beads")
+    return None
+
+
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     target = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()

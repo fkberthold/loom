@@ -11,6 +11,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -280,6 +281,22 @@ class PruneTest(Base):
         self.assertIsNone(self.raw(".jsonl.1"))
 
 
+    def test_old_temp_files_are_swept(self):
+        old = self.base + ".jsonl.123.tmp"
+        new = self.base + ".jsonl.456.tmp"
+        other = os.path.join(self.events, "otherkey.jsonl.789.tmp")
+        for p in (old, new, other):
+            with open(p, "w") as f:
+                f.write("x\n")
+        two_days = time.time() - 2 * 86400
+        os.utime(old, (two_days, two_days))
+        os.utime(other, (two_days, two_days))
+        retention.prune(self.base, set())
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(new))
+        self.assertTrue(os.path.exists(other))
+
+
 class WatchTest(Base):
     def wline(self, date, sid, bindings):
         return {"kind": "rule", "time": date + "T10:00:00.000000Z",
@@ -474,6 +491,76 @@ class CheckTest(Base):
         with open(p) as f:
             self.assertEqual(json.load(f),
                              {"s-old": {"handoff-before-compact": 1}})
+
+
+class GuestTest(Base):
+    """A personal-mode guest keeps its bd database under ~/.loom/guests."""
+
+    fake_bd = CheckTest.fake_bd
+    run_check = CheckTest.run_check
+    seed = CheckTest.seed
+
+    def setUp(self):
+        super().setUp()
+        sys.path.insert(0, os.path.join(PLUGIN, "spine"))
+        import state
+        self.guest_dir = os.path.join(
+            self.home, ".loom", "guests",
+            state.repo_key(os.path.realpath(self.root)), ".beads")
+
+    def guest(self, mode):
+        os.makedirs(os.path.join(self.root, ".claude"), exist_ok=True)
+        with open(os.path.join(self.root, ".claude", "workflow.json"), "w") as f:
+            json.dump({"guest": {"active": True, "bd_mode": mode}}, f)
+
+    def test_personal_guest_bd_sees_its_database(self):
+        self.guest("personal")
+        os.makedirs(self.guest_dir)
+        self.seed()
+        seen = os.path.join(self.tmp.name, "beads-dir")
+        r = self.run_check("echo \"$BEADS_DIR\" > %s\n"
+                           "echo '[{\"id\": \"loom-7\", \"status\": \"open\"}]'"
+                           % seen)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        with open(seen) as f:
+            self.assertEqual(f.read().strip(), self.guest_dir)
+        sids = {x["session_id"] for x in self.read_log()}
+        self.assertIn("s-claim", sids)
+        self.assertNotIn("s-shut", sids)
+
+    def test_personal_guest_with_broken_bd_prunes_nothing(self):
+        self.guest("personal")
+        self.seed()
+        before = self.read_log()
+        r = self.run_check("exit 1")
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        self.assertEqual(self.read_log(), before)
+
+    def test_guest_with_an_unknown_mode_counts_as_bd(self):
+        self.guest("")
+        self.seed()
+        before = self.read_log()
+        self.run_check("exit 1")
+        self.assertEqual(self.read_log(), before)
+
+    def test_guest_with_bd_mode_none_prunes_by_days(self):
+        self.guest("none")
+        self.seed()
+        self.run_check("exit 1")
+        self.assertEqual(self.dates_left(), [day(n) for n in range(11, 41)])
+
+    def test_inherited_beads_dir_counts_as_bd(self):
+        self.seed()
+        before = self.read_log()
+        with mock.patch.dict(os.environ, {"BEADS_DIR": self.guest_dir}):
+            env = dict(os.environ)
+        bindir = self.fake_bd("exit 1")
+        env.update({"LOOM_REPO_ROOT": self.root, "LOOM_REPO_KEY": "rk",
+                    "PATH": bindir + os.pathsep + os.environ.get("PATH", "")})
+        subprocess.run([sys.executable, "-I", CHECK], input=b"{}",
+                       capture_output=True, env=env, cwd=self.tmp.name,
+                       timeout=30)
+        self.assertEqual(self.read_log(), before)
 
 
 if __name__ == "__main__":

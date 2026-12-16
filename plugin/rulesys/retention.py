@@ -247,6 +247,20 @@ def _append_sync(tmp, data):
         os.close(fd)
 
 
+def _sweep_temps(base, max_age_s=86400):
+    """Remove temp files a crashed run left beside BASE over a day ago."""
+    d, name = os.path.split(base)
+    cutoff = time.time() - max_age_s
+    try:
+        for e in os.scandir(d or "."):
+            if (e.name.startswith(name + ".") and e.name.endswith(".tmp")
+                    and e.is_file(follow_symlinks=False)
+                    and e.stat(follow_symlinks=False).st_mtime < cutoff):
+                os.unlink(e.path)
+    except OSError:
+        pass
+
+
 def prune(base, open_ids, keep_days=KEEP_DAYS, lock_wait_s=2.0):
     """Drop lines older than the newest KEEP_DAYS active days, except open work.
 
@@ -255,6 +269,7 @@ def prune(base, open_ids, keep_days=KEEP_DAYS, lock_wait_s=2.0):
     changed under the read, or an archive still lacks its index, nothing
     changes and skipped is True."""
     open_ids = set(open_ids or ())
+    _sweep_temps(base)
     cache = _load_cache(base)
     old = cache.get("files") if isinstance(cache.get("files"), dict) else {}
     files, built, missing = {}, False, False
