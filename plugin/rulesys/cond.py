@@ -127,7 +127,7 @@ def problems(tree, probes, fn_root):
             no("a pattern is {\"fact\": NAME, \"args\": [...]}")
             return
         name = p["fact"]
-        if name not in FACTS:
+        if not isinstance(name, str) or name not in FACTS:
             no("unknown fact: %s" % (name,))
             return
         args(p, "fact %s" % name, FACTS[name], under_now, negated)
@@ -312,7 +312,7 @@ def _negate(val, words):
             nouns = ["no %s" % _bare(p["since"][0]) for p in parts]
             return "%s happened since %s" % (_join(nouns),
                                              _past(parts[0]["since"][1]))
-        return _join([_sentence(c, words, True) for c in inner])
+        return "it isn't true that %s" % _sentence(val, words)
     if op == "all":
         return "it isn't true that %s" % _sentence(val, words)
     if op == "not":

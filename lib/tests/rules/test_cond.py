@@ -120,6 +120,27 @@ class CondTest(unittest.TestCase):
             "fires when an edit of a path matching a/*.md happened before "
             "any claim of B")
 
+    def test_explain_nested_negations_keep_their_meaning(self):
+        self.assertEqual(
+            cond.explain({"not": {"any": [{"not": now("closed", "B")},
+                                          now("claimed", "B")]}}),
+            "fires when it isn't true that (the call doesn't close B "
+            "or the call claims B)")
+        self.assertEqual(
+            cond.explain({"not": {"all": [now("closed", "B"),
+                                          now("claimed", "B")]}}),
+            "fires when it isn't true that the call closes B and "
+            "the call claims B")
+        self.assertEqual(
+            cond.explain({"not": {"any": [{"any": [now("closed", "B"),
+                                                   now("claimed", "B")]},
+                                          now("compacted")]}}),
+            "fires when it isn't true that ((the call closes B or "
+            "the call claims B) or the session compacts)")
+
+    def test_non_string_fact_name_refused(self):
+        self.assertTrue(cond.problems({"now": {"fact": ["x"]}}, {}, ROOT))
+
     def test_explain_has_no_semicolon_or_em_dash(self):
         text = cond.explain(MEMORY_CLOSE_TREE, {"hub_up": "the hub is up"})
         self.assertNotIn(";", text)
