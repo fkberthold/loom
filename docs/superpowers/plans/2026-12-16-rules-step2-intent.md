@@ -461,7 +461,7 @@ def test_memory_page_unchanged_by_side_fact_section(self):
 
 - [ ] **Step 2: Run and see them fail.** `bash lib/tests/rules-unit.test.sh test_generate.py && bash lib/tests/rules-generated.test.sh`. Expected: `intent-rules.md is stale`.
 
-- [ ] **Step 3: Implement** the side-fact section. Run `python3 -I plugin/rulesys/generate.py --write intent`. In `intent-record.md`, replace the hand-written deny line at lines 293 to 295 with a link to [`delta-answered-before-plan`](intent-rules.md#delta-answered-before-plan). That line has drifted from `plugin/checks/15-intent-delta-first.py:58-63`.
+- [ ] **Step 3: Implement** the side-fact section. Run `python3 -I plugin/rulesys/generate.py --write intent`. In `intent-record.md`, replace the hand-written deny line at lines 293 to 295 with a link to `delta-answered-before-plan` (the link target is `intent-rules.md#delta-answered-before-plan`). That line has drifted from `plugin/checks/15-intent-delta-first.py:58-63`.
 
 - [ ] **Step 4: Run the whole gate once.** `script/test`. Expected: the closing summary lists no failed files. Then `pgrep -fa bd-post-rewrite` prints nothing.
 
