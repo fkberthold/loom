@@ -426,8 +426,8 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
                       "old": (outcomes.get(rep) or "not-run") if rep
                       else None})
         oblige = rec.get("duty") == "oblige" and rec.get("level") == "block"
-        if oblige and auto:
-            # Log the missed duty and let the compaction run.
+        if auto and rec.get("level") == "block":
+            # Any duty: log what the rule would hold and let it run.
             if d.fired is True:
                 lines[-1]["auto_skipped"] = True
             continue

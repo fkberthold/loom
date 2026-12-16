@@ -316,10 +316,11 @@ def run_tool_event(event, payload, st):
         if outcome == "deny":
             deny_line, deny_name = line, rid
     if event == "PreCompact":
-        # Plain checks only listen here. Only an enforced oblige rule can
-        # hold a compaction, and the engine never holds an auto one.
+        # Plain checks only listen here. Only an enforced rule can hold a
+        # compaction, and only a manual one. Auto compaction is never held,
+        # whatever the engine returns.
         deny_line = deny_name = None
-        if verdict.block:
+        if verdict.block and payload.get("trigger") == "manual":
             rid, line = verdict.block
             _safe_log(st.repo_key, dict(base, kind="check", check=rid,
                                         outcome="deny", ms=0,

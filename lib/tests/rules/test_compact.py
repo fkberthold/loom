@@ -297,6 +297,45 @@ class EnforceMode(Base):
         self.assertEqual([self.compact("manual") for _ in range(3)],
                          [2, 2, 0])
 
+    def use_forbid(self):
+        """A forbid record at compact beside the oblige one, enforced."""
+        with open(os.path.join(self.rules_dir, "forbid.json"), "w") as f:
+            json.dump({"area": "fixture", "title": "Fixture", "rules": [{
+                "id": "fixture-forbid-compact",
+                "statement": "A fixture forbids compaction.",
+                "duty": "forbid", "level": "block", "mode": "enforce",
+                "boundary": [{"at": "compact", "tool": None, "match": None}],
+                "condition": {"not": {"exists": {"fact": "edited",
+                                                 "args": ["_"]}}},
+                "route": "ROUTE-TEXT.", "pointer": "POINTER-TEXT",
+                "why": "A fixture.", "portable": True,
+                "requirements": ["loom-REQ-66"],
+                "messages": {"main": "No compacting. {route} {pointer}."}}]},
+                f)
+
+    def test_enforced_forbid_at_compact_never_blocks_auto(self):
+        self.use_record("watch")
+        self.use_forbid()
+        rc = self.compact("auto")
+        self.assertEqual((rc, self.out, self.err), (0, "", ""))
+        line = [x for x in watch.read(self.base())
+                if x.get("rule") == "fixture-forbid-compact"][-1]
+        self.assertIs(line["fired"], True)
+        self.assertIs(line.get("auto_skipped"), True)
+        # The same record still holds a manual compaction.
+        self.assertEqual(self.compact("manual"), 2)
+        self.assertIn("No compacting.", self.err)
+
+    def test_dispatch_never_blocks_auto_whatever_the_engine_says(self):
+        v = engine.Verdict(block=("fake-rule", "FAKE-BLOCK"))
+        with mock.patch.object(engine, "run", return_value=v):
+            for trigger in ("auto", None, "other"):
+                rc = self.compact(trigger)
+                self.assertEqual((rc, self.out, self.err), (0, "", ""),
+                                 trigger)
+            self.assertEqual(self.compact("manual"), 2)
+            self.assertIn("FAKE-BLOCK", self.err)
+
     def test_missing_trigger_never_blocks(self):
         rc = self.run_dispatch("PreCompact", {
             "hook_event_name": "PreCompact", "session_id": SID,
