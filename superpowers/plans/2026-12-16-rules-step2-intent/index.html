@@ -1,0 +1,5535 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Workflow infrastructure for Claude Code — beads + MemPalace + superpowers + beadpowers woven into one disciplined developer workflow.">
+      
+      
+      
+        <link rel="canonical" href="https://fkberthold.github.io/loom/superpowers/plans/2026-12-16-rules-step2-intent/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Rules Step 2, Intent Area Implementation Plan - loom</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#rules-step-2-intent-area-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="loom" class="md-header__button md-logo" aria-label="loom" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            loom
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Rules Step 2, Intent Area Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/fkberthold/loom" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fkberthold/loom
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../tutorials/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../how-to/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  How-to
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../explanation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Explanation
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="loom" class="md-nav__button md-logo" aria-label="loom" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    loom
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/fkberthold/loom" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fkberthold/loom
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../tutorials/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/bug-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bug walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/feature-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/design-cycle-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design-cycle walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../how-to/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install loom
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/open-a-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open a session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/open-a-design-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open a design cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/claim-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim a bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/run-dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run the dispatch-middle pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/finish-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finish a bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/stop-a-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stop a session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/bypass-workflow-ceremony/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bypass workflow ceremony
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/guest-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use guest mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/where-to-update-what/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where to update what
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/scaffold-managed-project-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scaffold a managed project's docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/author-project-constitution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Author a project constitution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/adopt-a-brownfield-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adopt a brownfield project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/contribute-upstream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribute a fix upstream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/recover-from-dispatch-crash/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recover from a dispatch crash
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/resync-managed-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resync a managed project's conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_18" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../how-to/common-scenarios/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common scenarios
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_18" id="__nav_3_18_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_18_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_18">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Common scenarios
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/new-bug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    New bug
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/parallel-bugs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parallel bugs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/exploratory-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exploratory work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/find-prior-art/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find prior art
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/debug-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/tweak-a-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tweak a hook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/add-path-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a path-scoped rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/installed-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installed files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/skills/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/audit-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    audit-project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/bead-lifecycle-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bead-lifecycle-shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/bugfix-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bugfix-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/cleanup-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cleanup-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/create-beads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    create-beads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-a-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    design-a-cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dispatch-middle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/docs-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/docs-scaffold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs-scaffold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/explore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    explore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/feature-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    feature-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-adopt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-adopt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-mine-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-mine-history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/refactor-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    refactor-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/research-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    research-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/session-startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-startup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/all-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All skills (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/slash-commands/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Slash commands
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Slash commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/audit-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /audit-project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/bugfix-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /bugfix-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/check-loom-upstream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /check-loom-upstream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/check-upstream-prs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /check-upstream-prs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/cleanup-orphans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /cleanup-orphans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-a-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    design-a-cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dispatch-middle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/docs-scaffold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /docs-scaffold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/explore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    explore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /lineage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-mine-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-mine-history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/loom-upstream-gc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /loom-upstream-gc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/research-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /research-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/working-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /working-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/wrap-up/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /wrap-up
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/all-commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All commands (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/subagents/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Subagents
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Subagents
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/bug-family-researcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bug-family-researcher
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/drawer-author/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    drawer-author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/kg-relationship-extractor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kg-relationship-extractor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/project-onboarder/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    project-onboarder
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/all-subagents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All subagents (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/hooks/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_6" id="__nav_4_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hooks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-remember-guest-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd-remember-guest-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/post-rewrite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    post-rewrite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/pre-push-mkdocs-strict/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pre-push-mkdocs-strict
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/all-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All hooks (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_7" id="__nav_4_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spine guard checks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Spine guard checks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/askuserquestion-option-cap-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    askuserquestion-option-cap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/constitution-enforce-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    constitution-enforce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/context-budget-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    context-budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cwd-drift-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cwd-drift-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/edit-write-pwd-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    edit-write-pwd-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/git-push-bd-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    git-push-bd-sync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/main-checkout-edit-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    main-checkout-edit-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/pytest-tempdir-prune/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pytest-tempdir-prune
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-primer-slices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd primer slices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_9" id="__nav_4_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helper scripts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Helper scripts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/helper-scripts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helper scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-claim-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-claim-provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-print-deploy-hint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-print-deploy-hint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-rebase-worktree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-rebase-worktree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-worktree-python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-worktree-python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_10" id="__nav_4_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Templates & conventions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Templates & conventions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-doc-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design-doc template
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/project-constitution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project constitution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/script-convention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    script/ convention
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/path-scoped-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path-scoped rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-loom-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream:loom label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/docs-scaffold-fixme/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DOCS-SCAFFOLD-FIXME sentinels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/convention-drift-detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downstream convention-drift detector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_11" id="__nav_4_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schemas & internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Schemas & internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/workflow-json/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    workflow.json schema
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/project-invariants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project invariants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-state-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd-state integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-env-vars/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loom env vars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/decision-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_12" id="__nav_4_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External tools & Claude Code harness
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    External tools & Claude Code harness
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/mempalace-mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MemPalace MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/claude-code-hook-layering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code hook layering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/claude-code-hook-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code hook semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../explanation/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Explanation
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Explanation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/mental-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mental model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/recipe-family/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipe family
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/workflow-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/gate-dont-advise/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gate, don't advise
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/claim-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-checks-carry-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which checks carry rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-format-rules-enforcement-surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The format rule's enforcement surface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        File map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="File map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-shared-intent-helpers-and-side-fact-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Shared intent helpers and side-fact providers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-side-facts-in-the-grammar-the-fact-layer-and-the-engine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Side facts in the grammar, the fact layer and the engine
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-the-intent-records-their-rulebook-and-the-message-move" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: The intent records, their rulebook and the message move
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-the-presentation-format-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: The presentation-format rule
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-the-generated-intent-page-and-its-gates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: The generated intent page and its gates
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#out-of-this-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Out of this plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/fkberthold/loom/edit/main/docs/superpowers/plans/2026-12-16-rules-step2-intent.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="rules-step-2-intent-area-implementation-plan">Rules Step 2, Intent Area Implementation Plan<a class="headerlink" href="#rules-step-2-intent-area-implementation-plan" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Move the intent area's three non-guard checks (15, 16 and 20) into watch-mode rule records, add the requirement presentation-format rule as a watch-mode <code>forbid</code> record, and generate the intent reference page.</p>
+<p><strong>Architecture:</strong> Five records replace the decision logic of checks 15, 16 and 20, and a sixth carries the new format rule. Their conditions need values the step-1 vocabulary can't carry into a message, such as a spec path or a list of ids. So this plan adds <strong>side facts</strong>: facts known only for the current call, read from the payload or the requirements record by stdlib providers in <code>plugin/intent/rulefacts.py</code>. Every record ships <code>mode: watch</code>. The old checks keep deciding, and their text now renders from the records byte for byte.</p>
+<p><strong>Tech Stack:</strong> Python 3 stdlib only. bash runners under <code>lib/tests/</code>, wired into <code>script/test</code>. <code>yq</code> v4 reads the requirements record, as <code>plugin/intent/record.py</code> already does.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-15-rules-system-design.md</code>, migration step 2 for the intent area only, plus the presentation-format rule from migration step 4's paragraph (spec lines 151 to 160). Read it with the step-1 plan, <code>docs/superpowers/plans/2026-12-16-rules-core-step1.md</code>, whose interfaces this plan reuses.</p>
+<h2 id="global-constraints">Global Constraints<a class="headerlink" href="#global-constraints" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Claude Code installs only <code>plugin/</code>. Test every runtime path from a plugin-only copy, as <code>InstalledLayoutTest</code> in <code>lib/tests/rules/test_memory_records.py:776</code> does.</li>
+<li>Nothing under <code>plugin/</code> imports from <code>hooks/</code>, <code>lib/</code> or <code>scripts/</code>. <code>plugin/</code> is stdlib-only Python.</li>
+<li>Tests never touch live <code>~/.loom</code> or <code>.git/loom</code>. A runner sources <code>lib/tests/live-state-guard.sh</code>, then exports a temp <code>HOME</code>, because <code>ruleset.load_area</code> writes its cache under <code>$HOME/.loom/cache/rules</code> (<code>plugin/rulesys/ruleset.py:285</code>).</li>
+<li>Never read or name the requirements record path (<code>.claude/</code> plus <code>requirements.yaml</code>) in any Bash command. A guard locks the session. Python test fixtures may build a temp record. Read REQ texts from <code>.claude/rules/requirements.md</code>.</li>
+<li>Every record ships <code>mode: watch</code> (loom-REQ-68@1: "When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces.").</li>
+<li>Every block carries the record's route or pointer and the <code>with_footer()</code> bead line (loom-REQ-64@1: "When a LOOM WORKFLOW check blocks an action, the LOOM WORKFLOW shall tell the agent how to do what it was trying to do or where to read the rules, and how to file a bead if it believes the block is wrong.").</li>
+<li>Each check's output stays byte-identical to main. Main is <code>0fdd6bb</code> or later.</li>
+<li>A side fact's bindings carry ids, paths, counts and fixed phrases only. Never file content, question text or prompt text. Watch lines log bindings (<code>plugin/rulesys/engine.py:428-433</code>).</li>
+<li>The out-of-scope checks stay untouched: <code>05-loom-state-guard</code>, <code>05-loom-state-restore*</code>, <code>05-record-owner-reply</code>, <code>10-intent-apply-gate</code>, and <code>plugin/intent/gate.py</code>.</li>
+<li>Prose in docs, records and messages: no em dashes, no semicolons, contractions, sentences of 25 words or fewer.</li>
+<li>Run one suite per repo at a time. Commit messages carry no <code>Co-Authored-By</code> or <code>Claude-Session</code> trailer.</li>
+</ul>
+<h2 id="which-checks-carry-rules">Which checks carry rules<a class="headerlink" href="#which-checks-carry-rules" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>15-intent-delta-first</strong> carries two rules. One refuses <code>superpowers:writing-plans</code> while delta ids are unanswered. The other refuses it while the record can't be read (fail closed, <code>plugin/checks/15-intent-delta-first.py:37-43</code>). Two <code>forbid</code> records, both replacing <code>intent-delta-first</code>, compared per check as step 1 does for check 32.</li>
+<li><strong>16-askuserquestion-option-cap</strong> carries one rule, the two-option cap. One <code>forbid</code> record. It belongs to the ask contract more than to intent. It lands here because the brief scopes it to this area.</li>
+<li><strong>20-intent-candidates</strong> carries two rules, the session-id line and the waiting-candidates line. Two <code>perform</code> records at session start, <code>level: context</code>, with <code>replaces: "intent-candidates"</code> so watch lines show the old outcome beside them.</li>
+</ul>
+<h2 id="the-format-rules-enforcement-surface">The format rule's enforcement surface<a class="headerlink" href="#the-format-rules-enforcement-surface" title="Permanent link">&para;</a></h2>
+<p><strong>Chosen: PreToolUse on Write, Edit and MultiEdit under <code>docs/superpowers/specs/*.md</code>, firing only when the call changes the <code>## Requirements delta</code> section.</strong></p>
+<p>The format exists so Frank can decide each item from what it says. The delta section is what he reads before the yes/no (<code>plugin/rules/sections/15-intent-capture.md</code>, The Requirements delta). So the rule has to fire before he reads it. The 15-intent-delta-first gate fires at <code>superpowers:writing-plans</code>, after the yes/no is taken, which is too late to protect the decision. Firing only on a changed delta keeps legacy specs editable. The 2026-12-15 spec's own delta doesn't use the settled item format, and it must not block unrelated edits.</p>
+<h2 id="review-focus">Review Focus<a class="headerlink" href="#review-focus" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>A legacy spec edited outside its delta.</strong> The 2026-12-15 spec fails the new format. An edit to another section must not fire. Pinned in Task 4.</li>
+<li><strong>A hung or missing <code>yq</code>.</strong> A hung one must leave the call on time with the old check's answer, the side fact reading unknown. A missing one makes check 15 deny, and <code>delta-needs-readable-record</code> must fire too, so they agree. Pinned in Tasks 2 and 3.</li>
+<li><strong>Content in a payload.</strong> A Write's body and an AskUserQuestion's question text must reach no watch line. Pinned in Tasks 3 and 4.</li>
+<li><strong>A guest repo with a record.</strong> Check 20 stays silent there (<code>plugin/checks/20-intent-candidates.py:29</code>), so both session-start records must read False. Pinned in Task 3.</li>
+<li><strong>A broken <code>plugin/rules/intent.json</code> in an install.</strong> Check 16 must fail open, check 20 must stay silent, and check 15 must still pass every other skill before it imports anything. Pinned in Task 3.</li>
+</ol>
+<hr />
+<h2 id="file-map">File map<a class="headerlink" href="#file-map" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plugin/intent/rulefacts.py</code></td>
+<td>Side-fact providers for the intent records. Loads its siblings by path.</td>
+</tr>
+<tr>
+<td><code>plugin/intent/rulebook.py</code></td>
+<td><code>text(rule_id, key, **kw)</code> over <code>plugin/rules/intent.json</code>.</td>
+</tr>
+<tr>
+<td><code>plugin/intent/delta.py</code></td>
+<td>Gains <code>MAX_IDS</code>, <code>summary</code>, <code>error_line</code>, <code>section</code>.</td>
+</tr>
+<tr>
+<td><code>plugin/intent/candidates.py</code></td>
+<td>Gains <code>names_shown</code>. <code>message</code> renders through the rulebook.</td>
+</tr>
+<tr>
+<td><code>plugin/rules/intent.json</code></td>
+<td>The six intent records.</td>
+</tr>
+<tr>
+<td><code>plugin/rulesys/cond.py</code></td>
+<td>Side facts in <code>FACTS</code>, <code>PHRASES</code>, <code>NOW_ONLY</code>.</td>
+</tr>
+<tr>
+<td><code>plugin/rulesys/facts.py</code></td>
+<td><code>SIDE_FACTS</code>, <code>side_provider</code>, <code>FactBase.side</code>, <code>FactBase.unknown</code>.</td>
+</tr>
+<tr>
+<td><code>plugin/rulesys/engine.py</code></td>
+<td><code>state</code> through <code>Ctx</code>, <code>run</code> and the fact base. Unknown side facts.</td>
+</tr>
+<tr>
+<td><code>plugin/rulesys/generate.py</code></td>
+<td>A side-fact list on each page.</td>
+</tr>
+<tr>
+<td><code>plugin/spine/dispatch.py</code></td>
+<td><code>_rules</code> passes <code>state=st.name</code>.</td>
+</tr>
+<tr>
+<td><code>plugin/checks/15-…</code>, <code>16-…</code>, <code>20-…</code></td>
+<td>Text from the records. Decisions unchanged.</td>
+</tr>
+<tr>
+<td><code>lib/tests/rules/emitscan.py</code></td>
+<td>The emit scan, moved out of <code>test_memory_records.py</code> and parametrized.</td>
+</tr>
+<tr>
+<td><code>lib/tests/rules/test_side_facts.py</code>, <code>test_intent_records.py</code>, <code>test_delta_format.py</code></td>
+<td>Unit tests.</td>
+</tr>
+<tr>
+<td><code>lib/tests/intent/test_rulefacts.py</code></td>
+<td>Provider tests.</td>
+</tr>
+<tr>
+<td><code>docs/reference/intent-rules.md</code></td>
+<td>Generated page.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h3 id="task-1-shared-intent-helpers-and-side-fact-providers">Task 1: Shared intent helpers and side-fact providers<a class="headerlink" href="#task-1-shared-intent-helpers-and-side-fact-providers" title="Permanent link">&para;</a></h3>
+<p>Supports loom-REQ-60@1: "When a brainstorm's design doc is approved, the LOOM WORKFLOW shall bring its Requirements delta to the owner for the yes/no before any plan is written."</p>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/rulefacts.py</code>, <code>lib/tests/intent/test_rulefacts.py</code>
+- Modify: <code>plugin/intent/delta.py</code>, <code>plugin/intent/candidates.py</code>, <code>plugin/checks/15-intent-delta-first.py:25,38-42,56-63</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>delta.spec_for</code>, <code>delta.delta_ids</code>, <code>delta.unanswered</code>, <code>candidates.waiting</code>, <code>record.load_path</code>, <code>record.RecordError</code>.
+- Produces:
+  - <code>delta.MAX_IDS = 10</code>, moved from the check.
+  - <code>delta.summary(missing: list, cap: int = MAX_IDS) -&gt; str</code>, the check's <code>shown</code> text: the first <code>cap</code> ids joined by <code>,</code>, plus <code>and &lt;k&gt; more</code> when cut.
+  - <code>delta.error_line(e: Exception) -&gt; str</code>, which is <code>(str(e).splitlines() or ["unknown error"])[0][:150]</code>.
+  - <code>delta.section(spec_text: str) -&gt; str</code>, the public name for <code>_section</code>.
+  - <code>candidates.names_shown(ids: list, terms: list, cap: int = 10) -&gt; str</code>, the joined names <code>message</code> shows, or <code>""</code> when none wait.
+  - <code>rulefacts.WRITING_PLANS = "superpowers:writing-plans"</code>, <code>rulefacts.ASK_CAP = 2</code>.
+  - <code>rulefacts.load_record(root: str, memo: dict) -&gt; tuple[str, object]</code>, one of <code>("absent", None)</code>, <code>("error", line)</code> or <code>("ok", rec)</code>. A missing file, a missing root or a non-mapping is <code>absent</code>. Memoised under <code>memo["record"]</code>.
+  - Each provider is <code>fn(payload: dict, root: str, state: str | None, memo: dict) -&gt; list[tuple[str, ...]]</code>. Every value is a <code>str</code>. A provider may raise, which reads as unknown (Task 2).
+    - <code>delta_unanswered</code> gives <code>[(spec_rel, summary)]</code> under exactly check 15's conditions.
+    - <code>record_unreadable</code> gives <code>[(error_line,)]</code> for a writing-plans call whose record exists and fails to load.
+    - <code>options_over_cap</code> gives <code>[(str(most), str(ASK_CAP))]</code> under exactly check 16's conditions.
+    - <code>capture_session</code> gives <code>[(session_id,)]</code> under check 20's conditions: SessionStart, <code>state == "adopted"</code>, root set, record <code>ok</code>, a non-empty string <code>session_id</code>.
+    - <code>candidates_waiting</code> gives <code>[(names_shown,)]</code> under the same conditions when <code>names_shown</code> isn't empty. It doesn't need a session id.</p>
+<p><code>rulefacts.py</code> loads <code>delta</code>, <code>record</code> and <code>candidates</code> with <code>importlib.util.spec_from_file_location</code> under names like <code>loom_intent_delta</code>. It never puts <code>plugin/intent</code> on <code>sys.path</code>, since it runs inside the dispatcher, where that folder's <code>generate</code> and <code>check</code> would shadow other names.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests</strong> in <code>lib/tests/intent/test_rulefacts.py</code>. Each builds a temp root with a fixture record and spec, as <code>lib/tests/intent/test_delta_first.py:94</code> does.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_delta_unanswered_matches_check_15_text</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">root</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">repo</span><span class="p">(</span><span class="n">rec</span><span class="p">((</span><span class="s2">"demo-REQ-47"</span><span class="p">,</span> <span class="s2">"proposed"</span><span class="p">)))</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">delta_unanswered</span><span class="p">(</span><span class="n">skill_payload</span><span class="p">(),</span> <span class="n">root</span><span class="p">,</span> <span class="s2">"adopted"</span><span class="p">,</span> <span class="p">{}),</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                     <span class="p">[(</span><span class="s2">"docs/superpowers/specs/2026-12-03-x-design.md"</span><span class="p">,</span> <span class="s2">"demo-REQ-47, demo-REQ-48"</span><span class="p">)])</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_delta_unanswered_quiet_for_other_skill</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>     <span class="c1"># []</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_delta_unanswered_quiet_without_record</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>      <span class="c1"># []</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_record_unreadable_gives_the_check_line</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>          <span class="c1"># bad YAML</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">record_unreadable</span><span class="p">(</span><span class="n">skill_payload</span><span class="p">(),</span> <span class="n">root</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{})[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">][:</span><span class="mi">30</span><span class="p">],</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>                     <span class="s2">"can't read the record: "</span><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_record_loaded_once_per_memo</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>                 <span class="c1"># mock record.load_path, two providers, one call</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_options_over_cap</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">options_over_cap</span><span class="p">(</span><span class="n">ask</span><span class="p">([</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">]),</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">{}),</span> <span class="p">[(</span><span class="s2">"3"</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">)])</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_two_questions_of_two_pass</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>                   <span class="c1"># []</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_ask_cap_equals_check_16_cap</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>                 <span class="c1"># ast-read CAP from plugin/checks/16-…py</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_capture_session_needs_adopted</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>               <span class="c1"># state "guest" gives []</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_candidates_waiting_lists_names</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">candidates_waiting</span><span class="p">(</span><span class="n">start</span><span class="p">(</span><span class="s2">"s1"</span><span class="p">),</span> <span class="n">root</span><span class="p">,</span> <span class="s2">"adopted"</span><span class="p">,</span> <span class="p">{}),</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>                     <span class="p">[(</span><span class="s2">"demo-REQ-2 and the term FOO"</span><span class="p">,)])</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_summary_caps_at_ten</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">delta</span><span class="o">.</span><span class="n">summary</span><span class="p">([</span><span class="s2">"a</span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">12</span><span class="p">)]),</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                     <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"a</span><span class="si">%d</span><span class="s2">"</span> <span class="o">%</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span> <span class="o">+</span> <span class="s2">" and 2 more"</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>
+<p>[ ] <strong>Step 2: Run and see them fail.</strong> <code>bash lib/tests/intent-unit.test.sh</code>. Expected: <code>No such file</code> for <code>rulefacts.py</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 3: Implement</strong> the helpers and providers. Check 15 now calls <code>delta.summary</code>, <code>delta.error_line</code> and <code>delta.MAX_IDS</code>. <code>candidates.message</code> calls <code>names_shown</code>. Neither check's output changes.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 4: Run and see them pass.</strong> <code>bash lib/tests/intent-unit.test.sh</code>. Expected: <code>OK</code>, with <code>test_delta_first.py</code> and <code>test_candidates.py</code> unchanged and green.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 5: Commit.</strong> <code>git add plugin/intent lib/tests/intent plugin/checks/15-intent-delta-first.py &amp;&amp; git commit -m "Add side-fact providers for the intent checks"</code></p>
+</li>
+</ul>
+<hr />
+<h3 id="task-2-side-facts-in-the-grammar-the-fact-layer-and-the-engine">Task 2: Side facts in the grammar, the fact layer and the engine<a class="headerlink" href="#task-2-side-facts-in-the-grammar-the-fact-layer-and-the-engine" title="Permanent link">&para;</a></h3>
+<p>Supports loom-REQ-65@1: "The LOOM WORKFLOW shall generate every statement of a rule from that rule's single record." A side fact binds the values a message names, so the record can render the whole message itself.</p>
+<p>The spec's side sources (spec line 107) are read only when a rule asks, and cached. Probes and the <code>fn</code> hatch return a bare bool (<code>plugin/rulesys/probes.py:23</code>, <code>plugin/rulesys/engine.py:293-301</code>), so neither can fill <code>{Spec}</code> or <code>{Missing}</code>. A side fact can, through the <code>now</code> binding the engine already renders from (<code>engine.py:445</code>).</p>
+<p><strong>Files:</strong>
+- Create: <code>lib/tests/rules/test_side_facts.py</code>
+- Modify: <code>plugin/rulesys/cond.py</code>, <code>plugin/rulesys/facts.py</code>, <code>plugin/rulesys/engine.py</code>, <code>plugin/spine/dispatch.py:235-250</code>, <code>lib/tests/rules/test_dispatch_rules.py</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: the Task 1 providers.
+- Produces:
+  - <code>cond.FACTS</code> gains <code>delta_unanswered 2</code>, <code>record_unreadable 1</code>, <code>options_over_cap 2</code>, <code>capture_session 1</code>, <code>candidates_waiting 1</code>.
+  - <code>cond.PHRASES</code> gains, in order call, negated, noun, past:
+    - <code>delta_unanswered</code>: "the design's Requirements delta has items the record hasn't answered", "every item in the design's Requirements delta is answered", "unanswered delta", "the delta was unanswered"
+    - <code>record_unreadable</code>: "the requirements record can't be read", "the requirements record reads", "unreadable record", "the record was unreadable"
+    - <code>options_over_cap</code>: "a question carries more authored options than the cap", "no question carries more authored options than the cap", "over-cap question", "a question went over the cap"
+    - <code>capture_session</code>: "the session starts in an Adopted repo with a readable record", "the session isn't capturing intent", "capture session start", "capture started"
+    - <code>candidates_waiting</code>: "the record holds candidates waiting for the owner's yes or no", "no candidates are waiting", "waiting candidates", "candidates were waiting"
+  - <code>cond.NOW_ONLY: frozenset[str]</code>, those five names. <code>cond.problems</code> refuses one outside <code>now</code> with <code>"fact &lt;name&gt; is known only for the current call, so it goes under now"</code>.
+  - <code>cond.side_facts_used(tree) -&gt; list[str]</code>, in order, without repeats.
+  - <code>facts.SIDE_FACTS: dict[str, str]</code>, name to <code>"plugin/intent/rulefacts.py:&lt;name&gt;"</code>. Its keys equal <code>cond.NOW_ONLY</code>.
+  - <code>facts.SIDE_LIMIT_S = 1.5</code>
+  - <code>facts.side_provider(name: str) -&gt; callable</code>, loading <code>rulefacts.py</code> by path under <code>ruleset.PLUGIN</code> via <code>cond.plugin_file</code>, once per process.
+  - <code>facts.FactBase(events, payload, root, transcript=None, deadline=None, state=None)</code>.
+  - <code>FactBase.side(name: str) -&gt; list[tuple] | None</code>. It runs the provider in a daemon thread joined for <code>SIDE_LIMIT_S</code>. An overrun, a raise or a non-list reads <code>None</code>. One call per name per <code>FactBase</code>, sharing one <code>memo</code> dict across providers.
+  - <code>FactBase.unknown(name: str) -&gt; bool</code>, true when <code>side(name)</code> gave <code>None</code>.
+  - <code>FactBase.now</code> matches a side fact's rows from <code>side()</code>. <code>occurrences</code> gives <code>[]</code> and <code>holds</code> gives <code>False</code> for one.
+  - <code>engine.Ctx</code> gains <code>state: str = ""</code>. <code>engine.run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None, state=None)</code> passes it to the fact base.
+  - <code>_Eval.fact</code> for <code>now</code> returns <code>None</code> when <code>fb.unknown(pattern["fact"])</code>.
+  - <code>dispatch._rules</code> passes <code>state=st.name</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests.</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># test_side_facts.py</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_now_only_fact_refused_under_since</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">tree</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"since"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"fact"</span><span class="p">:</span> <span class="s2">"record_unreadable"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"E"</span><span class="p">]},</span> <span class="p">{</span><span class="s2">"fact"</span><span class="p">:</span> <span class="s2">"compacted"</span><span class="p">}]}</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertIn</span><span class="p">(</span><span class="s2">"fact record_unreadable is known only for the current call, so it goes under now"</span><span class="p">,</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>                  <span class="n">cond</span><span class="o">.</span><span class="n">problems</span><span class="p">(</span><span class="n">tree</span><span class="p">,</span> <span class="p">{},</span> <span class="n">PLUGIN</span><span class="p">))</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_side_fact_binds_values</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">fake</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">payload</span><span class="p">,</span> <span class="n">root</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">memo</span><span class="p">:</span> <span class="p">[(</span><span class="s2">"3"</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">)]</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="k">with</span> <span class="n">mock</span><span class="o">.</span><span class="n">patch</span><span class="o">.</span><span class="n">object</span><span class="p">(</span><span class="n">facts</span><span class="p">,</span> <span class="s2">"side_provider"</span><span class="p">,</span> <span class="n">return_value</span><span class="o">=</span><span class="n">fake</span><span class="p">):</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>        <span class="n">fb</span> <span class="o">=</span> <span class="n">facts</span><span class="o">.</span><span class="n">FactBase</span><span class="p">([],</span> <span class="n">ASK</span><span class="p">,</span> <span class="s2">"/r"</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">fb</span><span class="o">.</span><span class="n">now</span><span class="p">({</span><span class="s2">"fact"</span><span class="p">:</span> <span class="s2">"options_over_cap"</span><span class="p">,</span> <span class="s2">"args"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Most"</span><span class="p">,</span> <span class="s2">"Cap"</span><span class="p">]},</span> <span class="p">{}),</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>                         <span class="p">[{</span><span class="s2">"Most"</span><span class="p">:</span> <span class="s2">"3"</span><span class="p">,</span> <span class="s2">"Cap"</span><span class="p">:</span> <span class="s2">"2"</span><span class="p">}])</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_provider_called_once_per_fact_base</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_raising_provider_reads_unknown</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>           <span class="c1"># evaluate(...).fired is None</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_hung_provider_is_unknown_within_limit</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>    <span class="c1"># sleeps 5 s, evaluate returns in under 2 s</span>
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_state_reaches_the_provider</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>           <span class="c1"># FactBase(state="adopted")</span>
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_side_facts_table_matches_now_only</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">facts</span><span class="o">.</span><span class="n">SIDE_FACTS</span><span class="p">),</span> <span class="nb">set</span><span class="p">(</span><span class="n">cond</span><span class="o">.</span><span class="n">NOW_ONLY</span><span class="p">))</span>
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_every_side_provider_exists</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>           <span class="c1"># ast parse of rulefacts.py</span>
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_side_fact_resolves_from_a_plugin_only_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>    <span class="c1"># copy plugin/ alone, run python3 -I -c from the copy, call FactBase.now on an AskUserQuestion</span>
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>    <span class="c1"># payload with three options, expect [{'Most': '3', 'Cap': '2'}] and facts.__file__ under the copy</span>
+<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>
+<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="c1"># test_dispatch_rules.py</span>
+<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_engine_gets_repo_state</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>    <span class="c1"># spy like test_engine_gets_each_check_start</span>
+<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">seen</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span> <span class="s2">"adopted"</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li>
+<p>[ ] <strong>Step 2: Run and see them fail.</strong> <code>bash lib/tests/rules-unit.test.sh test_side_facts.py</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 3: Implement.</strong> <code>side_provider</code> never imports by package name. The dispatcher change is one keyword argument.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 4: Run and see them pass.</strong> <code>bash lib/tests/rules-unit.test.sh &amp;&amp; bash lib/tests/spine-unit.test.sh &amp;&amp; bash lib/tests/spine-dispatch.test.sh &amp;&amp; bash lib/tests/spine-latency.test.sh</code>. Expected: all pass, latency inside its existing bound.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 5: Commit.</strong> <code>git commit -m "Add side facts that bind values from the current call"</code></p>
+</li>
+</ul>
+<hr />
+<h3 id="task-3-the-intent-records-their-rulebook-and-the-message-move">Task 3: The intent records, their rulebook and the message move<a class="headerlink" href="#task-3-the-intent-records-their-rulebook-and-the-message-move" title="Permanent link">&para;</a></h3>
+<p>Implements loom-REQ-65@1 (quoted in Task 2) for checks 15, 16 and 20, under loom-REQ-68@1 (quoted in Global Constraints). The checks keep every decision. Only their wording moves to the records.</p>
+<p><strong>Files:</strong>
+- Create: <code>plugin/rules/intent.json</code>, <code>plugin/intent/rulebook.py</code>, <code>lib/tests/rules/emitscan.py</code>, <code>lib/tests/rules/test_intent_records.py</code>
+- Modify: <code>plugin/checks/15-intent-delta-first.py</code>, <code>plugin/checks/16-askuserquestion-option-cap.py</code>, <code>plugin/intent/candidates.py</code>, <code>lib/tests/rules/test_memory_records.py</code> (import the scan from <code>emitscan</code>), <code>lib/tests/intent-unit.test.sh</code> and <code>lib/tests/askuserquestion-option-cap.test.sh</code> (export a temp <code>HOME</code>)</p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>ruleset.load_area</code>, <code>ruleset.render</code>, <code>engine.evaluate</code>, <code>engine.run(..., state=)</code>, <code>facts.FactBase(..., state=)</code> and the side facts from Tasks 1 and 2.
+- Produces:
+  - <code>plugin/intent/rulebook.py</code>: <code>INTENT_JSON</code>, <code>RECORDS: dict[str, dict]</code>, <code>text(rule_id: str, key: str = "main", **kw) -&gt; str</code>. It appends the plugin root to <code>sys.path</code> when absent, as <code>dispatch._rules</code> does, then runs <code>from rulesys import ruleset</code>.
+  - <code>lib/tests/rules/emitscan.py</code>: <code>Scan(root: str, checks: dict, modules: dict, opaque: set)</code>, with the <code>Module</code>, <code>_assigns</code> and <code>is_rulebook_text</code> helpers moved from <code>test_memory_records.py:182-331</code>. <code>Scan.emitter_args</code> also treats <code>deny(...)</code> and <code>X.deny(...)</code> as emitters. No memory check calls <code>deny</code>, so the memory scan's results don't change.</p>
+<p><strong>The records.</strong> <code>plugin/rules/intent.json</code>, area <code>intent</code>, title "Intent rules". Every record has <code>mode: watch</code> and <code>portable: true</code>.</p>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>duty / level</th>
+<th>boundary</th>
+<th>replaces</th>
+<th>condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delta-answered-before-plan</code></td>
+<td>forbid / block</td>
+<td>tool <code>Skill</code></td>
+<td><code>intent-delta-first</code></td>
+<td><code>all[now skill_called("superpowers:writing-plans"), now delta_unanswered(Spec, Missing)]</code></td>
+</tr>
+<tr>
+<td><code>delta-needs-readable-record</code></td>
+<td>forbid / block</td>
+<td>tool <code>Skill</code></td>
+<td><code>intent-delta-first</code></td>
+<td><code>all[now skill_called("superpowers:writing-plans"), now record_unreadable(Error)]</code></td>
+</tr>
+<tr>
+<td><code>ask-two-options</code></td>
+<td>forbid / block</td>
+<td>tool <code>AskUserQuestion</code></td>
+<td><code>askuserquestion-option-cap</code></td>
+<td><code>now options_over_cap(Most, Cap)</code></td>
+</tr>
+<tr>
+<td><code>capture-session-id</code></td>
+<td>perform / context</td>
+<td>session-start</td>
+<td><code>intent-candidates</code></td>
+<td><code>now capture_session(Session)</code></td>
+</tr>
+<tr>
+<td><code>candidates-come-back</code></td>
+<td>perform / context</td>
+<td>session-start</td>
+<td><code>intent-candidates</code></td>
+<td><code>now candidates_waiting(Names)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Both <code>perform</code> records carry <code>action: "plugin/intent/candidates.py:message"</code>.</p>
+<p>Wording. Each <code>messages.main</code> renders to main's text exactly:</p>
+<table>
+<thead>
+<tr>
+<th>id</th>
+<th>statement</th>
+<th>route</th>
+<th>pointer</th>
+<th>messages.main</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>delta-answered-before-plan</code></td>
+<td>"A design's Requirements delta gets the owner's yes or no before any plan is written from it."</td>
+<td>"Bring each item to the owner in chat, apply the answers to the record with Edit, then retry."</td>
+<td>".claude/rules/loom-process.md, The Requirements delta"</td>
+<td>"Take the yes/no on {Spec}'s Requirements delta before writing the plan. {route} Rules: {pointer}. Not in the record yet: {Missing}."</td>
+</tr>
+<tr>
+<td><code>delta-needs-readable-record</code></td>
+<td>"Loom refuses to start a plan while it can't read the requirements record."</td>
+<td>"Fix .claude/requirements.yaml so it loads, then retry."</td>
+<td>"docs/reference/intent-record.md in the loom repo"</td>
+<td>"The requirements record can't be read: {Error}. {route} Its fields are in {pointer}."</td>
+</tr>
+<tr>
+<td><code>ask-two-options</code></td>
+<td>"A question put to the owner carries at most two authored options."</td>
+<td>"Research more or split the question, then ask again with two options at most."</td>
+<td>"the <code>loom:conventions</code> skill, The ask contract"</td>
+<td>"This question carries {Most} authored options and the cap is {Cap}. A third means it needs research or holds more than one problem, so research more or split it, then ask again with {Cap} at most. Rules: {pointer}."</td>
+</tr>
+<tr>
+<td><code>capture-session-id</code></td>
+<td>"At session start in an Adopted repo, Loom tells Claude the session id that anchors name."</td>
+<td>""</td>
+<td>".claude/rules/loom-process.md, Capture on the spot"</td>
+<td>"Anchors captured in this session name it in <code>where</code> as <code>session {Session}</code>."</td>
+</tr>
+<tr>
+<td><code>candidates-come-back</code></td>
+<td>"Requirement candidates the owner hasn't answered come back at the next session start."</td>
+<td>"Bring them to the owner at the end of the current task, with each one's exact text."</td>
+<td>".claude/rules/loom-process.md, Capture on the spot"</td>
+<td>"Requirement candidates wait for the owner's yes/no: {Names}. {route}"</td>
+</tr>
+</tbody>
+</table>
+<p><code>requirements</code>: <code>["loom-REQ-60"]</code> for the two delta records. The other three carry <code>[]</code>, since no active REQ covers them. Write a one-sentence <code>why</code> per record. Take each from the check's <code>reason:</code> header where it has one.</p>
+<p><strong>The message move.</strong>
+- Check 15 writes <code>rulebook.text("delta-needs-readable-record", Error=delta.error_line(e)) + "\n"</code> and <code>rulebook.text("delta-answered-before-plan", Spec=os.path.relpath(spec, root), Missing=delta.summary(missing)) + "\n"</code>. Import <code>rulebook</code> beside <code>delta</code> and <code>record</code>, after the fast path, so every other skill still exits before it.
+- Check 16 imports <code>from intent import rulebook</code> inside its existing <code>try</code>, next to <code>from guards import common</code>, so a missing or broken rulebook fails open. It calls <code>common.deny(rulebook.text("ask-two-options", Most=most, Cap=CAP))</code>.
+- <code>candidates.message</code> imports <code>rulebook</code> inside the function and calls <code>rulebook.text("capture-session-id", Session=session_id)</code> and <code>rulebook.text("candidates-come-back", Names=names_shown(ids, terms, cap))</code>. A module-level import would break <code>rulefacts</code>, which loads <code>candidates.py</code> by path.</p>
+<ul>
+<li>
+<p>[ ] <strong>Step 1: Move the scan.</strong> Cut the scan into <code>emitscan.py</code>, make <code>test_memory_records.py</code> import it with its own <code>CHECKS</code>, <code>MODULES</code> and <code>OPAQUE</code>, and run <code>bash lib/tests/rules-unit.test.sh test_memory_records.py</code>. Expected: <code>OK</code>, same test count as before.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 2: Write the failing tests</strong> in <code>test_intent_records.py</code>. Copy main's literals into <code>OLD_*</code> constants first.</p>
+</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_five_records_all_watch</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">RECORDS</span><span class="p">),</span> <span class="mi">5</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">({</span><span class="n">r</span><span class="p">[</span><span class="s2">"mode"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rulebook</span><span class="o">.</span><span class="n">RECORDS</span><span class="o">.</span><span class="n">values</span><span class="p">()},</span> <span class="p">{</span><span class="s2">"watch"</span><span class="p">})</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_messages_byte_identical_to_main</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="s2">"ask-two-options"</span><span class="p">,</span> <span class="n">Most</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">Cap</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">OLD_ASK</span> <span class="o">%</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="s2">"delta-answered-before-plan"</span><span class="p">,</span> <span class="n">Spec</span><span class="o">=</span><span class="s2">"docs/x.md"</span><span class="p">,</span> <span class="n">Missing</span><span class="o">=</span><span class="s2">"a, b"</span><span class="p">),</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>                     <span class="n">OLD_DELTA</span> <span class="o">%</span> <span class="p">(</span><span class="s2">"docs/x.md"</span><span class="p">,</span> <span class="s2">"a, b"</span><span class="p">))</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="s2">"delta-needs-readable-record"</span><span class="p">,</span> <span class="n">Error</span><span class="o">=</span><span class="s2">"boom"</span><span class="p">),</span> <span class="n">OLD_UNREADABLE</span> <span class="o">%</span> <span class="s2">"boom"</span><span class="p">)</span>
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="s2">"capture-session-id"</span><span class="p">,</span> <span class="n">Session</span><span class="o">=</span><span class="s2">"s1"</span><span class="p">),</span> <span class="n">OLD_SESSION</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">"s1"</span><span class="p">))</span>
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulebook</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="s2">"candidates-come-back"</span><span class="p">,</span> <span class="n">Names</span><span class="o">=</span><span class="s2">"a and b"</span><span class="p">),</span> <span class="n">OLD_WAIT</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="s2">"a and b"</span><span class="p">))</span>
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_boundaries_match_check_headers</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>       <span class="c1"># tools and event lines of 15, 16, 20</span>
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_no_check_emits_text_outside_a_record</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>     <span class="c1"># emitscan over 15, 16, 20 and candidates.py</span>
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_every_rulebook_call_names_a_real_message</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>
+<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="c1"># Replay: old check as a subprocess, rule through engine.evaluate with the same fixture.</span>
+<a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_delta_rules_agree_with_check_15</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="c1"># unanswered: deny, answered-rule fires. All answered: pass, neither fires.</span>
+<a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="c1"># Bad YAML: deny, unreadable-rule fires. No record or other skill: pass, neither fires.</span>
+<a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_missing_yq_agrees_with_check_15</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>          <span class="c1"># PATH without yq: check denies, unreadable fires</span>
+<a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_ask_rule_agrees_with_check_16</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>        <span class="c1"># 3 options deny, two of two pass, options not a list pass</span>
+<a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_session_records_agree_with_check_20</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>      <span class="c1"># adopted with candidates, adopted without, guest, bad YAML</span>
+<a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_compare_line_agrees_for_each_forbid_check</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>    <span class="n">v</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="s2">"PreToolUse"</span><span class="p">,</span> <span class="n">writing_plans</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">root</span><span class="p">,</span> <span class="s2">"k"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"intent-delta-first"</span><span class="p">:</span> <span class="s2">"deny"</span><span class="p">},</span> <span class="n">state</span><span class="o">=</span><span class="s2">"adopted"</span><span class="p">)</span>
+<a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">([</span><span class="n">c</span><span class="p">[</span><span class="s2">"agree"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">compare_lines</span><span class="p">()],</span> <span class="p">[</span><span class="kc">True</span><span class="p">])</span>
+<a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_question_text_never_logged</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>               <span class="c1"># options labelled SECRET-OPTION, absent from the watch log</span>
+<a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>
+<a id="__codelineno-2-29" name="__codelineno-2-29" href="#__codelineno-2-29"></a><span class="k">class</span><span class="w"> </span><span class="nc">InstalledLayoutTest</span><span class="p">(</span><span class="n">unittest</span><span class="o">.</span><span class="n">TestCase</span><span class="p">):</span>
+<a id="__codelineno-2-30" name="__codelineno-2-30" href="#__codelineno-2-30"></a>    <span class="c1"># copy plugin/ alone into &lt;tmp&gt;/cache/loom-plugin, then from the copy:</span>
+<a id="__codelineno-2-31" name="__codelineno-2-31" href="#__codelineno-2-31"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">test_intent_records_load_from_the_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-2-32" name="__codelineno-2-32" href="#__codelineno-2-32"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">test_checks_15_16_20_from_the_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>     <span class="c1"># same stdout, stderr and rc as main's literals</span>
+<a id="__codelineno-2-33" name="__codelineno-2-33" href="#__codelineno-2-33"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">test_broken_intent_json_in_the_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-2-34" name="__codelineno-2-34" href="#__codelineno-2-34"></a>        <span class="c1"># 16 exits 0 silent, 20 exits 0 silent, 15 exits 0 for superpowers:brainstorming</span>
+</code></pre></div>
+<ul>
+<li>
+<p>[ ] <strong>Step 3: Run and see them fail.</strong> <code>bash lib/tests/rules-unit.test.sh test_intent_records.py</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 4: Implement</strong> the records, <code>rulebook.py</code>, the message move and the two runners' temp <code>HOME</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 5: Run and see them pass.</strong> <code>bash lib/tests/rules-unit.test.sh &amp;&amp; bash lib/tests/intent-unit.test.sh &amp;&amp; bash lib/tests/askuserquestion-option-cap.test.sh &amp;&amp; bash lib/tests/cwd-drift-guard.test.sh &amp;&amp; bash lib/tests/deny-guidance.test.sh &amp;&amp; bash lib/tests/spine-check-headers.test.sh</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 6: Commit.</strong> <code>git commit -m "Move the intent checks' rules into watch-mode records"</code></p>
+</li>
+</ul>
+<hr />
+<h3 id="task-4-the-presentation-format-rule">Task 4: The presentation-format rule<a class="headerlink" href="#task-4-the-presentation-format-rule" title="Permanent link">&para;</a></h3>
+<p>Implements the spec's format rule (the intent-area paragraph under Migration order, corrected 2026-12-16) under loom-REQ-60@1 (quoted in Task 1), in watch mode. It has no old check, so it leaves watch only on Frank's yes after he reviews its watch log.</p>
+<p><strong>The item format</strong> is the one Frank settled on 2026-11-27, decisions 13 and 17 in <code>~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md</code>. An item starts at column 0 with <code>N. &lt;title&gt;</code>. Its parts are bullets indented under it, in this order:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>1. Save what a task taught when it ends
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>   - Problem: Closes skip the memory save, so the next session repeats work.
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>   - Proposal:
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>     - Your words (2026-12-16): "save what the task taught"
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>     - Exact text: loom-REQ-71@1 (ears, owner): "When a TASK ends, the LOOM WORKFLOW shall save the TASK's details."
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>     - Flags: none.
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>   - Effect: A close with no save is refused.
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>   - My pick: Accept, because it's the rule we already follow by hand.
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>   - Your call: accept, change, or reject.
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>   - References:
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>     - loom-REQ-47@1 (active, rev 1): "When a TASK starts, the LOOM WORKFLOW shall pull the memory relevant to that TASK from the LIVE PALACE into the SESSION."
+</code></pre></div>
+<p><strong>What the parser requires of a requirement item:</strong>
+- a title after <code>N.</code>
+- the seven parts <code>Problem</code>, <code>Proposal</code>, <code>Effect</code>, <code>My pick</code>, <code>Your call</code>, <code>References</code>, each present and non-empty, in that order
+- under Proposal, <code>Your words (YYYY-MM-DD): "&lt;quote&gt;"</code>, then <code>Exact text: &lt;id&gt;@&lt;rev&gt; (&lt;type&gt;, &lt;source&gt;): "&lt;text&gt;"</code>, then <code>Flags: &lt;text&gt;</code>
+- type <code>ears</code>, <code>bdd</code> or <code>ui</code> (any case) and source <code>owner</code>, <code>agreed</code> or <code>proposed</code>
+- for an <code>ears</code> item, the quoted text passes <code>ears.parse(text, systems)</code>
+- <code>Your call</code> reads <code>accept, change, or reject.</code> word for word
+- every cited id has an entry under References carrying double-quoted text. A cited id is another <code>&lt;project&gt;-REQ-&lt;n&gt;</code> or a bead id found in <code>&lt;root&gt;/.beads/issues.jsonl</code>, anywhere in the item outside References.</p>
+<p><strong>What it tolerates:</strong> extra prose lines or sub-bullets inside any part, <code>References: none</code> when the item cites nothing, and a <code>proposed</code> item whose Your words reads <code>Your words: none yet</code> with no date. It doesn't require a verify line. The spec puts the verify line in the record (decision 15), and <code>plugin/intent/check.py</code> already gates the record.</p>
+<p><strong>Glossary-term items.</strong> A term item's Exact text reads <code>Term NAME (&lt;source&gt;): "&lt;definition&gt;"</code>. It needs the same seven parts and the same Proposal sub-lines. It skips the EARS check, because a definition isn't a requirement. It skips the ID and type, since a term has neither. A term item with an <code>&lt;id&gt;@&lt;rev&gt;</code> head is a gap.</p>
+<p><strong>Files:</strong>
+- Create: <code>lib/tests/rules/test_delta_format.py</code>
+- Modify: <code>plugin/intent/rulefacts.py</code>, <code>plugin/rules/intent.json</code>, <code>plugin/rulesys/cond.py</code>, <code>plugin/rulesys/facts.py</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>delta.section</code>, <code>ears.parse(text, systems)</code>, <code>rulefacts.load_record</code>, the side-fact machinery from Task 2.
+- Produces:
+  - <code>cond.FACTS["delta_format_gap"] = 1</code>, in <code>NOW_ONLY</code>, with phrases "the write leaves a changed Requirements delta item outside the standard format", "every changed Requirements delta item follows the standard format", "delta format gap", "a delta item skipped the format". <code>facts.SIDE_FACTS</code> gains it.
+  - <code>rulefacts.SPEC_GLOB = "docs/superpowers/specs/*.md"</code>, <code>rulefacts.GAP_CAP = 3</code>, <code>rulefacts.PARTS = ("Problem", "Proposal", "Effect", "My pick", "Your call", "References")</code>.
+  - <code>rulefacts.after_text(tool_name, tool_input, current) -&gt; str | None</code>, a copy of <code>plugin/intent/gate.py:121-147</code> and its <code>_replace</code>, with a comment pointing there. Importing <code>gate</code> would put <code>plugin/intent</code> and <code>plugin/spine</code> on the dispatcher's path (<code>gate.py:17-18</code>).
+  - <code>rulefacts.format_gaps(section: str, project: str, systems: set, bead_ids: set) -&gt; list[str]</code>, one phrase per failing item, in order.
+  - <code>rulefacts.gap_summary(gaps: list, cap: int = GAP_CAP) -&gt; str</code>, the first <code>cap</code> phrases joined by <code>.</code>, plus <code>. &lt;k&gt; more items have gaps too</code> when cut.
+  - <code>rulefacts.delta_format_gap(payload, root, state, memo) -&gt; list[tuple[str]]</code></p>
+<p><strong>A gap phrase</strong> is <code>&lt;label&gt; needs &lt;parts&gt;</code>. The label is the Exact text's id with its rev, <code>the term NAME</code>, or <code>Item &lt;n&gt;</code> when neither can be read. Parts join like <code>candidates._join</code>, and come in this order:</p>
+<ol>
+<li><code>a title</code></li>
+<li><code>a &lt;Part&gt; part</code> for each missing, empty or out-of-order part, in <code>PARTS</code> order, with <code>an</code> before a vowel (<code>an Effect part</code>)</li>
+<li><code>your words with a date</code></li>
+<li><code>an exact text with ID and source tag</code></li>
+<li><code>EARS text that passes plugin/intent/ears.py (&lt;CODE&gt;)</code> for an <code>ears</code> item, <code>CODE</code> being the first error's text before <code>:</code></li>
+<li><code>a Flags line</code></li>
+<li><code>the your-call line "accept, change, or reject."</code></li>
+<li><code>&lt;id&gt; listed under References</code> for each cited id without a quoted References entry</li>
+</ol>
+<p><code>systems</code> is the record's glossary terms whose status isn't <code>retired</code>. <strong>The provider</strong> fires only for Write, Edit or MultiEdit whose target, made relative to the real root, matches <code>SPEC_GLOB</code>. It needs a record that loads, and a rebuilt text whose delta section isn't empty and differs from the file's current one. Anything else gives <code>[]</code>.</p>
+<p><strong>The record</strong> <code>delta-item-format</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>duty / level / mode</td>
+<td>forbid / block / watch</td>
+</tr>
+<tr>
+<td>boundary</td>
+<td><code>[{"at": "tool", "tool": "Write\|Edit\|MultiEdit", "match": "path docs/superpowers/specs/*.md"}]</code></td>
+</tr>
+<tr>
+<td>condition</td>
+<td><code>{"now": {"fact": "delta_format_gap", "args": ["Gap"]}}</code></td>
+</tr>
+<tr>
+<td>statement</td>
+<td>"Each item a Requirements delta brings for a yes or no follows the standard presentation format."</td>
+</tr>
+<tr>
+<td>route</td>
+<td>"Give each item a title, then Problem, Proposal with your words and exact text and flags, Effect, My pick, Your call and References."</td>
+</tr>
+<tr>
+<td>pointer</td>
+<td>"docs/reference/intent-rules.md in the loom repo, delta-item-format"</td>
+</tr>
+<tr>
+<td>why</td>
+<td>"Frank settled the format on 2026-11-27 so he can decide each item from what it says. Each item gets its own answer."</td>
+</tr>
+<tr>
+<td>requirements</td>
+<td><code>["loom-REQ-60"]</code></td>
+</tr>
+<tr>
+<td>messages.main</td>
+<td>"A Requirements delta item skips the standard format. {Gap}. {route} Rules: {pointer}."</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests</strong> in <code>test_delta_format.py</code>. <code>GOOD</code> is the example item above.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_conforming_item_has_no_gaps</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">format_gaps</span><span class="p">(</span><span class="n">GOOD</span><span class="p">,</span> <span class="s2">"loom"</span><span class="p">,</span> <span class="n">SYS</span><span class="p">,</span> <span class="nb">set</span><span class="p">()),</span> <span class="p">[])</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_missing_problem_and_flags</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">format_gaps</span><span class="p">(</span><span class="n">drop</span><span class="p">(</span><span class="n">GOOD</span><span class="p">,</span> <span class="s2">"Problem"</span><span class="p">,</span> <span class="s2">"Flags"</span><span class="p">),</span> <span class="s2">"loom"</span><span class="p">,</span> <span class="n">SYS</span><span class="p">,</span> <span class="nb">set</span><span class="p">()),</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>                     <span class="p">[</span><span class="s2">"loom-REQ-71@1 needs a Problem part and a Flags line"</span><span class="p">])</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_parts_out_of_order</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>               <span class="c1"># Effect before Proposal gives "an Effect part"</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_ears_failure_names_the_code</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertIn</span><span class="p">(</span><span class="s2">"EARS text that passes plugin/intent/ears.py (UNKNOWN_SYSTEM)"</span><span class="p">,</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>                  <span class="n">rulefacts</span><span class="o">.</span><span class="n">format_gaps</span><span class="p">(</span><span class="n">GOOD</span><span class="p">,</span> <span class="s2">"loom"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"TASK"</span><span class="p">},</span> <span class="nb">set</span><span class="p">())[</span><span class="mi">0</span><span class="p">])</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_undated_your_words</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_proposed_may_say_none_yet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_owner_source_may_not_say_none_yet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_your_call_wording</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_cited_req_needs_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>        <span class="c1"># cite loom-REQ-12 in Effect, no References entry</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_bead_citation_needs_reference</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>    <span class="c1"># loom-ab12 in bead_ids</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_references_none_when_nothing_cited</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_extra_prose_tolerated</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_no_verify_line_needed</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_term_item_passes_without_ears</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_term_item_with_id_head_is_a_gap</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_item_without_title</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>               <span class="c1"># "Item 1 needs a title"</span>
+<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_summary_caps_at_three</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>
+<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="c1"># provider</span>
+<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_write_of_new_spec_with_gap_fires</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_edit_outside_delta_of_legacy_spec_is_quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>    <span class="c1"># fixture: the 2026-12-15 spec's delta section verbatim, then an Edit to its Intent section</span>
+<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">rulefacts</span><span class="o">.</span><span class="n">delta_format_gap</span><span class="p">(</span><span class="n">edit_payload</span><span class="p">,</span> <span class="n">root</span><span class="p">,</span> <span class="s2">"adopted"</span><span class="p">,</span> <span class="p">{}),</span> <span class="p">[])</span>
+<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_edit_that_fixes_the_delta_is_quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_non_spec_path_is_quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_no_record_is_quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_unmatched_old_string_is_quiet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>
+<a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="c1"># record and engine</span>
+<a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_record_valid_and_watch</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>
+<a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_watch_never_blocks_and_logs</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>          <span class="c1"># engine.run gives no block, one rule line fired True</span>
+<a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_file_body_never_logged</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>               <span class="c1"># a Problem holding SECRET-BODY, absent from the watch log</span>
+<a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_render_names_the_gap</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertEqual</span><span class="p">(</span><span class="n">ruleset</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">rec</span><span class="p">,</span> <span class="n">Gap</span><span class="o">=</span><span class="s2">"loom-REQ-71@1 needs a Flags line"</span><span class="p">),</span>
+<a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a>        <span class="s2">"A Requirements delta item skips the standard format. loom-REQ-71@1 needs a Flags line. "</span>
+<a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a>        <span class="s2">"Give each item a title, then Problem, Proposal with your words and exact text and flags, "</span>
+<a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a>        <span class="s2">"Effect, My pick, Your call and References. Rules: docs/reference/intent-rules.md "</span>
+<a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a>        <span class="s2">"in the loom repo, delta-item-format."</span><span class="p">)</span>
+<a id="__codelineno-4-46" name="__codelineno-4-46" href="#__codelineno-4-46"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_format_fact_from_a_plugin_only_copy</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span> <span class="o">...</span>   <span class="c1"># FactBase.now from the copy fires on a fixture repo</span>
+</code></pre></div>
+<ul>
+<li>
+<p>[ ] <strong>Step 2: Run and see them fail.</strong> <code>bash lib/tests/rules-unit.test.sh test_delta_format.py</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 3: Implement.</strong> Update <code>test_five_records_all_watch</code> in Task 3's file to six.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 4: Run and see them pass.</strong> <code>bash lib/tests/rules-unit.test.sh &amp;&amp; bash lib/tests/intent-unit.test.sh</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 5: Commit.</strong> <code>git commit -m "Watch the Requirements delta presentation format"</code></p>
+</li>
+</ul>
+<hr />
+<h3 id="task-5-the-generated-intent-page-and-its-gates">Task 5: The generated intent page and its gates<a class="headerlink" href="#task-5-the-generated-intent-page-and-its-gates" title="Permanent link">&para;</a></h3>
+<p>Implements loom-REQ-65@1 (quoted in Task 2) for the docs view, and keeps loom-REQ-70@1 gated: "If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act." All six records enforce (<code>forbid</code> or <code>perform</code>), so none needs a bead.</p>
+<p><strong>Files:</strong>
+- Create: <code>docs/reference/intent-rules.md</code> (generated)
+- Modify: <code>plugin/rulesys/generate.py:128-143</code>, <code>lib/tests/rules/test_generate.py</code>, <code>docs/reference/intent-record.md:285-297</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>cond.side_facts_used</code>, <code>facts.SIDE_FACTS</code> (Task 2).
+- Produces: <code>generate.render</code> adds, under "Probes and escape hatches" and only when the area uses one, the line "A side fact is read from outside the event log, for the current call only." then <code>- \</code><name>`: `<provider ref>`` per side fact. The no-probes sentence prints only when the area uses no probe, no fn and no side fact. Memory and compaction pages stay byte-identical.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests.</strong> Add <code>"intent"</code> to the area tuples in <code>test_generated_prose_has_no_em_dash_or_semicolon</code>, <code>test_sentences_are_25_words_or_fewer_in_page_prose</code>, <code>test_live_pages_are_current</code> and the plugin-only copy loop. Then add:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_intent_page_lists_side_facts</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">page</span> <span class="o">=</span> <span class="n">generate</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="s2">"intent"</span><span class="p">)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertIn</span><span class="p">(</span><span class="s2">"- `delta_unanswered`: `plugin/intent/rulefacts.py:delta_unanswered`"</span><span class="p">,</span> <span class="n">page</span><span class="p">)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_memory_page_unchanged_by_side_fact_section</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">assertNotIn</span><span class="p">(</span><span class="s2">"side fact"</span><span class="p">,</span> <span class="n">generate</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="s2">"memory"</span><span class="p">))</span>
+</code></pre></div>
+<ul>
+<li>
+<p>[ ] <strong>Step 2: Run and see them fail.</strong> <code>bash lib/tests/rules-unit.test.sh test_generate.py &amp;&amp; bash lib/tests/rules-generated.test.sh</code>. Expected: <code>intent-rules.md is stale</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 3: Implement</strong> the side-fact section. Run <code>python3 -I plugin/rulesys/generate.py --write intent</code>. In <code>intent-record.md</code>, replace the hand-written deny line at lines 293 to 295 with a link to <code>delta-answered-before-plan</code> (the link target is <code>intent-rules.md#delta-answered-before-plan</code>). That line has drifted from <code>plugin/checks/15-intent-delta-first.py:58-63</code>.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 4: Run the whole gate once.</strong> <code>script/test</code>. Expected: the closing summary lists no failed files. Then <code>pgrep -fa bd-post-rewrite</code> prints nothing.</p>
+</li>
+<li>
+<p>[ ] <strong>Step 5: Commit.</strong> <code>git add docs/reference/intent-rules.md docs/reference/intent-record.md plugin/rulesys/generate.py lib/tests/rules/test_generate.py &amp;&amp; git commit -m "Generate the intent rules page and gate it"</code></p>
+</li>
+</ul>
+<hr />
+<h2 id="out-of-this-plan">Out of this plan<a class="headerlink" href="#out-of-this-plan" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Promotion to <code>enforce</code>. The three forbid records that replace a check need 20 firings with zero disagreements (<code>python3 -I plugin/rulesys/watch.py stats &lt;repo&gt;</code>). <code>delta-item-format</code> and both <code>perform</code> records need Frank's yes after he reviews their watch log. Deleting the old checks' decision logic follows promotion.</li>
+<li>Stating the format in <code>plugin/rules/sections/15-intent-capture.md</code>, so agents read it before writing a delta. That prose becomes a generated <code>guide</code> section in step 3.</li>
+<li>"A blanket yes to a list binds nothing." Chat can't be hooked, so it becomes a <code>guide</code> record in step 3, with a REQ-70 bead unless it generates needed text.</li>
+<li>The record guard family (<code>05-*</code>, <code>10-intent-apply-gate</code>), migration step 5.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.tracking", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.action.edit"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

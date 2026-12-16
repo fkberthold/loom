@@ -1,0 +1,5272 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Workflow infrastructure for Claude Code — beads + MemPalace + superpowers + beadpowers woven into one disciplined developer workflow.">
+      
+      
+      
+        <link rel="canonical" href="https://fkberthold.github.io/loom/superpowers/plans/2026-11-29-intent-layer-phase-1/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Intent Layer Phase 1 Implementation Plan - loom</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#intent-layer-phase-1-implementation-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="loom" class="md-header__button md-logo" aria-label="loom" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            loom
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Intent Layer Phase 1 Implementation Plan
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/fkberthold/loom" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fkberthold/loom
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../tutorials/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../how-to/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  How-to
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../explanation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Explanation
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="loom" class="md-nav__button md-logo" aria-label="loom" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    loom
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/fkberthold/loom" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    fkberthold/loom
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../tutorials/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/bug-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bug walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/feature-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/design-cycle-walkthrough/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design-cycle walkthrough
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../how-to/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How-to
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    How-to
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install loom
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/open-a-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open a session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/open-a-design-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Open a design cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/claim-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim a bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/run-dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run the dispatch-middle pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/finish-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Finish a bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/stop-a-session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stop a session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/bypass-workflow-ceremony/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bypass workflow ceremony
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/guest-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use guest mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/where-to-update-what/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where to update what
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/scaffold-managed-project-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scaffold a managed project's docs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/author-project-constitution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Author a project constitution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/adopt-a-brownfield-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adopt a brownfield project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/contribute-upstream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribute a fix upstream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/recover-from-dispatch-crash/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recover from a dispatch crash
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/resync-managed-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resync a managed project's conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_18" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../how-to/common-scenarios/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Common scenarios
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_18" id="__nav_3_18_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_18_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_18">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Common scenarios
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/new-bug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    New bug
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/parallel-bugs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parallel bugs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/exploratory-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exploratory work
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/find-prior-art/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Find prior art
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/debug-workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/tweak-a-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tweak a hook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../how-to/common-scenarios/add-path-rule/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a path-scoped rule
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/installed-files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installed files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/skills/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Skills
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Skills
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/audit-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    audit-project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/bead-lifecycle-shell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bead-lifecycle-shell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/bugfix-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bugfix-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/cleanup-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cleanup-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/create-beads/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    create-beads
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-a-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    design-a-cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dispatch-middle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/docs-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/docs-scaffold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    docs-scaffold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/explore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    explore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/feature-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    feature-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-adopt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-adopt
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-mine-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-mine-history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/refactor-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    refactor-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/research-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    research-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/session-startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    session-startup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/skills/all-skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All skills (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/slash-commands/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Slash commands
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Slash commands
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/audit-project/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /audit-project
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/bugfix-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /bugfix-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/check-loom-upstream/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /check-loom-upstream
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/check-upstream-prs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /check-upstream-prs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/cleanup-orphans/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /cleanup-orphans
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-a-cycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    design-a-cycle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/dispatch-middle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    dispatch-middle
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/docs-scaffold/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /docs-scaffold
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/explore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    explore
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/lineage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /lineage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-mine-history/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-mine-history
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/loom-upstream-gc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /loom-upstream-gc
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/research-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /research-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/working-a-bead/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /working-a-bead
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/wrap-up/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    /wrap-up
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/slash-commands/all-commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All commands (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/subagents/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Subagents
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Subagents
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/bug-family-researcher/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bug-family-researcher
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/drawer-author/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    drawer-author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/kg-relationship-extractor/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kg-relationship-extractor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/project-onboarder/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    project-onboarder
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/subagents/all-subagents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All subagents (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/hooks/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hooks
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_6" id="__nav_4_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hooks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-remember-guest-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd-remember-guest-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/post-rewrite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    post-rewrite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/pre-push-mkdocs-strict/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pre-push-mkdocs-strict
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/all-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    All hooks (verbatim)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_7" id="__nav_4_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spine guard checks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Spine guard checks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/askuserquestion-option-cap-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    askuserquestion-option-cap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/constitution-enforce-hook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    constitution-enforce
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/context-budget-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    context-budget
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cwd-drift-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    cwd-drift-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/edit-write-pwd-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    edit-write-pwd-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hooks/git-push-bd-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    git-push-bd-sync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/main-checkout-edit-guard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    main-checkout-edit-guard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/pytest-tempdir-prune/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pytest-tempdir-prune
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-primer-slices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd primer slices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_9" id="__nav_4_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helper scripts
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Helper scripts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/helper-scripts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Helper scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-claim-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-claim-provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-print-deploy-hint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-print-deploy-hint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-rebase-worktree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-rebase-worktree
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-worktree-python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    loom-worktree-python
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_10" id="__nav_4_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Templates & conventions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Templates & conventions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/design-doc-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design-doc template
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/project-constitution/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project constitution
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/script-convention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    script/ convention
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/path-scoped-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Path-scoped rules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/upstream-loom-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    upstream:loom label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/docs-scaffold-fixme/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DOCS-SCAFFOLD-FIXME sentinels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/convention-drift-detector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downstream convention-drift detector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_11" id="__nav_4_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Schemas & internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Schemas & internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/workflow-json/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    workflow.json schema
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/project-invariants/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project invariants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-state-integrity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd-state integrity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/loom-env-vars/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Loom env vars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/decision-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_12" id="__nav_4_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External tools & Claude Code harness
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    External tools & Claude Code harness
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/bd-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    bd CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/mempalace-mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MemPalace MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/claude-code-hook-layering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code hook layering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/claude-code-hook-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code hook semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../explanation/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Explanation
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Explanation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/mental-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mental model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/recipe-family/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipe family
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/workflow-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/gate-dont-advise/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gate, don't advise
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/claim-provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claim provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../explanation/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#global-constraints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Global Constraints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#review-focus" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Review Focus
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Review Focus">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#task-1-probe-whether-owner-bang-commands-reach-pretooluse-central-attended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 1: Probe whether owner bang commands reach PreToolUse (central, attended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-2-harden-the-dispatcher-loom-g7p6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 2: Harden the dispatcher (loom-g7p6)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-3-transcript-helpers-for-the-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 3: Transcript helpers for the gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-4-the-state-guard-check-loom-ypqm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 4: The state guard check (loom-ypqm)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-5-the-ears-parser" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 5: The EARS parser
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-6-record-loader-and-checker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 6: Record loader and checker
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-7-generator-and-the-suite-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 7: Generator and the suite test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-8-the-apply-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 8: The apply gate
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-9-pre-commit-regeneration-and-the-yq-status-line" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 9: Pre-commit regeneration and the yq status line
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-10-draft-the-seed-central" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 10: Draft the seed (central)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-11-ratify-the-seed-central-attended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 11: Ratify the seed (central, attended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-12-replay-and-decide-central-attended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task 12: Replay and decide (central, attended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calls-claude-made-in-this-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calls Claude made in this plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/fkberthold/loom/edit/main/docs/superpowers/plans/2026-11-29-intent-layer-phase-1.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="intent-layer-phase-1-implementation-plan">Intent Layer Phase 1 Implementation Plan<a class="headerlink" href="#intent-layer-phase-1-implementation-plan" title="Permanent link">&para;</a></h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Give loom a per-project requirements record, guarded by an apply gate on the plugin spine, then seed it, ratify it and replay the migration rulings against it.</p>
+<p><strong>Architecture:</strong> The record is <code>.claude/requirements.yaml</code>. Stdlib Python modules in <code>plugin/intent/</code> read it through <code>yq</code>, check it and render <code>.claude/rules/requirements.md</code>. Two spine checks in <code>plugin/checks/</code> guard it: <code>loom-state-guard</code> protects the files the spine trusts, and <code>intent-apply-gate</code> refuses binding changes without a transcript-verified owner reply. The Adopted pre-commit checks the staged record and regenerates the rules file.</p>
+<p><strong>Tech Stack:</strong> Python 3 stdlib run as <code>python3 -I</code>, bash, <code>yq</code> v4 (mikefarah) as a subprocess, <code>unittest</code>, loom's <code>script/test</code>.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-11-27-intent-layer-design.md</code> (approved 2026-11-29, commit a1e51a8). The spine it builds on is described in <code>docs/reference/loom-plugin.md</code>.</p>
+<h2 id="global-constraints">Global Constraints<a class="headerlink" href="#global-constraints" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Python is stdlib only and runs as <code>python3 -I</code>. No package installs (loom's constitution forbids them).</li>
+<li>YAML is read only through <code>yq -o=json</code> (mikefarah v4) as a subprocess. Never hand-parse YAML.</li>
+<li>Every check is one executable file in <code>plugin/checks/</code> with the <code># field: value</code> header from <code>docs/reference/loom-plugin.md</code>: <code>check</code>, <code>event</code>, <code>tools</code>, optional <code>match</code>, <code>fail</code>, <code>reason</code>, <code>added</code>. Exit 0 allows, exit 0 with stdout adds context, exit 2 denies with one stderr line naming the next step.</li>
+<li>A check never emits <code>permissionDecision: "allow"</code>.</li>
+<li>Checks get the hook payload on stdin and <code>LOOM_STATE</code>, <code>LOOM_REPO_ROOT</code>, <code>LOOM_REPO_KEY</code> and <code>LOOM_TRANSCRIPT</code> (the main session's transcript) in the environment.</li>
+<li>IDs take the form <code>&lt;project&gt;-REQ-&lt;n&gt;</code> and are never reused. <code>budget: 40</code> caps active requirement items.</li>
+<li>Status values: <code>proposed</code>, <code>active</code>, <code>retired</code>. Source values: <code>owner</code>, <code>agreed</code>. Type values: <code>ears</code>, <code>bdd</code>, <code>ui</code>. Change values: <code>propose</code>, <code>activate</code>, <code>update</code>, <code>retire</code>, <code>reinstate</code>, <code>revisit</code>. Retire reasons: <code>superseded</code>, <code>removed</code>, <code>rejected</code>. Revisit outcomes: <code>kept-retired</code>, <code>reinstated</code>.</li>
+<li>Binding fields of an item: <code>text</code>, <code>type</code>, <code>clarifies</code>, <code>source</code>, <code>anchor</code>. A term's binding field: <code>definition</code>. <code>verify</code> and <code>why</code> aren't binding.</li>
+<li>Replay material stays in <code>~/loom-research/2026-11-27-intent-layer/replay/</code> and never enters git. Several rulings quote Liza rules.</li>
+<li>Text a person reads (docs, deny lines, commit messages, code comments) follows Frank's prose rules: no em dashes, no semicolons, contractions, short active sentences.</li>
+<li>Commits carry no <code>Co-Authored-By</code> and no <code>Claude-Session</code> trailer.</li>
+<li>Workers run the suite as <code>script/test &lt;/dev/null</code>, as a plain background command, and never wait on it with a <code>pgrep</code> loop.</li>
+<li>Python unit tests live in <code>lib/tests/&lt;area&gt;/test_*.py</code> and run from a <code>lib/tests/&lt;area&gt;-unit.test.sh</code> wrapper, as <code>lib/tests/spine-unit.test.sh</code> does.</li>
+</ul>
+<h2 id="review-focus">Review Focus<a class="headerlink" href="#review-focus" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Malformed payloads reach a fail-closed guard on every call.</strong> <code>loom-state-guard</code> runs on every Edit, Write, MultiEdit and Bash call in all 10 Adopted repos. A crash denies every call. A non-string command, a missing <code>tool_input</code>, a NUL byte or a 1 MB command must allow or deny, never crash (Task 4).</li>
+<li><strong>Transcript entries that aren't the owner or aren't shown text.</strong> Compaction summaries, <code>isMeta</code> entries, tool results, pasted hook output and sidechain entries must never count as an owner reply or as a showing (Tasks 3 and 8).</li>
+<li><strong>Edits the gate can't reproduce.</strong> Claude Code's Edit tool may match <code>old_string</code> with quote normalization the gate doesn't copy. When the gate can't build the after-state it denies, so an unchecked edit can't land (Task 8).</li>
+<li><strong>Shown text that differs only in typography.</strong> A curly quote or a line wrapped differently in chat. Whitespace and case fold, so a re-wrapped BDD scenario matches. Curly against straight quotes doesn't, and the deny says to show the exact text (Tasks 3 and 8).</li>
+<li><strong>A reply near midnight.</strong> Transcript timestamps are UTC. <code>reply.date</code> compares against the owner entry's date in the machine's local time, so a reply at 23:30 local isn't refused for landing on the next UTC day (Task 3).</li>
+</ol>
+<hr />
+<h3 id="task-1-probe-whether-owner-bang-commands-reach-pretooluse-central-attended">Task 1: Probe whether owner bang commands reach PreToolUse (central, attended)<a class="headerlink" href="#task-1-probe-whether-owner-bang-commands-reach-pretooluse-central-attended" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Modify: <code>docs/reference/loom-plugin.md</code> (Probe results table, new row Q10)</p>
+<p><strong>Interfaces:</strong>
+- Produces: a yes or no that sets the guard's <code>loom off</code> deny line in Task 4.</p>
+<ul>
+<li>[ ] <strong>Step 1: Build a throwaway probe.</strong> In the scratchpad, make a folder marketplace with one plugin whose PreToolUse hook appends its stdin to a log file, <code>defaultEnabled: false</code>, enabled at local scope in a scratch git repo. Same shape as the spine's Q1 to Q9 probe.</li>
+<li>[ ] <strong>Step 2: Ask Frank to type <code>! echo loom-bang-probe</code></strong> in an interactive session in that repo.</li>
+<li>[ ] <strong>Step 3: Read the log.</strong> A payload whose command is <code>echo loom-bang-probe</code> means yes. Note any field that tells a bang command apart from a Bash tool call.</li>
+<li>[ ] <strong>Step 4: Record Q10</strong> in the Probe results table, then remove the probe plugin, its marketplace entry and the scratch repo.</li>
+<li>[ ] <strong>Step 5: Commit.</strong></li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>add<span class="w"> </span>docs/reference/loom-plugin.md
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">"Record whether owner bang commands reach PreToolUse (probe Q10)"</span>
+</code></pre></div>
+<h3 id="task-2-harden-the-dispatcher-loom-g7p6">Task 2: Harden the dispatcher (loom-g7p6)<a class="headerlink" href="#task-2-harden-the-dispatcher-loom-g7p6" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Modify: <code>plugin/spine/dispatch.py</code>, <code>plugin/spine/registry.py</code>, <code>plugin/spine/log.py</code>
+- Test: <code>lib/tests/spine/test_dispatch.py</code>, <code>lib/tests/spine/test_registry.py</code>, <code>lib/tests/spine/test_log.py</code> (create)</p>
+<p><strong>Interfaces:</strong>
+- Produces: <code>log.ROTATE_BYTES = 2_000_000</code>. <code>log.append</code> rotates <code>hooks.jsonl</code> to <code>hooks.jsonl.1</code> (replacing an older <code>.1</code>) when the append would push it past <code>ROTATE_BYTES</code>. <code>log.read</code> yields <code>.1</code> records first, then the current file's.
+- Produces: <code>registry.parse_header</code> raises <code>HeaderError</code> on an empty <code># match:</code> value, a repeated key, or a key outside <code>check, event, tools, match, fail, reason, added, priority</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests.</strong></li>
+<li><code>test_matcher_error_is_a_crash</code>: a closed check whose matcher raises (payload <code>tool_input.file_path</code> = <code>"a\x00b"</code>) makes the dispatcher deny with <code>Check &lt;name&gt; crashed.</code>, and an open one is skipped with an <code>error</code> record logged.</li>
+<li><code>test_empty_match_rejected</code>, <code>test_duplicate_key_rejected</code>, <code>test_unknown_key_rejected</code>: each raises <code>HeaderError</code> naming the key.</li>
+<li><code>test_rotation</code>: with <code>ROTATE_BYTES</code> patched to 500, appending 10 records of about 100 bytes leaves <code>hooks.jsonl.1</code> and <code>hooks.jsonl</code>, and <code>read</code> yields all records written since the last rotation in order.</li>
+<li>[ ] <strong>Step 2: Run them and see them fail.</strong> <code>bash lib/tests/spine-unit.test.sh &lt;/dev/null</code>. Expected: the 5 new tests fail.</li>
+<li>[ ] <strong>Step 3: Implement.</strong> In <code>run_tool_event</code>, call <code>registry.matches</code> per check inside a <code>try</code>. An exception becomes that check's <code>error</code> outcome, so the <code>fail</code> field decides. Validate the header in <code>_read_header</code> and <code>parse_header</code>. Add rotation to <code>log.append</code> and two-file reading to <code>log.read</code>.</li>
+<li>[ ] <strong>Step 4: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass, including <code>spine-check-headers.test.sh</code> against the fixture checks.</li>
+<li>[ ] <strong>Step 5: Commit</strong>, citing loom-g7p6, and close the bead.</li>
+</ul>
+<h3 id="task-3-transcript-helpers-for-the-gate">Task 3: Transcript helpers for the gate<a class="headerlink" href="#task-3-transcript-helpers-for-the-gate" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Modify: <code>plugin/spine/owner.py</code>
+- Test: <code>lib/tests/spine/test_owner.py</code></p>
+<p><strong>Interfaces:</strong>
+- Produces: <code>owner.latest_showing(transcript_path: str, needle: str) -&gt; Optional[str]</code>. Returns the <code>timestamp</code> string of the newest <code>type: "assistant"</code> entry, sidechain entries skipped, whose text blocks contain <code>needle</code>. Matching uses the same fold and word boundaries as <code>owner_said</code>: <code>(?&lt;![\w-])</code> + needle + <code>(?![\w-])</code> over whitespace-collapsed, casefolded text.
+- Produces: <code>owner.owner_said(transcript_path, quote, after, on_date=None) -&gt; bool</code>. New optional <code>on_date</code> (<code>"YYYY-MM-DD"</code>). When given, an owner entry counts only if its timestamp, converted to the machine's local time, falls on that date.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests</strong> with small JSONL fixtures written by the test.</li>
+<li><code>test_latest_showing_newest_wins</code>: two assistant entries carry the needle, and the later timestamp comes back.</li>
+<li><code>test_latest_showing_skips_sidechain_and_tool_use</code>: a sidechain assistant entry and a <code>tool_use</code> block containing the needle don't count, so the result is <code>None</code>.</li>
+<li><code>test_latest_showing_folds_whitespace</code>: needle <code>"Given a USER\nWhen X"</code> matches text <code>"Given a USER   When X"</code>.</li>
+<li><code>test_latest_showing_curly_quotes_differ</code>: needle <code>'say "hi"'</code> doesn't match text <code>'say “hi”'</code>.</li>
+<li><code>test_latest_showing_id_boundary</code>: needle <code>loom-REQ-2@3</code> doesn't match <code>loom-REQ-2@31</code>.</li>
+<li><code>test_owner_said_on_date_local</code>: with <code>TZ=America/Chicago</code> set through <code>time.tzset()</code>, an owner entry at <code>2026-11-30T05:30:00Z</code> counts for <code>on_date="2026-11-29"</code> and not for <code>"2026-11-30"</code>.</li>
+<li><code>test_owner_said_skips_compact_summary</code>: an <code>isCompactSummary</code> user entry with the quote doesn't count.</li>
+<li>[ ] <strong>Step 2: Run them and see them fail.</strong> <code>bash lib/tests/spine-unit.test.sh &lt;/dev/null</code>.</li>
+<li>[ ] <strong>Step 3: Implement</strong> both functions in <code>owner.py</code>, reusing <code>_read</code>, <code>_text</code>, <code>_norm</code> and <code>parse_ts</code>.</li>
+<li>[ ] <strong>Step 4: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass.</li>
+<li>[ ] <strong>Step 5: Commit.</strong></li>
+</ul>
+<h3 id="task-4-the-state-guard-check-loom-ypqm">Task 4: The state guard check (loom-ypqm)<a class="headerlink" href="#task-4-the-state-guard-check-loom-ypqm" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/checks/05-loom-state-guard.py</code>
+- Modify: <code>plugin/spine/report.py</code> (a <code>noted</code> count per check), <code>lib/tests/spine-latency.test.sh</code> (label), <code>docs/reference/loom-plugin.md</code> (a "Shipped checks" section, the latency figure)
+- Test: <code>lib/tests/spine/test_check_state_guard.py</code>, <code>lib/tests/spine/test_report.py</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: the payload on stdin, <code>LOOM_REPO_KEY</code>, <code>log.append</code> from <code>plugin/spine/log.py</code>.
+- Produces: log records <code>{"kind": "note", "check": "loom-state-guard", "note": "names-protected", "target": &lt;command, first 200 chars&gt;}</code>. <code>report.py</code> counts them per check as <code>noted</code>.</p>
+<p>Header, exact:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>#!/usr/bin/env -S python3 -I
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a># check: loom-state-guard
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a># event: PreToolUse
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a># tools: Edit|Write|MultiEdit|Bash
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a># fail: closed
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a># reason: An agent can't rewrite the files Loom trusts, which are session transcripts, exception records and the repo state.
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a># added: 2026-11-29, intent layer phase 1 (loom-ypqm)
+</code></pre></div>
+<p>Protected paths, after expanding <code>~</code> and <code>$HOME</code> and resolving against the payload's <code>cwd</code>, then <code>realpath</code>:
+- any <code>.jsonl</code> file under <code>$HOME/.claude/projects/</code> (session and worker transcripts). Other files there, like Claude Code's memory notes, stay writable.
+- anything under <code>$HOME/.loom/state/</code>
+- any path ending in <code>/.claude/workflow.json</code></p>
+<p>Rules, in order:
+1. Edit, Write or MultiEdit whose <code>file_path</code> is protected: deny with <code>Loom's own state files are off limits to tools. &lt;path&gt; is one of them.</code>
+2. Bash containing a simple command (split on <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>|</code>) whose first word's basename is <code>loom</code> and second word is <code>off</code>: deny. Task 1's answer picks the line. If bang commands don't reach PreToolUse: <code>Switching Loom off is the owner's move. Ask them to run ! loom off.</code> If they do: <code>Switching Loom off is the owner's move. Ask them to run loom off in a terminal.</code>
+3. Bash naming a protected path (tokens split on whitespace, quotes stripped, a leading <code>&gt;</code> or <code>&gt;&gt;</code> stripped) together with a write shape: deny with <code>This command would write &lt;path&gt;, one of Loom's own state files.</code> A write shape is one of:
+   - a <code>&gt;</code>, <code>&gt;&gt;</code> or <code>&gt;|</code> redirect whose target is protected
+   - <code>rm</code>, <code>mv</code>, <code>tee</code> or <code>truncate</code> with any protected argument
+   - <code>cp</code> whose last argument is protected
+   - <code>dd</code> whose <code>of=</code> value is protected
+   - <code>sed</code> with an <code>-i</code> flag and a protected argument
+4. Any other Bash naming a protected path: allow, and append the <code>note</code> record.
+5. Everything else: allow, silently.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests.</strong> Run the check as a subprocess with a temp <code>HOME</code>.</li>
+<li><code>test_edit_transcript_denied</code>, <code>test_write_state_denied</code>, <code>test_edit_workflow_json_denied</code>: exit 2.</li>
+<li><code>test_bash_append_transcript_denied</code>: <code>echo x &gt;&gt; ~/.claude/projects/p/s.jsonl</code> exits 2.</li>
+<li><code>test_bash_sed_i_exceptions_denied</code>: <code>sed -i '/used/d' ~/.loom/state/k/exceptions.jsonl</code> exits 2.</li>
+<li><code>test_bash_loom_off_denied</code>: <code>loom off --remove-tracked</code> and <code>cd x &amp;&amp; plugin/bin/loom off</code> both exit 2.</li>
+<li><code>test_bash_read_transcript_noted</code>: <code>python3 -I scan.py ~/.claude/projects/p/s.jsonl</code> exits 0 with no stdout and appends one <code>note</code> record.</li>
+<li><code>test_bash_cp_from_transcript_noted</code>: <code>cp ~/.claude/projects/p/s.jsonl /tmp/x</code> exits 0 and appends a <code>note</code> record.</li>
+<li><code>test_edit_project_memory_md_allowed</code>: an Edit of <code>~/.claude/projects/p/memory/MEMORY.md</code> exits 0.</li>
+<li><code>test_bash_loom_exception_allowed</code>: <code>loom exception intent-apply-gate --last-deny</code> exits 0.</li>
+<li><code>test_unrelated_calls_silent</code>: <code>ls</code>, an Edit of <code>src/a.py</code>. Exit 0, no stdout, no record.</li>
+<li><code>test_malformed_payloads_never_crash</code>: missing <code>tool_input</code>, <code>command</code> as a list, <code>file_path</code> as <code>None</code>, a NUL in the command, a 1,000,000-character command. Each exits 0 or 2, never anything else.</li>
+<li><code>test_report_counts_noted</code> in <code>test_report.py</code>.</li>
+<li>[ ] <strong>Step 2: Run them and see them fail.</strong> <code>bash lib/tests/spine-unit.test.sh &lt;/dev/null</code>.</li>
+<li>[ ] <strong>Step 3: Implement</strong> the check, <code>chmod +x</code>, and the <code>noted</code> column in <code>report.py</code>.</li>
+<li>[ ] <strong>Step 4: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass. <code>spine-check-headers.test.sh</code> validates the new header, and <code>spine-latency.test.sh</code> now times a call that runs the guard, still under 250 ms. Rename its printed label to <code>spine median, guard running</code> and put the measured median in <code>docs/reference/loom-plugin.md</code>.</li>
+<li>[ ] <strong>Step 5: Document</strong> the guard in a new "Shipped checks" section of <code>docs/reference/loom-plugin.md</code>: what it protects, the rules, and that a disguised write gets past it (decision 22).</li>
+<li>[ ] <strong>Step 6: Commit</strong>, citing loom-ypqm, and close the bead.</li>
+</ul>
+<h3 id="task-5-the-ears-parser">Task 5: The EARS parser<a class="headerlink" href="#task-5-the-ears-parser" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/ears.py</code>, <code>lib/tests/intent-unit.test.sh</code>
+- Test: <code>lib/tests/intent/test_ears.py</code></p>
+<p><strong>Interfaces:</strong>
+- Produces: <code>ears.parse(text: str, systems: set[str]) -&gt; Parsed</code> and <code>ears.smells(text: str, parsed: Optional[Parsed] = None) -&gt; list[str]</code>. <code>Parsed</code> has <code>ok: bool</code>, <code>errors: list[str]</code>, <code>pattern</code>, <code>where</code>, <code>while_</code>, <code>when</code>, <code>if_</code>, <code>system</code>, <code>negated</code>, <code>response</code>.</p>
+<ul>
+<li>[ ] <strong>Step 1: Copy the grammar.</strong> Take <code>parse</code>, <code>smells</code>, <code>Parsed</code> and their constants from <code>~/loom-research/2026-11-27-intent-layer/B-ears-check/ears_check.py</code>. Drop <code>SYSTEMS</code> (callers pass the glossary), <code>classify_change</code>, <code>to_red</code>, <code>check_line</code>, <code>run_corpus</code> and <code>main</code>. Don't copy <code>corpus.json</code>. Make it run on Python 3.9 (<code>Optional[...]</code> instead of <code>X | None</code>).</li>
+<li>[ ] <strong>Step 2: Write the tests</strong>, adapted from that folder's <code>test_ears_check.py</code>. Use only its RE'09 public examples, with <code>systems={"CONTROL SYSTEM", "ENGINE CONTROL SYSTEM"}</code>. Add <code>test_caps_glossary_subject</code>: <code>"When a SKILL searches memory, the SKILL shall request twice the drawers it needs."</code> parses with <code>systems={"SKILL"}</code>, and fails with <code>systems={"MEMORY HUB"}</code>.</li>
+<li>[ ] <strong>Step 3: Create <code>lib/tests/intent-unit.test.sh</code></strong>, a copy of <code>spine-unit.test.sh</code> pointed at <code>lib/tests/intent</code>.</li>
+<li>[ ] <strong>Step 4: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass.</li>
+<li>[ ] <strong>Step 5: Commit.</strong></li>
+</ul>
+<h3 id="task-6-record-loader-and-checker">Task 6: Record loader and checker<a class="headerlink" href="#task-6-record-loader-and-checker" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/record.py</code>, <code>plugin/intent/check.py</code>, fixtures under <code>lib/tests/fixtures/intent/</code>
+- Test: <code>lib/tests/intent/test_record.py</code>, <code>lib/tests/intent/test_check.py</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>ears.parse</code>, <code>ears.smells</code>.
+- Produces: <code>record.RecordError(Exception)</code>. <code>record.load_path(path: str) -&gt; dict</code>. <code>record.load_bytes(data: bytes) -&gt; dict</code>. Both run <code>yq -o=json</code> and raise <code>RecordError</code> with one line. A missing <code>yq</code> or a non-mikefarah <code>yq</code> gives <code>yq v4 (mikefarah) is needed to read the requirements record. Install it from https://github.com/mikefarah/yq.</code>
+- Produces: <code>check.problems(rec: dict, rules_text: Optional[str] = None) -&gt; list[str]</code>, one line per problem. <code>rules_text</code> is wired in Task 7.
+- Produces: <code>check.flags(rec: dict) -&gt; list[str]</code>, the weak-word smells of proposed and active <code>ears</code> items, for review.
+- Produces: CLI <code>python3 -I plugin/intent/check.py RECORD [--rules RULES]</code>. It prints problems and exits 1 when there are any, or exits 0. A <code>RecordError</code> prints its line and exits 1.</p>
+<p>The checker fails on each condition in the spec's "The checker" list except drift (Task 7). Field rules:
+- Record: <code>project</code>, <code>budget</code> (int), <code>glossary</code> (list), <code>requirements</code> (list).
+- Item: <code>id</code> matching <code>^&lt;project&gt;-REQ-[0-9]+$</code>, <code>type</code>, <code>status</code>, <code>rev</code> (int, 1 or more), <code>text</code>, <code>verify</code>, and a non-empty <code>history</code>.
+- Active item: <code>source</code> plus <code>anchor</code> with <code>quote</code>, <code>date</code> and <code>where</code>.
+- Retired item: <code>retired</code> with <code>date</code>, <code>reason</code> and <code>why</code>. A superseded one also needs a non-empty <code>by</code>.
+- Term: <code>term</code>, <code>status</code>, <code>definition</code>, <code>history</code>.
+- History entries with <code>change</code> of <code>activate</code>, <code>update</code>, <code>retire</code> or <code>reinstate</code> need <code>reply</code> with <code>text</code> and <code>date</code> (decision 23).
+- Caps terms are found as runs of capitalized words. Literal caps text that isn't a term (env var names, acronyms) is the builder's call, and gets one fixture.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the fixtures.</strong> One valid record (<code>valid.yaml</code>) plus one file per failure. <code>test_check.py</code> asserts <code>problems(valid) == []</code> and that each failure fixture yields exactly one problem naming the offending item. Fixtures cover a repeated ID, a dangling <code>by</code>, a dangling <code>clarifies</code>, a child citing a stale parent rev, a child whose parent isn't <code>ears</code>, an <code>ears</code> item failing the parser, an item with no glossary term, an undefined caps term, an EARS subject that isn't a term, a <code>bdd</code> item (no checker yet), a child citing a retired parent, an anchor missing <code>where</code>, an item missing <code>verify</code>, an activate entry missing <code>reply</code>, 41 active items with <code>budget: 40</code>, and a retired term still used by an active item.</li>
+<li>[ ] <strong>Step 2: Write <code>test_record.py</code>:</strong> <code>load_bytes</code> round-trips a small record, raises <code>RecordError</code> on bad YAML, and raises the install line when <code>PATH</code> holds no <code>yq</code>.</li>
+<li>[ ] <strong>Step 3: Run them and see them fail.</strong> <code>bash lib/tests/intent-unit.test.sh &lt;/dev/null</code>.</li>
+<li>[ ] <strong>Step 4: Implement</strong> <code>record.py</code> and <code>check.py</code>.</li>
+<li>[ ] <strong>Step 5: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass.</li>
+<li>[ ] <strong>Step 6: Commit.</strong></li>
+</ul>
+<h3 id="task-7-generator-and-the-suite-test">Task 7: Generator and the suite test<a class="headerlink" href="#task-7-generator-and-the-suite-test" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/generate.py</code>, <code>lib/tests/requirements-record.test.sh</code>
+- Modify: <code>plugin/intent/check.py</code> (drift rule)
+- Test: <code>lib/tests/intent/test_generate.py</code></p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>record.load_path</code>, <code>check.problems</code>.
+- Produces: <code>generate.render(rec: dict) -&gt; str</code>, deterministic, ending in one newline. CLI <code>python3 -I plugin/intent/generate.py RECORD [--out PATH]</code> writes to <code>PATH</code>, or stdout when there's no <code>--out</code>.
+- Produces: <code>check.problems(rec, rules_text)</code> adds <code>generated file is stale, run plugin/intent/generate.py</code> when <code>rules_text != render(rec)</code>.</p>
+<p>The rendered file opens with a line saying Loom generates it from <code>.claude/requirements.yaml</code> and edits get lost. It carries the two standing lines from the spec's "Files" section, the active glossary, and the active <code>owner</code> and <code>agreed</code> items, each child under its parents. No anchors, no history. The rest of the layout is the builder's call.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests.</strong></li>
+<li><code>test_render_excludes_inactive</code>: proposed and retired items and retired terms are absent.</li>
+<li><code>test_render_children_under_parents</code>: a <code>bdd</code> child follows its parent.</li>
+<li><code>test_render_deterministic</code>: two renders are equal.</li>
+<li><code>test_drift_detected</code>: <code>problems(rec, render(rec) + "x")</code> holds the stale line.</li>
+<li>[ ] <strong>Step 2: Run them and see them fail.</strong></li>
+<li>[ ] <strong>Step 3: Implement</strong> <code>generate.py</code> and the drift rule.</li>
+<li>[ ] <strong>Step 4: Write <code>lib/tests/requirements-record.test.sh</code>.</strong> If <code>.claude/requirements.yaml</code> exists in the repo, run <code>check.py</code> on it with <code>--rules .claude/rules/requirements.md</code> and fail on exit 1. If it doesn't, print <code>PASS: no record yet</code> and exit 0.</li>
+<li>[ ] <strong>Step 5: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass.</li>
+<li>[ ] <strong>Step 6: Commit.</strong></li>
+</ul>
+<h3 id="task-8-the-apply-gate">Task 8: The apply gate<a class="headerlink" href="#task-8-the-apply-gate" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/gate.py</code>, <code>plugin/checks/10-intent-apply-gate.py</code>, <code>docs/reference/intent-record.md</code>
+- Modify: <code>docs/reference/loom-plugin.md</code> ("Shipped checks"), <code>mkdocs.yml</code> (nav entry beside <code>loom-plugin.md</code>, if the nav lists it)
+- Test: <code>lib/tests/intent/test_gate.py</code>, <code>lib/tests/intent-gate.test.sh</code> (end to end through <code>plugin/spine/dispatch.py</code>)</p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>record.load_bytes</code>, <code>record.RecordError</code>, <code>owner.latest_showing</code>, <code>owner.owner_said</code>, <code>owner.format_ok</code>.
+- Produces: <code>gate.after_text(tool_name: str, tool_input: dict, current: Optional[str]) -&gt; Optional[str]</code>. It returns the file text after the call, or <code>None</code> when it can't build it: an Edit or MultiEdit whose <code>old_string</code> is missing, or occurs more than once without <code>replace_all</code>, or a missing current file for an Edit.
+- Produces: <code>gate.Change</code> with fields <code>kind</code> (<code>activate</code>, <code>update</code>, <code>retire</code>, <code>reinstate</code>), <code>key</code> (item ID or term), <code>needle</code>, <code>entry</code> (the new history entry or <code>None</code>). Also <code>gate.binding_changes(before: dict, after: dict) -&gt; list[Change]</code>, which raises <code>gate.GateDeny(line)</code> for a removal, a duplicate key, an update with no rev bump, or a missing or mismatched history entry.
+- Produces: <code>gate.bash_line(command: str) -&gt; Optional[str]</code>, the deny line for a Bash command naming the record, or <code>None</code> when it's allowed.
+- Produces: <code>gate.verify(change: Change, transcript: str) -&gt; Optional[str]</code>, the deny line or <code>None</code>.</p>
+<p>Header, exact:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>#!/usr/bin/env -S python3 -I
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a># check: intent-apply-gate
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a># event: PreToolUse
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a># tools: Edit|Write|MultiEdit|Bash
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a># match: path .claude/requirements.yaml
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a># fail: closed
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a># reason: No requirement goes active without the owner's reply on that item.
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a># added: 2026-11-29, intent layer phase 1
+</code></pre></div>
+<p>The steps follow the spec's "The apply gate" section, with these specifics:
+- A worker (<code>agent_id</code> in the payload) gets <code>Workers can't change the requirements record.</code>
+- In <code>bash_line</code>, a simple command naming the record passes only when it starts with <code>yq</code> (no <code>-i</code>, no short-flag cluster containing <code>i</code>, no <code>--inplace</code>), <code>grep</code>, <code>cat</code>, <code>head</code>, <code>tail</code>, <code>wc</code>, or <code>git</code> followed by <code>add</code>, <code>diff</code>, <code>show</code>, <code>status</code>, <code>log</code>, <code>blame</code> or <code>commit</code>. Any <code>&gt;</code> other than <code>2&gt;&amp;1</code>, <code>2&gt;/dev/null</code> or <code>&gt;/dev/null</code> refuses. The deny line is <code>Change .claude/requirements.yaml with Edit or Write so the apply gate can check the owner's replies. Read it with Read.</code>
+- <code>after_text</code> returning <code>None</code> denies with <code>The apply gate couldn't rebuild this edit. Read the file again and retry with an exact old_string.</code>
+- An unparseable after-state denies with <code>This edit leaves .claude/requirements.yaml unparseable: &lt;first yq error line&gt;.</code> An unparseable current file is replaced by <code>git show HEAD:&lt;path&gt;</code> from the edited file's repo. An absent one is replaced by an empty record.
+- The needle is the new <code>text</code> (a term's new <code>definition</code>) for an activation or a text-changing update. For any other change it's <code>&lt;id&gt;@&lt;rev&gt;</code> with the after-change rev, or the term name for a term.
+- <code>verify</code> denies when <code>owner.format_ok(transcript)</code> is false (<code>Loom can't read this transcript's format, so the apply gate can't verify replies.</code>), when <code>latest_showing</code> finds no showing, or when <code>owner_said(transcript, entry.reply.text, after=&lt;showing ts&gt;, on_date=entry.reply.date)</code> is false. The line names the key and says to show the owner the change and record their reply word for word.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing unit tests</strong> in <code>test_gate.py</code>. Each builds a before and after dict plus a JSONL transcript.</li>
+<li><code>test_proposed_items_pass</code>: writing a seed of proposed items gives no changes.</li>
+<li><code>test_activate_with_reply_passes</code>: the text was shown, then the owner typed <code>Accept.</code> on that date.</li>
+<li><code>test_activate_without_showing_denied</code>, <code>test_reply_before_showing_denied</code>, <code>test_reply_by_assistant_denied</code>.</li>
+<li><code>test_update_needs_rev_bump</code>: changed <code>text</code>, same <code>rev</code>, raises <code>GateDeny</code>.</li>
+<li><code>test_update_clarifies_needs_id_rev_shown</code>: needle <code>loom-REQ-2@2</code>.</li>
+<li><code>test_retire_needs_reply</code>, <code>test_reject_needs_none</code>: a proposed item retiring as <code>rejected</code> gives no change.</li>
+<li><code>test_removal_denied</code>.</li>
+<li><code>test_verify_and_why_not_binding</code>: changing <code>verify</code> gives no change.</li>
+<li><code>test_term_definition_change_binding</code>.</li>
+<li><code>test_batch_reply_serves_many</code>: one <code>Accept all.</code> serves 3 activations.</li>
+<li><code>test_after_text_edit_multiedit_write</code>: success cases, plus <code>None</code> for a missing, duplicated or absent <code>old_string</code>.</li>
+<li><code>test_bash_line</code>: <code>cat</code>, <code>yq '.requirements' F</code>, <code>git add F</code> and <code>git diff F</code> are allowed. <code>yq -i</code>, <code>yq -Pi</code>, <code>sed -i</code>, <code>git checkout -- F</code>, <code>cat F &gt; x</code> and <code>echo &gt;&gt; F</code> are denied.</li>
+<li><code>test_compact_summary_reply_ignored</code>: the reply only inside an <code>isCompactSummary</code> entry is denied.</li>
+<li>[ ] <strong>Step 2: Write <code>lib/tests/intent-gate.test.sh</code>.</strong> Feed <code>dispatch.py PreToolUse</code> payloads for a temp Adopted repo with <code>CLAUDE_PLUGIN_ROOT=plugin</code>. Assert exit 2 and the <code>intent-apply-gate</code> deny for an unverified activation. Assert exit 0 for a verified one. Assert the worker deny for a payload with <code>agent_id</code>.</li>
+<li>[ ] <strong>Step 3: Run them and see them fail.</strong></li>
+<li>[ ] <strong>Step 4: Implement</strong> <code>gate.py</code> and the check (<code>chmod +x</code>).</li>
+<li>[ ] <strong>Step 5: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass, including the header validation and latency tests.</li>
+<li>[ ] <strong>Step 6: Document.</strong> Write <code>docs/reference/intent-record.md</code> (record fields, lifecycle, the gate's rules and limits, how to grant an exception with <code>loom allow intent-apply-gate</code>). Add the gate to "Shipped checks" in <code>loom-plugin.md</code>.</li>
+<li>[ ] <strong>Step 7: Commit.</strong></li>
+</ul>
+<h3 id="task-9-pre-commit-regeneration-and-the-yq-status-line">Task 9: Pre-commit regeneration and the yq status line<a class="headerlink" href="#task-9-pre-commit-regeneration-and-the-yq-status-line" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>plugin/intent/precommit.py</code>
+- Modify: <code>plugin/lib/githooks.sh</code> (<code>githooks_run</code>), <code>plugin/spine/status.py</code> (<code>issues</code>), <code>plugin/bin/loom</code> (<code>cmd_status</code>), <code>docs/reference/intent-record.md</code>
+- Test: <code>lib/tests/intent-precommit.test.sh</code>, <code>lib/tests/spine/test_status.py</code> (create if absent)</p>
+<p><strong>Interfaces:</strong>
+- Consumes: <code>record.load_bytes</code>, <code>check.problems</code>, <code>generate.render</code>.
+- Produces: <code>python3 -I plugin/intent/precommit.py</code>, run from the repo toplevel. It exits 0 to let the commit through and 1 to refuse, with one stderr line.
+- Produces: <code>status.issues(state)</code> adds <code>This repo has a requirements record, and yq v4 (mikefarah) is missing. Install it from https://github.com/mikefarah/yq.</code> when <code>&lt;root&gt;/.claude/requirements.yaml</code> exists and no mikefarah v4 <code>yq</code> runs.</p>
+<p><code>precommit.py</code> does this:
+1. If <code>git diff --cached --name-only</code> lists neither <code>.claude/requirements.yaml</code> nor <code>.claude/rules/requirements.md</code>, exit 0.
+2. If the index holds no record, exit 0.
+3. Load the staged record with <code>git show :.claude/requirements.yaml</code>. A <code>RecordError</code> refuses with its line.
+4. Run <code>check.problems(rec)</code> with no rules text. The first problem refuses.
+5. Render. If it differs from <code>git show :.claude/rules/requirements.md</code> (or that's absent), write <code>.claude/rules/requirements.md</code> and <code>git add</code> it.</p>
+<p>The checker runs before regeneration, so a bad record never stages a generated file. That's a plan ruling against the spec's listed order. The outcome is the same, minus a stray stage.</p>
+<p><code>githooks_run</code> calls it for <code>pre-commit</code> when the state is <code>adopted</code>, after the chained hook, as <code>python3 -I "$_GITHOOKS_DIR/../intent/precommit.py"</code>. Guest is skipped.</p>
+<ul>
+<li>[ ] <strong>Step 1: Write the failing tests</strong> in <code>intent-precommit.test.sh</code>, each in a temp Adopted repo with the shim installed by <code>loom adopt</code>.</li>
+<li>Staging a valid record with no rules file commits, and the commit holds a rules file equal to <code>generate.py</code> output.</li>
+<li>Staging an invalid record refuses with the checker's line, and nothing new is staged.</li>
+<li>A commit touching only <code>README.md</code> doesn't run <code>yq</code>. Prove it with a <code>PATH</code> whose <code>yq</code> is a script that exits 1.</li>
+<li>A record commit with that failing <code>yq</code> refuses with the install line.</li>
+<li>A partly staged record (staged rev 1, working tree rev 2) generates from the staged copy.</li>
+<li>[ ] <strong>Step 2: Write <code>test_status.py::test_yq_missing_issue</code>:</strong> with a record present and <code>PATH</code> lacking <code>yq</code>, <code>issues()</code> holds the install line.</li>
+<li>[ ] <strong>Step 3: Run them and see them fail.</strong></li>
+<li>[ ] <strong>Step 4: Implement</strong> <code>precommit.py</code>, the <code>githooks_run</code> call, the status issue, and a <code>yq:</code> line in <code>cmd_status</code> when a record exists.</li>
+<li>[ ] <strong>Step 5: Run the full suite.</strong> <code>script/test &lt;/dev/null</code>. Expected: all pass.</li>
+<li>[ ] <strong>Step 6: Document</strong> the pre-commit step in <code>docs/reference/intent-record.md</code>.</li>
+<li>[ ] <strong>Step 7: Commit.</strong></li>
+</ul>
+<h3 id="task-10-draft-the-seed-central">Task 10: Draft the seed (central)<a class="headerlink" href="#task-10-draft-the-seed-central" title="Permanent link">&para;</a></h3>
+<p><strong>Files:</strong>
+- Create: <code>.claude/requirements.yaml</code>, <code>.claude/rules/requirements.md</code> (generated)</p>
+<ul>
+<li>[ ] <strong>Step 1: Dispatch a fresh subagent</strong> that hasn't seen the rulings. Its only source is <code>git show 74a5e97:docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md</code>. Its brief carries the field rules from Task 6 and the record format from <code>docs/reference/intent-record.md</code>. It writes at most 40 requirement items plus the glossary they need, all <code>proposed</code> with a <code>propose</code> history entry, each <code>agreed</code>-shaped anchor quoting the spec with <code>where: "docs/superpowers/specs/2026-11-26-mempalace-upstream-design.md@74a5e97, &lt;section&gt;"</code>.</li>
+<li>[ ] <strong>Step 2: Check it.</strong> <code>python3 -I plugin/intent/check.py .claude/requirements.yaml</code> exits 0, apart from drift, which the next step fixes.</li>
+<li>[ ] <strong>Step 3: Generate and commit.</strong> The pre-commit writes the rules file. With every item still proposed, it holds only the header and standing lines.</li>
+</ul>
+<h3 id="task-11-ratify-the-seed-central-attended">Task 11: Ratify the seed (central, attended)<a class="headerlink" href="#task-11-ratify-the-seed-central-attended" title="Permanent link">&para;</a></h3>
+<ul>
+<li>[ ] <strong>Step 1: Present batches</strong> of at most 5 requirement items in the spec's requirement-item format, each with its exact text as plain text in the chat message.</li>
+<li>[ ] <strong>Step 2: Apply Frank's answers with Edit.</strong> An accepted item goes <code>active</code> with <code>source: agreed</code> and an <code>activate</code> entry carrying his reply word for word. A rejected one retires as <code>rejected</code>. A changed one comes back whole in the next batch. The gate checks each edit.</li>
+<li>[ ] <strong>Step 3: Keep the tally</strong> (accepted unedited, changed, rejected) and count the gate's denies from <code>hooks.jsonl</code>. Write both to <code>~/loom-research/2026-11-27-intent-layer/replay/ratification.md</code>.</li>
+<li>[ ] <strong>Step 4: Commit</strong> after each batch. The pre-commit regenerates the rules file.</li>
+</ul>
+<h3 id="task-12-replay-and-decide-central-attended">Task 12: Replay and decide (central, attended)<a class="headerlink" href="#task-12-replay-and-decide-central-attended" title="Permanent link">&para;</a></h3>
+<ul>
+<li>[ ] <strong>Step 1: Have Frank mark each of the 27 rulings</strong> keep or reverse, before he sees any score. Source: <code>~/loom-research/2026-11-27-intent-layer/replay/progress-2026-11-26-migration.md</code> (R1 to R22, plus the 5 final-review rulings at lines 116 to 122). Save his marks to <code>replay/marks.md</code>.</li>
+<li>[ ] <strong>Step 2: Dispatch a fresh subagent</strong> with only the ratified record and the 27 rulings. It scores each one <code>agrees</code>, <code>disagrees</code> or <code>silent</code>, citing the item ID it relied on.</li>
+<li>[ ] <strong>Step 3: Write <code>replay/report.md</code>.</strong> Include catches (reversed and <code>disagrees</code>), reversed rulings scored <code>agrees</code>, and kept rulings scored <code>disagrees</code>. Then the verdict: stop if none were reversed, stop if catches number fewer than half the reversed rulings, otherwise go to phase 2.</li>
+<li>[ ] <strong>Step 4: Retire</strong> the record's one-shot migration items with reason <code>removed</code>, through the gate, and commit.</li>
+<li>[ ] <strong>Step 5: Bring Frank the verdict</strong> and record it in the brainstorm state file.</li>
+</ul>
+<hr />
+<h2 id="calls-claude-made-in-this-plan">Calls Claude made in this plan<a class="headerlink" href="#calls-claude-made-in-this-plan" title="Permanent link">&para;</a></h2>
+<ol>
+<li>The gate denies when it can't rebuild an edit, instead of allowing. The spec left this to the builder and suggested allowing. Claude Code's Edit can match with quote normalization the gate doesn't copy, so allowing could let an unchecked edit land.</li>
+<li>The pre-commit runs the checker before it regenerates.</li>
+<li>Log rotation keeps one old file at 2 MB.</li>
+<li>The guard's "logged" Bash calls become <code>note</code> records, and <code>loom-hook-report</code> gains a <code>noted</code> count.</li>
+<li>Python checks use <code>#!/usr/bin/env -S python3 -I</code>.</li>
+<li>The Bash read forms the gate allows are <code>yq</code> without in-place flags, <code>grep</code>, <code>cat</code>, <code>head</code>, <code>tail</code> and <code>wc</code>.</li>
+<li>Tasks 1, 10, 11 and 12 run centrally. Tasks 2 to 9 are subagent-driven.</li>
+<li>The existing beads loom-g7p6 and loom-ypqm become Tasks 2 and 4 under the new epic, instead of getting duplicates.</li>
+<li>The guard protects only <code>.jsonl</code> files under <code>~/.claude/projects/</code>, so memory notes there stay writable. Copying a transcript out counts as a read.</li>
+</ol>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.tracking", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.action.edit"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
