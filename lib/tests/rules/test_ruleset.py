@@ -1,9 +1,11 @@
 """Unit tests for plugin/rulesys/ruleset.py (loom-myg3)."""
+import glob
 import json
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "plugin"))
@@ -245,6 +247,99 @@ class RulesetTest(unittest.TestCase):
                          "Go. Open /x. .claude/rules/loom-process.md, Memory")
         self.assertEqual(ruleset.shown_route(r), "Open <cwd>.")
         self.assertIn("Open <cwd>.", ruleset.shown(r))
+
+
+class LoadCacheTest(unittest.TestCase):
+    """load_all keeps validated records on disk, keyed on file stamps, so a
+    hook call doesn't validate every record again (Task 7, carried from
+    Task 5)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = os.path.join(self.tmp.name, "home")
+        os.makedirs(self.home)
+        p = mock.patch.dict(os.environ, {"HOME": self.home})
+        p.start()
+        self.addCleanup(p.stop)
+        self.rules = os.path.join(self.tmp.name, "rules")
+        os.makedirs(self.rules)
+
+    def bump(self, path):
+        st = os.stat(path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+
+    def test_second_load_skips_validation(self):
+        area_file(self.rules, "one", [good()])
+        first = ruleset.load_all(self.rules)
+        with mock.patch.object(ruleset, "problems",
+                               wraps=ruleset.problems) as spy:
+            second = ruleset.load_all(self.rules)
+        self.assertEqual(spy.call_count, 0)
+        self.assertEqual(first, second)
+
+    def test_changed_file_is_reloaded(self):
+        path = area_file(self.rules, "one", [good()])
+        ruleset.load_all(self.rules)
+        area_file(self.rules, "one", [good(statement="A new rule says this.")])
+        self.bump(path)
+        recs = ruleset.load_all(self.rules)
+        self.assertEqual(recs["r1"]["statement"], "A new rule says this.")
+
+    def test_changed_file_is_validated_again(self):
+        path = area_file(self.rules, "one", [good()])
+        ruleset.load_all(self.rules)
+        area_file(self.rules, "one", [good(level="warn")])
+        self.bump(path)
+        with self.assertRaises(ruleset.RuleError):
+            ruleset.load_all(self.rules)
+
+    def test_changed_action_file_is_validated_again(self):
+        repo = os.path.join(self.tmp.name, "repo")
+        os.makedirs(os.path.join(repo, "plugin"))
+        act = os.path.join(repo, "plugin", "act.py")
+        with open(act, "w") as f:
+            f.write("def run():\n    pass\n")
+        area_file(self.rules, "one", [good(
+            duty="perform", action="plugin/act.py:run")])
+        with mock.patch.object(ruleset, "REPO", repo):
+            ruleset.load_all(self.rules)
+            with open(act, "w") as f:
+                f.write("def other():\n    pass\n")
+            self.bump(act)
+            with self.assertRaises(ruleset.RuleError):
+                ruleset.load_all(self.rules)
+
+    def test_new_file_in_folder_is_read(self):
+        area_file(self.rules, "one", [good()])
+        ruleset.load_all(self.rules)
+        area_file(self.rules, "two", [good(id="r2")])
+        self.assertEqual(sorted(ruleset.load_all(self.rules)), ["r1", "r2"])
+
+    def test_corrupt_cache_falls_back_to_validation(self):
+        area_file(self.rules, "one", [good()])
+        ruleset.load_all(self.rules)
+        files = glob.glob(os.path.join(ruleset.cache_dir(), "*.json"))
+        self.assertTrue(files)
+        for c in files:
+            with open(c, "w") as f:
+                f.write("{not json")
+        self.assertEqual(list(ruleset.load_all(self.rules)), ["r1"])
+
+    def test_cache_lives_in_loom_home_with_mode_0600(self):
+        area_file(self.rules, "one", [good()])
+        ruleset.load_all(self.rules)
+        self.assertTrue(ruleset.cache_dir().startswith(
+            os.path.join(self.home, ".loom")))
+        files = glob.glob(os.path.join(ruleset.cache_dir(), "*.json"))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(os.stat(files[0]).st_mode & 0o777, 0o600)
+
+    def test_unwritable_cache_still_loads(self):
+        area_file(self.rules, "one", [good()])
+        with open(os.path.join(self.home, ".loom"), "w") as f:
+            f.write("a file where the folder would go")
+        self.assertEqual(list(ruleset.load_all(self.rules)), ["r1"])
 
 
 if __name__ == "__main__":

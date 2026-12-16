@@ -3,11 +3,10 @@ import subprocess
 import time
 from typing import Optional, Tuple
 
+from . import rulebook
 from .hub import HEALTH_TIMEOUT_S, Status, status
 
 RESTART = ["systemctl", "--user", "restart", "mempalace-hub.service"]
-RESTART_TEXT = "systemctl --user restart mempalace-hub.service"
-RUNBOOK = "memory-server/docs/upstream-hub.md"
 FAT_PREFIX = "fat mempalace-mcp proxy"
 POLL_S = 0.5
 HEALTH_S = HEALTH_TIMEOUT_S
@@ -41,30 +40,20 @@ def recover(home: Optional[str] = None, run=subprocess.run, sleep=time.sleep,
 def instructions(st) -> str:
     if st.state != "down":
         return ""
-    lines = [f"MemPalace is down: {st.detail}."]
-    if not _fat_only(st):
-        lines += [
-            "1. systemctl --user status mempalace-hub.service",
-            "2. journalctl --user -u mempalace-hub.service -n 100 --no-pager",
-            f"3. {RESTART_TEXT}",
-            f"4. The hub runbook is {RUNBOOK} in the loom repo. "
-            "Section 2 lists the four config traps, and section 3 the full checks.",
-        ]
+    if _fat_only(st):
+        lines = [rulebook.text("memory-down-session", "head", detail=st.detail)]
+    else:
+        lines = [rulebook.text("memory-down-session", detail=st.detail)]
     for p in st.fat:
-        lines.append(
-            f"A MemPalace proxy fell back to local mode (pid {p.pid}, "
-            f"{round(p.rss_kb / 1024)} MB, session in {p.cwd}). "
-            "Restart that Claude Code session.")
+        lines.append(rulebook.text("memory-proxy-session", pid=p.pid,
+                                   mb=round(p.rss_kb / 1024), cwd=p.cwd))
     return "\n".join(lines)
 
 
 def down_line(st) -> str:
     if st.state != "down":
         return ""
-    head = (f"MemPalace is down ({st.detail}), and that blocks tasks until "
-            "it's fixed.")
     if _fat_only(st) and st.fat:
-        return (f"{head} Restart the Claude Code session in {st.fat[0].cwd}. "
-                "Rules: .claude/rules/loom-process.md, When memory is down.")
-    return (f"{head} Try {RESTART_TEXT}, and if it stays down see "
-            f"{RUNBOOK} in the loom repo.")
+        return rulebook.text("memory-down-proxy", detail=st.detail,
+                             cwd=st.fat[0].cwd)
+    return rulebook.text("memory-down-block", detail=st.detail)

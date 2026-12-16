@@ -1,0 +1,539 @@
+{
+  "area": "memory",
+  "title": "Memory rules",
+  "rules": [
+    {
+      "id": "memory-recall",
+      "statement": "When a task starts, Loom pulls what memory holds for it into the session.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim"
+        },
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "any": [
+              {
+                "now": {
+                  "fact": "session_started",
+                  "args": []
+                }
+              },
+              {
+                "now": {
+                  "fact": "claimed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "skill_called",
+                  "args": [
+                    "superpowers:brainstorming"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "probe": "hub_up"
+          },
+          {
+            "probe": "recall_found",
+            "args": [
+              "B"
+            ]
+          }
+        ]
+      },
+      "action": "plugin/memory/recall.py:recall",
+      "level": "context",
+      "mode": "watch",
+      "route": "Check one against the code or the record before acting on it. Full text: mempalace_get_drawer with its id.",
+      "pointer": ".claude/rules/loom-process.md, Pulling memory in",
+      "why": "A task that starts without its memory repeats work and misses decisions made before.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-47",
+        "loom-REQ-55"
+      ],
+      "messages": {
+        "main": "Memory for {label}, from MemPalace. Each entry is dated. {route}"
+      }
+    },
+    {
+      "id": "memory-recall-skipped",
+      "statement": "A check that runs short of time skips recall and tells the agent how to pull memory in by hand.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim"
+        },
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "probe": "hub_up"
+          },
+          {
+            "probe": "recall_budget_short"
+          }
+        ]
+      },
+      "action": "plugin/memory/gate.py:time_left",
+      "level": "nudge",
+      "mode": "watch",
+      "route": "Run /recall <topic> to pull it in.",
+      "pointer": ".claude/rules/loom-process.md, Pulling memory in",
+      "why": "The spine kills a check at 10 seconds, so a slow recall would lose everything the check prints.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-47",
+        "loom-REQ-52"
+      ],
+      "messages": {
+        "main": "Recall was skipped to stay inside the check's time limit. {route}"
+      }
+    },
+    {
+      "id": "memory-not-set-up",
+      "statement": "A machine with no MemPalace hub runs tasks without memory and says so at session start.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        }
+      ],
+      "condition": {
+        "probe": "hub_not_set_up"
+      },
+      "action": "plugin/checks/25-memory-session.py:main",
+      "level": "context",
+      "mode": "watch",
+      "route": "To set it up, follow memory-server/docs/upstream-hub.md section 1 in the loom repo.",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "A machine without a hub must still run tasks, and the owner should know memory is off.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-59"
+      ],
+      "messages": {
+        "main": "Memory isn't set up on this machine (no MemPalace hub), so tasks run without it. {route}"
+      }
+    },
+    {
+      "id": "memory-restarted",
+      "statement": "When Loom restarts a down hub and it comes back, the check says so and carries on.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim"
+        },
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+close\\b"
+        }
+      ],
+      "condition": {
+        "probe": "hub_restarted"
+      },
+      "action": "plugin/memory/gate.py:open_hub",
+      "level": "context",
+      "mode": "watch",
+      "route": "",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "A restart the owner never hears about hides a hub that keeps falling over.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-57"
+      ],
+      "messages": {
+        "main": "MemPalace was down ({was}). Loom restarted mempalace-hub.service and it's back."
+      }
+    },
+    {
+      "id": "memory-down-block",
+      "statement": "Memory down blocks a claim, a brainstorm or a close until it's fixed.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim",
+          "replaces": "memory-claim"
+        },
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null,
+          "replaces": "memory-brainstorm"
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+close\\b",
+          "replaces": "memory-close"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "any": [
+              {
+                "now": {
+                  "fact": "claimed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "skill_called",
+                  "args": [
+                    "superpowers:brainstorming"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "closed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "probe": "hub_down"
+          },
+          {
+            "not": {
+              "probe": "proxy_fallback_only"
+            }
+          }
+        ]
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Try systemctl --user restart mempalace-hub.service, and if it stays down see memory-server/docs/upstream-hub.md in the loom repo.",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "Work done while memory is down never gets recalled or saved, so the owner wants it fixed first.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-56",
+        "loom-REQ-57"
+      ],
+      "messages": {
+        "main": "MemPalace is down ({detail}), and that blocks tasks until it's fixed. {route}"
+      }
+    },
+    {
+      "id": "memory-down-proxy",
+      "statement": "A MemPalace proxy that fell back to local mode blocks a claim, a brainstorm or a close until its session restarts.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim",
+          "replaces": "memory-claim"
+        },
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null,
+          "replaces": "memory-brainstorm"
+        },
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+close\\b",
+          "replaces": "memory-close"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "any": [
+              {
+                "now": {
+                  "fact": "claimed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "skill_called",
+                  "args": [
+                    "superpowers:brainstorming"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "closed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "probe": "hub_down"
+          },
+          {
+            "probe": "proxy_fallback_only"
+          }
+        ]
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Restart the Claude Code session in {cwd}.",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "A proxy in local mode writes to a private store the hub never sees, which splits the palace.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-42",
+        "loom-REQ-56"
+      ],
+      "messages": {
+        "main": "MemPalace is down ({detail}), and that blocks tasks until it's fixed. {route} Rules: {pointer}."
+      }
+    },
+    {
+      "id": "memory-down-session",
+      "statement": "When memory is down at session start, the session gets the steps to fix it.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        }
+      ],
+      "condition": {
+        "probe": "hub_down"
+      },
+      "action": "plugin/memory/recovery.py:instructions",
+      "level": "nudge",
+      "mode": "watch",
+      "route": "1. systemctl --user status mempalace-hub.service\n2. journalctl --user -u mempalace-hub.service -n 100 --no-pager\n3. systemctl --user restart mempalace-hub.service\n4. The hub runbook is memory-server/docs/upstream-hub.md in the loom repo. Section 2 lists the four config traps, and section 3 the full checks.",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "Memory down blocks tasks, so the session needs the fix steps before it tries one.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-56",
+        "loom-REQ-57"
+      ],
+      "messages": {
+        "main": "MemPalace is down: {detail}.\n{route}",
+        "head": "MemPalace is down: {detail}."
+      },
+      "fragments": [
+        "head"
+      ]
+    },
+    {
+      "id": "memory-proxy-session",
+      "statement": "At session start Loom names each MemPalace proxy that fell back to local mode so its session can be restarted.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null
+        }
+      ],
+      "condition": {
+        "probe": "proxy_fallback"
+      },
+      "action": "plugin/memory/recovery.py:instructions",
+      "level": "nudge",
+      "mode": "watch",
+      "route": "Restart that Claude Code session.",
+      "pointer": ".claude/rules/loom-process.md, When memory is down",
+      "why": "Only restarting its own session fixes a proxy in local mode, so the owner needs to know which one.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-42",
+        "loom-REQ-57"
+      ],
+      "messages": {
+        "main": "A MemPalace proxy fell back to local mode (pid {pid}, {mb} MB, session in {cwd}). {route}"
+      }
+    },
+    {
+      "id": "memory-bug-researcher",
+      "statement": "Claiming a bug bead reminds central to dispatch the bug-family-researcher agent.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+update\\b[^\\n]*--claim"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "now": {
+              "fact": "claimed",
+              "args": [
+                "B"
+              ]
+            }
+          },
+          {
+            "probe": "bug_bead",
+            "args": [
+              "B"
+            ]
+          }
+        ]
+      },
+      "action": "plugin/checks/30-memory-claim.py:bug_line",
+      "level": "nudge",
+      "mode": "watch",
+      "route": "dispatch the bug-family-researcher agent to find prior art for its family.",
+      "pointer": "agents/bug-family-researcher.md in the loom repo",
+      "why": "A bug often has relatives fixed before, and finding them first saves a second fix.",
+      "portable": true,
+      "requirements": [],
+      "messages": {
+        "main": "Bead {id} is a bug. Before you design the fix, {route}"
+      }
+    },
+    {
+      "id": "memory-close-save",
+      "statement": "A bead's close needs a memory save or a one-line decline since the bead was claimed.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Bash",
+          "match": "command \\bbd\\s+close\\b",
+          "replaces": "memory-close"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "now": {
+              "fact": "closed",
+              "args": [
+                "B"
+              ]
+            }
+          },
+          {
+            "not": {
+              "now": {
+                "fact": "declined_close",
+                "args": [
+                  "B"
+                ]
+              }
+            }
+          },
+          {
+            "probe": "hub_up"
+          },
+          {
+            "not": {
+              "since": [
+                {
+                  "fact": "saved_memory",
+                  "args": []
+                },
+                {
+                  "fact": "claimed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "since": [
+                {
+                  "fact": "declined_text",
+                  "args": []
+                },
+                {
+                  "fact": "claimed",
+                  "args": [
+                    "B"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "If nothing is worth keeping, close it with --reason \"Memory: nothing to save, <why>\".",
+      "pointer": ".claude/rules/loom-process.md, What to save",
+      "why": "What a task taught is lost when the session ends unless it's saved before the close.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-48",
+        "loom-REQ-49",
+        "loom-REQ-53"
+      ],
+      "messages": {
+        "main": "Save what bead {id} taught before closing it, with mempalace_add_drawer or mempalace_kg_add. {route} Rules: {pointer}."
+      }
+    }
+  ]
+}

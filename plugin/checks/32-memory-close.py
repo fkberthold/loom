@@ -32,10 +32,6 @@ WINDOW_S = 2.0
 BEAD_ID = re.compile(r"^[A-Za-z0-9_]+-[A-Za-z0-9.]+$")
 # Flags of bd close that take a value. The value is never a bead id.
 VALUE_FLAGS = ("--reason", "-r", "--reason-file", "--session")
-DENY = ("Save what bead {id} taught before closing it, with "
-        "mempalace_add_drawer or mempalace_kg_add. If nothing is worth "
-        "keeping, close it with --reason \"Memory: nothing to save, <why>\". "
-        "Rules: .claude/rules/loom-process.md, What to save.")
 
 
 def simple_commands(command):
@@ -95,7 +91,7 @@ def main():
     ids, declined = closed_ids(command)
     if not ids:
         return
-    from memory import gate, recovery, save
+    from memory import gate, recovery, rulebook, save
     end = START + gate.budget()
     st, _restarted, blocked = gate.open_hub()
     if blocked:
@@ -139,7 +135,8 @@ def main():
         if now >= end:
             return
         if now >= window_end:
-            sys.stderr.write(DENY.format(id=missing) + "\n")
+            sys.stderr.write(
+                rulebook.text("memory-close-save", id=missing) + "\n")
             sys.exit(2)
         time.sleep(min(RETRY_S, end - now, window_end - now))
 

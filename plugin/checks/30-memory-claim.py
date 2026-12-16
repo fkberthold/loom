@@ -59,10 +59,6 @@ def claimed_id(command):
     return None
 
 
-BUG_LINE = ("Bead %s is a bug. Before you design the fix, dispatch the "
-            "bug-family-researcher agent to find prior art for its family.")
-
-
 def show_bead(bead_id, timeout):
     """The bead as bd show --json gives it, or None."""
     root = os.environ.get("LOOM_REPO_ROOT")
@@ -89,7 +85,9 @@ def show_query(data, bead_id, recall):
 def bug_line(data, bead_id):
     """The researcher reminder for a bug bead (merged from bd-claim-research)."""
     if data and data.get("issue_type") == "bug":
-        return BUG_LINE % " ".join(bead_id.split())[:80]
+        from memory import rulebook
+        return rulebook.text("memory-bug-researcher",
+                             id=" ".join(bead_id.split())[:80])
     return None
 
 

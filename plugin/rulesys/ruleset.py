@@ -8,6 +8,7 @@ Standard library only.
 """
 import ast
 import glob
+import hashlib
 import json
 import os
 import re
@@ -279,9 +280,91 @@ def _read_json(path):
         raise RuleError("%s: can't read the file: %s" % (path, e))
 
 
+def cache_dir():
+    """Where validated areas are kept, read from HOME at call time."""
+    home = os.environ.get("HOME") or os.path.expanduser("~")
+    return os.path.join(home, ".loom", "cache", "rules")
+
+
+def _stamp(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return [st.st_mtime_ns, st.st_size]
+
+
+def _deps(path, data):
+    """Every file an area's validation read: the area, the validator's own
+    modules and each action or fn file its records name."""
+    out = [os.path.abspath(path)]
+    out += sorted(glob.glob(os.path.join(HERE, "*.py")))
+    for rec in data.get("rules", []) if isinstance(data, dict) else []:
+        if not isinstance(rec, dict):
+            continue
+        m = ACTION.match(rec.get("action") or "") \
+            if isinstance(rec.get("action"), str) else None
+        if m:
+            out.append(os.path.join(REPO, m.group(1)))
+        for ref in cond.fns_used(rec.get("condition")):
+            f = cond.FN_PATH.match(ref) if isinstance(ref, str) else None
+            if f:
+                out.append(os.path.join(REPO, f.group(1)))
+    # The area stays first, so a cache entry names its own area.
+    return out[:1] + sorted(set(out[1:]) - set(out[:1]))
+
+
+def _cache_file(path):
+    key = "%s\0%s" % (os.path.realpath(path), REPO)
+    return os.path.join(cache_dir(),
+                        hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
+
+
+def _cached(path):
+    """The area's data from the cache, or None when any file it read moved."""
+    try:
+        with open(_cache_file(path), encoding="utf-8") as f:
+            entry = json.load(f)
+        deps = entry["deps"]
+        if not deps or deps[0][0] != os.path.abspath(path):
+            return None
+        for dep, stamp in deps:
+            if _stamp(dep) != stamp:
+                return None
+        return entry["data"]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+
+
+def _store(path, data, stamps):
+    """Keep a validated area. A failure to write is dropped."""
+    try:
+        folder = cache_dir()
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        target = _cache_file(path)
+        tmp = "%s.%d.tmp" % (target, os.getpid())
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"deps": stamps, "data": data}, f)
+        os.replace(tmp, target)
+    except OSError:
+        pass
+
+
 def load_area(path, requirements=None, probes=REAL_PROBES):
-    """The area's records as an id-ordered dict. RuleError lists every problem."""
+    """The area's records as an id-ordered dict. RuleError lists every problem.
+
+    With the default checks, a validated area is kept on disk, keyed on the
+    stamp of every file its validation read. A hook call that finds nothing
+    moved skips validation."""
+    default = requirements is None and probes is REAL_PROBES
+    if default:
+        data = _cached(path)
+        if data is not None:
+            return {r["id"]: r for r in data["rules"]}
     data = _read_json(path)
+    # Stamp before validating, so an edit made meanwhile reads as moved.
+    stamps = [[d, _stamp(d)] for d in _deps(path, data)] if default else None
     if not isinstance(data, dict) or not isinstance(data.get("rules"), list) \
             or not isinstance(data.get("area"), str) \
             or not isinstance(data.get("title"), str):
@@ -290,6 +373,8 @@ def load_area(path, requirements=None, probes=REAL_PROBES):
     bad = problems(data["rules"], requirements, probes)
     if bad:
         raise RuleError("%s:\n%s" % (path, "\n".join(bad)))
+    if default and all(st is not None for _d, st in stamps):
+        _store(path, data, stamps)
     return {r["id"]: r for r in data["rules"]}
 
 

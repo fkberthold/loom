@@ -3,17 +3,14 @@ import os
 import time
 from typing import Tuple
 
-from . import hub, recovery
+from . import hub, recovery, rulebook
 
 # The spine kills a check at 10 s, so a check stops itself at 9 s.
 # LOOM_MEMORY_BUDGET_S overrides it. It exists only for tests.
 CHECK_BUDGET_S = 9.0
 RECALL_MIN_S = 3.25
-SKIPPED = ("Recall was skipped to stay inside the check's time limit. "
-           "Run /recall <topic> to pull it in.")
-NOT_SET_UP = ("Memory isn't set up on this machine (no MemPalace hub), so "
-              "tasks run without it. To set it up, follow "
-              "memory-server/docs/upstream-hub.md section 1 in the loom repo.")
+SKIPPED = rulebook.text("memory-recall-skipped")
+NOT_SET_UP = rulebook.text("memory-not-set-up")
 
 
 def budget() -> float:
@@ -47,6 +44,5 @@ def open_hub(say=print) -> Tuple[hub.Status, bool, bool]:
     if st.state != "ok":
         return st, restarted, True
     if restarted:
-        say(f"MemPalace was down ({was}). Loom restarted "
-            "mempalace-hub.service and it's back.")
+        say(rulebook.text("memory-restarted", was=was))
     return st, restarted, False

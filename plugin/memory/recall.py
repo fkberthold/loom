@@ -6,13 +6,11 @@ import time
 from datetime import date, timedelta
 from typing import Optional
 
+from . import rulebook
 from .hub import HubError, Status, call_tool, search
 
 CUT = 250
 CHUNK = re.compile(r"_chunk_\d+$")
-HEADER = ("Memory for {label}, from MemPalace. Each entry is dated. Check one "
-          "against the code or the record before acting on it. Full text: "
-          "mempalace_get_drawer with its id.")
 FIELD_MAX = 80
 MIN_CALL_S = 0.25
 MAX_CALL_S = 1.0
@@ -214,7 +212,7 @@ def render(entries: list, label: str, total: int = 2500, each: int = 400) -> str
     entries = [e for e in entries if isinstance(e, dict)]
     if not entries:
         return ""
-    out = HEADER.format(label=label)
+    out = rulebook.text("memory-recall", label=label)
     shown = 0
     for e in entries:
         line = _line(e, each)
