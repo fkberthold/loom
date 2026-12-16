@@ -27,7 +27,8 @@ UserPromptSubmit line has the prompt's length and record_reply, which is
 record change, else null. Bash commands and file paths are logged whole.
 
 LOOM_EVENT_LOG=0 turns it off. LOOM_EVENT_LOG_MAX_BYTES sets the size at which
-the log rotates to <repo>.jsonl.1 (default 20 MB). LOOM_EVENT_LOG_DIR moves
+the log rotates to <repo>.jsonl.1 (default 20 MB). It rotates only when no
+.1 exists. Otherwise it keeps appending until check 03 folds .1 back in. LOOM_EVENT_LOG_DIR moves
 the log folder, for tests. Every file it makes is mode 0600."""
 import os
 import re
@@ -205,8 +206,11 @@ def append(rec, base):
         rec = dict(rec, seq=seq)
         line = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
         path = base + ".jsonl"
+        # Rotate only onto an empty .1, so no event is ever overwritten.
+        # Retention folds .1 back in at session start (loom-REQ-69).
         try:
-            if os.path.getsize(path) + len(line) > max_bytes():
+            if (os.path.getsize(path) + len(line) > max_bytes()
+                    and not os.path.lexists(path + ".1")):
                 os.replace(path, path + ".1")
         except OSError:
             pass

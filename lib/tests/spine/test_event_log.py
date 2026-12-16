@@ -284,9 +284,19 @@ class LineTest(Base):
         self.assertTrue(old)
         seqs = [x["seq"] for x in old + cur]
         self.assertEqual(seqs, sorted(seqs))
-        self.assertEqual(seqs[-1], 6)
-        name = [n for n in os.listdir(self.logs) if n.endswith(".jsonl")][0]
-        self.assertLessEqual(os.path.getsize(os.path.join(self.logs, name)), 600)
+        self.assertEqual(seqs, list(range(1, 7)))
+
+    def test_rotation_never_overwrites_dot_1(self):
+        # Rotating over an old .1 drops its events whatever they're about
+        # (loom-REQ-69). Once .1 exists the log grows until retention folds
+        # .1 back in.
+        env = dict(self.env, LOOM_EVENT_LOG_MAX_BYTES="600")
+        for _ in range(12):
+            self.run_check(self.payload("PreToolUse"), env)
+        old = self.lines(".jsonl.1")
+        cur = self.lines(".jsonl")
+        self.assertTrue(old)
+        self.assertEqual([x["seq"] for x in old + cur], list(range(1, 13)))
 
 
 class LockTest(Base):
