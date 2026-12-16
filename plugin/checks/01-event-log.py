@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -I -S
 # check: event-log
-# event: PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit SessionStart Stop SubagentStop
+# event: PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit SessionStart Stop SubagentStop PreCompact
 # tools: .*
 # fail: open
 # reason: A spike that logs every hook event in order, to learn whether process facts can come from one log (loom-41om).
@@ -20,13 +20,16 @@ more than LOCK_WAIT_S. When it can't be had, the event is dropped and one line
 is appended to <repo>.dropped, so drops are counted and a stuck holder can't
 hang a hook.
 
-A prompt's text is never logged (owner decision, 2026-12-14). A
+A prompt's text is never logged (owner decision, 2026-12-14). Nor is the
+text typed after /compact, so a PreCompact line names only its trigger. A
 UserPromptSubmit line has the prompt's length and record_reply, which is
 "accept" or "reject" when the prompt is exactly the owner's reply to a pending
 record change, else null. Bash commands and file paths are logged whole.
 
 LOOM_EVENT_LOG=0 turns it off. LOOM_EVENT_LOG_MAX_BYTES sets the size at which
-the log rotates to <repo>.jsonl.1 (default 20 MB). LOOM_EVENT_LOG_DIR moves
+the log rotates (default 20 MB). It rotates to <repo>.jsonl.N, one more than
+the highest archive there, so it never overwrites one. Check 03 prunes the
+archives at session start. LOOM_EVENT_LOG_DIR moves
 the log folder, for tests. Every file it makes is mode 0600."""
 import os
 import re
@@ -91,6 +94,9 @@ def target(payload, event):
         t = payload.get("source")
     elif event == "SubagentStop":
         t = payload.get("agent_type")
+    elif event == "PreCompact":
+        # Only the trigger. custom_instructions is text the owner typed.
+        t = payload.get("trigger")
     else:
         ti = payload.get("tool_input")
         ti = ti if isinstance(ti, dict) else {}
@@ -187,6 +193,15 @@ def _count_drop(base):
         os.close(fd)
 
 
+def next_archive(base):
+    """One more than the highest N of any <base>.jsonl.N, or 1."""
+    d, name = os.path.split(base)
+    pre = name + ".jsonl."
+    nums = [int(n[len(pre):]) for n in os.listdir(d)
+            if n.startswith(pre) and n[len(pre):].isdigit()]
+    return max(nums, default=0) + 1
+
+
 def append(rec, base):
     """Take the next seq under flock and append REC to BASE.jsonl."""
     import json
@@ -201,9 +216,11 @@ def append(rec, base):
         rec = dict(rec, seq=seq)
         line = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
         path = base + ".jsonl"
+        # Rotate to the next free archive number, so no archive is ever
+        # overwritten and no file grows past the cap (loom-REQ-69).
         try:
             if os.path.getsize(path) + len(line) > max_bytes():
-                os.replace(path, path + ".1")
+                os.replace(path, "%s.%d" % (path, next_archive(base)))
         except OSError:
             pass
         out = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)

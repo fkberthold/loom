@@ -1,6 +1,6 @@
 # Memory
 
-Loom pulls memory from MemPalace when a task starts and asks for a save when a bead closes. Four spine checks do this, and `/recall` lets the owner pull memory in by hand. The code lives in `plugin/memory/` and the checks in `plugin/checks/`. The time budget, the fake `/proc` hook and the hub-and-recovery step the four checks share live in `plugin/memory/gate.py`. The rule every session reads is the Memory piece of `.claude/rules/loom-process.md`, built from `plugin/rules/sections/16-memory.md`.
+Loom pulls memory from MemPalace when a task starts and asks for a save when a bead closes. Four spine checks do this, and `/recall` lets the owner pull memory in by hand. The code lives in `plugin/memory/` and the checks in `plugin/checks/`. The time budget, the fake `/proc` hook and the hub-and-recovery step the four checks share live in `plugin/memory/gate.py`. Every message the checks emit is a record in `plugin/rules/memory.json`, listed in [Memory rules](memory-rules.md). The rule every session reads is the Memory piece of `.claude/rules/loom-process.md`, built from `plugin/rules/sections/16-memory.md`.
 
 All four checks run in Adopted and Guest repos alike. All four are fail open, so an unexpected exception exits 0 with nothing more printed. The only blocks are the ones listed below.
 
@@ -68,31 +68,9 @@ When Loom restarts the hub and it comes back, the check prints this line and car
 MemPalace was down (<detail>). Loom restarted mempalace-hub.service and it's back.
 ```
 
-When it fails, the session-start check prints these steps:
+When it fails, the session-start check prints the fix steps in [`memory-down-session`](memory-rules.md#memory-down-session). For each fat proxy it adds a [`memory-proxy-session`](memory-rules.md#memory-proxy-session) line. When only a fat proxy is down, the steps are left out.
 
-```
-MemPalace is down: <detail>.
-1. systemctl --user status mempalace-hub.service
-2. journalctl --user -u mempalace-hub.service -n 100 --no-pager
-3. systemctl --user restart mempalace-hub.service
-4. The hub runbook is memory-server/docs/upstream-hub.md in the loom repo. Section 2 lists the four config traps, and section 3 the full checks.
-```
-
-For each fat proxy it adds a line:
-
-```
-A MemPalace proxy fell back to local mode (pid <pid>, <MB> MB, session in <cwd>). Restart that Claude Code session.
-```
-
-When only a fat proxy is down, steps 1 to 4 are left out.
-
-The claim, brainstorm and close checks deny with exit 2 and this line on stderr:
-
-```
-MemPalace is down (<detail>), and that blocks tasks until it's fixed. Try systemctl --user restart mempalace-hub.service, and if it stays down see memory-server/docs/upstream-hub.md in the loom repo.
-```
-
-For a fat proxy alone the last sentence reads `Restart the Claude Code session in <cwd>.` A search that fails after the hub looked healthy denies with the detail `the search failed`. The exception is a search that fails in a check where Loom just restarted the hub. The first search after a restart can be slow, so the claim and brainstorm checks print the skip line from the time budget section instead of denying, and exit 0.
+The claim, brainstorm and close checks deny with exit 2 and the [`memory-down-block`](memory-rules.md#memory-down-block) line on stderr. For a fat proxy alone it's the [`memory-down-proxy`](memory-rules.md#memory-down-proxy) line. A search that fails after the hub looked healthy denies with the detail `the search failed`. The exception is a search that fails in a check where Loom just restarted the hub. The first search after a restart can be slow, so the claim and brainstorm checks print the skip line from the time budget section instead of denying, and exit 0.
 
 ## The save check
 
@@ -112,11 +90,7 @@ A task starts at this session's latest claim of the bead. When this session neve
 
 When neither is in the transcript yet, the check reads it again every 0.25 seconds for up to 2 seconds before it denies. The wait covers a save or decline from an earlier message that's still being written. It can't catch one from the same message, for the reason above. If the 9-second budget runs out before the check can decide, the close passes without a word.
 
-Without either, the close is denied with this line on stderr, one per bead:
-
-```
-Save what bead <id> taught before closing it: decisions and why, what went wrong and what fixed it, standing preferences, where things live. Use mempalace_add_drawer or mempalace_kg_add (load them with ToolSearch select:mcp__mempalace__mempalace_add_drawer,mcp__mempalace__mempalace_kg_add). If nothing is worth keeping, close it with --reason "Memory: nothing to save, <why>".
-```
+Without either, the close is denied with the [`memory-close-save`](memory-rules.md#memory-close-save) line on stderr, one per bead.
 
 ## /recall
 

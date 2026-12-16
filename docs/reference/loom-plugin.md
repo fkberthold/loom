@@ -118,7 +118,7 @@ A check is one executable file in `plugin/checks/`, named `<NN>-<check>.<ext>`, 
 | Field | Meaning |
 |---|---|
 | `check` | The check's name. Must match the filename without its number prefix and extension. |
-| `event` | One or more of `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `SessionStart`, `Stop` and `SubagentStop`, split by spaces or commas. On `Stop` and `SubagentStop` the spine drops any deny or context, since a deny there would keep the turn going. |
+| `event` | One or more of `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `SessionStart`, `Stop`, `SubagentStop` and `PreCompact`, split by spaces or commas. On `Stop` and `SubagentStop` the spine drops any deny or context, since a deny there would keep the turn going. On `PreCompact` it drops them too, and only an enforced rule record can hold a manual compaction. |
 | `tools` | A regex on the tool name. Required when the check names a tool event. |
 | `match` | Optional. `path <glob>`, `command <regex>`, or `path <glob> command <regex>`. With both, a Bash call goes by the regex and every other tool by the glob. |
 | `fail` | `open` or `closed`. What a crash of this check means. |

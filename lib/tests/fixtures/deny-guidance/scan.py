@@ -8,6 +8,7 @@ A deny is any of:
   - sys.stderr.write(...)
   - print(..., file=sys.stderr)
   - a string returned by a known message builder (BUILDERS)
+A rulebook.text() call reads as its rule record's message.
 Each one's literal text, with names resolved through assignments in the
 same function or at module level, must carry a route marker or a rules
 pointer and stay under LIMIT characters. Every sys.exit(2) must follow a
@@ -40,14 +41,63 @@ RULES_WRITTEN = {".claude/rules/loom-process.md"}
 RULES_REF = re.compile(r"\.claude/rules/[\w.-]+\.md")
 
 
+_RECORDS = {}
+
+
+def load_records(root):
+    """Every rule record under ROOT's plugin/rules, by id (loom-myg3).
+
+    The loader is ROOT's own plugin/rulesys, so a fixture tree without one
+    has no records."""
+    import importlib
+    plugin = os.path.join(root, "plugin")
+    if not os.path.isfile(os.path.join(plugin, "rulesys", "ruleset.py")):
+        return
+    sys.path.insert(0, plugin)
+    mod = importlib.import_module("rulesys.ruleset")
+    # An explicit probe table skips the load cache, which lives in HOME.
+    arities = mod._probes.arities()
+    for path in sorted(glob.glob(os.path.join(plugin, "rules", "*.json"))):
+        for rid, rec in mod.load_area(path, probes=arities).items():
+            _RECORDS[rid] = (mod, rec)
+
+
+def record_text(call):
+    """The shown text of a rulebook.text("<id>", "<key>") call, else None.
+
+    A message a check renders from a rule record is judged by its record's
+    template, with each placeholder shown as <name>."""
+    f = call.func
+    if not (isinstance(f, ast.Attribute) and f.attr == "text"
+            and isinstance(f.value, ast.Name) and f.value.id == "rulebook"):
+        return None
+    args = [a.value for a in call.args if isinstance(a, ast.Constant)]
+    if not args or args[0] not in _RECORDS:
+        return ""
+    mod, rec = _RECORDS[args[0]]
+    key = args[1] if len(args) > 1 else "main"
+    return mod.shown(rec, key) if key in rec["messages"] else ""
+
+
 def consts(node, names):
-    """The literal text inside an expression, resolving known names."""
+    """The literal text inside an expression, resolving known names and
+    rulebook.text() calls."""
     out = []
-    for n in ast.walk(node):
+
+    def walk(n):
+        if isinstance(n, ast.Call):
+            rec = record_text(n)
+            if rec is not None:
+                out.append(rec)
+                return
         if isinstance(n, ast.Constant) and isinstance(n.value, str):
             out.append(n.value)
         elif isinstance(n, ast.Name) and n.id in names:
             out.append(names[n.id])
+        for c in ast.iter_child_nodes(n):
+            walk(c)
+
+    walk(node)
     return "".join(out).replace("\n", " ").strip()
 
 
@@ -131,6 +181,7 @@ def stmt_lists(tree):
 
 
 def main(root):
+    load_records(root)
     bad = []
     seen = 0
 

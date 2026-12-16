@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(PLUGIN, "spine"))
 import registry  # noqa: E402
 
 ALL = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit",
-       "SessionStart", "Stop", "SubagentStop")
+       "SessionStart", "Stop", "SubagentStop", "PreCompact")
 
 
 class Base(unittest.TestCase):
@@ -62,7 +62,8 @@ class Base(unittest.TestCase):
         if not os.path.isdir(self.logs):
             return out
         for name in sorted(os.listdir(self.logs)):
-            if name.endswith(suffix):
+            # The rules engine's watch log sits beside the event log.
+            if name.endswith(suffix) and not name.endswith(".watch.jsonl"):
                 with open(os.path.join(self.logs, name)) as f:
                     out.extend(json.loads(line) for line in f)
         return out
@@ -274,18 +275,54 @@ class LineTest(Base):
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
         self.assertFalse(os.path.exists(self.logs))
 
+    def all_files(self):
+        """Archive paths oldest first, then the live file."""
+        pre = self.key + ".jsonl."
+        nums = sorted(int(n[len(pre):]) for n in os.listdir(self.logs)
+                      if n.startswith(pre) and n[len(pre):].isdigit())
+        return ([os.path.join(self.logs, "%s%d" % (pre, n)) for n in nums]
+                + [os.path.join(self.logs, self.key + ".jsonl")])
+
+    def seqs(self):
+        out = []
+        for p in self.all_files():
+            with open(p) as f:
+                out.extend(json.loads(x)["seq"] for x in f)
+        return out
+
     def test_rotation_keeps_seq(self):
         env = dict(self.env, LOOM_EVENT_LOG_MAX_BYTES="600")
         for _ in range(6):
             self.run_check(self.payload("PreToolUse"), env)
-        cur = self.lines(".jsonl")
-        old = self.lines(".jsonl.1")
-        self.assertTrue(old)
-        seqs = [x["seq"] for x in old + cur]
-        self.assertEqual(seqs, sorted(seqs))
-        self.assertEqual(seqs[-1], 6)
-        name = [n for n in os.listdir(self.logs) if n.endswith(".jsonl")][0]
-        self.assertLessEqual(os.path.getsize(os.path.join(self.logs, name)), 600)
+        self.assertTrue(self.lines(".jsonl.1"))
+        self.assertEqual(self.seqs(), list(range(1, 7)))
+
+    def test_rotation_never_overwrites_an_archive(self):
+        # Rotating over an old archive drops its events whatever they're
+        # about (loom-REQ-69). Each rotation takes the next free number, so
+        # nothing is lost and no file grows past the cap.
+        env = dict(self.env, LOOM_EVENT_LOG_MAX_BYTES="600")
+        for _ in range(12):
+            self.run_check(self.payload("PreToolUse"), env)
+        files = self.all_files()
+        self.assertGreater(len(files), 3)
+        self.assertEqual(self.seqs(), list(range(1, 13)))
+        for p in files:
+            self.assertLessEqual(os.path.getsize(p), 600, p)
+
+    def test_rotation_numbers_past_the_highest_archive(self):
+        # After retention removes a low archive, rotation still goes higher,
+        # so a higher number is always newer.
+        env = dict(self.env, LOOM_EVENT_LOG_MAX_BYTES="600")
+        os.makedirs(self.logs)
+        with open(os.path.join(self.logs, self.key + ".jsonl.5"), "w") as f:
+            f.write("{}\n")
+        for _ in range(4):
+            self.run_check(self.payload("PreToolUse"), env)
+        self.assertTrue(os.path.exists(
+            os.path.join(self.logs, self.key + ".jsonl.6")))
+        self.assertFalse(os.path.exists(
+            os.path.join(self.logs, self.key + ".jsonl.1")))
 
 
 class LockTest(Base):

@@ -7,11 +7,12 @@ from dataclasses import dataclass
 from typing import Optional
 
 EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit",
-          "SessionStart", "Stop", "SubagentStop")
+          "SessionStart", "Stop", "SubagentStop", "PreCompact")
 TOOL_EVENTS = ("PreToolUse", "PostToolUse", "PostToolUseFailure")
 # The spine never blocks or adds context on these. Stop's exit 2 would keep
-# the turn going, so a check here can only listen (loom-41om).
-LISTEN_EVENTS = ("Stop", "SubagentStop")
+# the turn going, so a check here can only listen (loom-41om). On PreCompact
+# only an enforced oblige rule may hold a manual compaction (loom-myg3).
+LISTEN_EVENTS = ("Stop", "SubagentStop", "PreCompact")
 REQUIRED = ("check", "event", "fail", "reason", "added")
 KNOWN = ("check", "event", "tools", "match", "fail", "reason", "added",
          "priority", "listen")
