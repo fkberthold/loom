@@ -414,6 +414,8 @@ def test_exceptions_known_accepts_rule_id(self): ...
 
 Implements loom-REQ-67@1: "When a SESSION reaches a hook boundary with a required action still undone, the LOOM WORKFLOW shall hold the boundary until the action is done." The block follows loom-REQ-64@1 (quoted in Global Constraints). The rule ships in `mode: watch` under loom-REQ-68@1 (quoted in Task 5). It has no old check, so it leaves watch only on Frank's yes after he reviews its watch log.
 
+**Ruling after planning (spec, "Calls made while planning step 1"):** never block auto compaction. The input's `trigger` field tells manual from auto. On `manual` the rule may block. On `auto` it performs instead, writing the generated state view to stdout for the summary, and logs the missed duty. Add a test that an `auto` PreCompact with the duty unmet exits 0. The Stop-side firing near the context limit is a step-2 follow-up, not this task.
+
 **Files:**
 - Create: `plugin/rules/compaction.json`, `lib/tests/rules/test_compact.py`
 - Modify: `plugin/spine/registry.py:9-14` (`EVENTS`, `LISTEN_EVENTS`), `plugin/hooks/hooks.json`, `plugin/checks/01-event-log.py` (header `event:` line, `target()`), `plugin/rulesys/engine.py` (oblige refusals), `plugin/spine/dispatch.py`, `lib/tests/spine-manifest.test.sh:26`, `lib/tests/spine/test_event_log.py:26` (`ALL`)
