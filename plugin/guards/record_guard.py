@@ -345,7 +345,7 @@ def status(path, repo, repo_key, who=None, own=False, call=None):
         # record when HEAD holds none.
         head = snapshot.committed(path)
         if (_ever(repo_key, path) or pending(repo_key, path)
-                or (call or {}).get("had_baseline")
+                or _had_baseline(call, path)
                 or (head is not None and data != head)):
             st = "tampered"
         else:
@@ -385,6 +385,19 @@ def status(path, repo, repo_key, who=None, own=False, call=None):
             return None
     return pending_line(_flag(repo_key, path, st if st == "tampered" else "mismatch",
                               w, data))
+
+
+def _had_baseline(call, path):
+    """True when this call's PreToolUse saw a baseline for this record. A
+    call that cds into a new worktree runs its PreToolUse in one checkout and
+    its PostToolUse in another, and a baseline seen for the first record says
+    nothing about the second (loom-7d78). A call file from before the record
+    was saved in it counts as it always did."""
+    call = call or {}
+    if not call.get("had_baseline"):
+        return False
+    rec = call.get("record")
+    return rec is None or rec == _k(path)
 
 
 def pending(repo_key, path):
@@ -518,7 +531,7 @@ def pre(payload, repo_key):
         had = load(path, repo, repo_key)[0] != "none"
         _write(os.path.join(_calls_dir(repo_key), snapshot.call_key(payload) + ".json"),
                json.dumps({"head": snapshot.head_and_mains(path)[0],
-                           "had_baseline": had}).encode())
+                           "had_baseline": had, "record": _k(path)}).encode())
     line = status(path, repo, repo_key, who=payload)
     if line is None:
         return None
@@ -553,6 +566,11 @@ def post(payload, repo_key):
             call = json.loads(raw.decode("utf-8")) if raw else None
         except ValueError:
             call = None
+    # A call that cds into another checkout saw a different record at its
+    # PreToolUse, so nothing it recorded, HEAD included, speaks for this one
+    # (loom-7d78).
+    if isinstance(call, dict) and call.get("record") not in (None, _k(path)):
+        call = None
     line = status(path, repo, repo_key, who=payload, own=True, call=call)
     return [line] if line else []
 
