@@ -566,6 +566,11 @@ def post(payload, repo_key):
             call = json.loads(raw.decode("utf-8")) if raw else None
         except ValueError:
             call = None
+    # A call that cds into another checkout saw a different record at its
+    # PreToolUse, so nothing it recorded, HEAD included, speaks for this one
+    # (loom-7d78).
+    if isinstance(call, dict) and call.get("record") not in (None, _k(path)):
+        call = None
     line = status(path, repo, repo_key, who=payload, own=True, call=call)
     return [line] if line else []
 

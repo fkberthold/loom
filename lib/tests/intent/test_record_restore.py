@@ -658,8 +658,60 @@ class NewWorktreeTest(Base):
         self.assertIsNone(self.wt_blocked(wt))
         p = dict(self.payload("Bash", command="rm"), cwd=wt)
         self.assertEqual(self.event("PreToolUse", p).returncode, 0)
-        self.run_bash("d=~/.lo; rm -rf ${d}om/state/*/baseline .git/loom")
+        # The logs go too, so only the call's own record-scoped flag can
+        # show a baseline existed.
+        self.run_bash("d=~/.lo; rm -rf ${d}om/state/*/baseline ${d}om/logs .git/loom")
         self.assertIn(BLOCK, self.reason(self.event("PostToolUse", p)))
+
+    def test_old_call_file_with_no_record_key_still_counts(self):
+        self.assertIsNone(self.blocked())
+        p = self.payload("Bash", command="rm")
+        self.assertEqual(self.event("PreToolUse", p).returncode, 0)
+        calls = [os.path.join(dp, n) for dp, _, ns in os.walk(self.home)
+                 if os.path.basename(dp) == "calls" for n in ns
+                 if n == p["tool_use_id"] + ".json"]
+        self.assertEqual(len(calls), 1, calls)
+        with open(calls[0]) as f:
+            c = json.load(f)
+        self.assertIn("record", c)
+        del c["record"]
+        with open(calls[0], "w") as f:
+            json.dump(c, f)
+        self.run_bash("d=~/.lo; rm -rf ${d}om/state/*/baseline ${d}om/logs .git/loom")
+        self.assertIn(BLOCK, self.reason(self.event("PostToolUse", p)))
+
+    def approved_edit(self, cwd, new):
+        rec = os.path.join(cwd, REC)
+        p = dict(self.payload("Edit", file_path=rec, old_string=self.read(rec),
+                              new_string=new), cwd=cwd)
+        self.assertEqual(self.event("PreToolUse", p).returncode, 0)
+        with open(rec, "w") as f:
+            f.write(new)
+        self.assertEqual(self.event("PostToolUse", p).stdout, b"")
+
+    def test_call_from_main_reverting_a_worktree_to_an_old_baseline_flags(self):
+        wt = self.add_worktree()
+        self.assertIsNone(self.wt_blocked(wt))
+        # The worktree's approved baseline moves from SEED to OTHER.
+        self.approved_edit(wt, OTHER)
+        # Main approves a third record and commits it, so main's HEAD moves
+        # off the worktree's and main's baseline isn't SEED.
+        third = SEED + "# third\n"
+        self.approved_edit(self.repo, third)
+        self.git("commit", "-qam", "third")
+        self.assertIsNone(self.blocked())
+        # From main, cd into the worktree and put SEED back. SEED is in the
+        # history and is the worktree's HEAD, but nobody approved it there.
+        # The command names no path, so the apply gate lets it through.
+        cmd = "cd %s && git checkout -- ." % wt
+        p = self.payload("Bash", command=cmd)
+        pre = self.event("PreToolUse", p)
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        self.run_bash(cmd)
+        self.assertEqual(self.read(os.path.join(wt, REC)), SEED)
+        post = self.event("PostToolUse", dict(p, cwd=wt))
+        self.assertIn(BLOCK, self.reason(post))
+        self.assertIsNotNone(self.wt_blocked(wt))
 
 
 if __name__ == "__main__":
