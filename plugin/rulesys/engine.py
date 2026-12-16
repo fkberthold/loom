@@ -9,6 +9,7 @@ Standard library only.
 """
 import dataclasses
 import fnmatch
+import json
 import os
 import re
 import sys
@@ -25,6 +26,77 @@ from . import cond, facts, probes, ruleset, watch  # noqa: E402
 BOUNDARY = {"PreToolUse": "tool", "PreCompact": "compact",
             "SessionStart": "session-start", "Stop": "stop",
             "SubagentStop": "subagent-stop"}
+
+# An enforced oblige refuses the same boundary this many times running, then
+# lets the next try through, so a duty the agent can't meet never wedges it.
+GIVE_UP = 2
+
+
+def refusals_path(repo_key):
+    """The file that counts each oblige rule's refusals in a row."""
+    import log
+    return os.path.join(log.state_dir(repo_key), "oblige.json")
+
+
+class _Refusals:
+    """Refusal counts keyed by session, then rule. Read once, written once.
+
+    A failure to read starts from zero, and a failure to write is dropped.
+    Either way the worst case is one refusal too many or too few."""
+
+    def __init__(self, repo_key):
+        self.path = refusals_path(repo_key) if repo_key else None
+        self.data, self.dirty = None, False
+
+    def _load(self):
+        if self.data is None:
+            self.data = {}
+            try:
+                with open(self.path, encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    self.data = d
+            except (OSError, ValueError, TypeError):
+                pass
+        return self.data
+
+    def get(self, sid, rule):
+        if self.path is None:
+            return 0
+        n = self._load().get(sid or "", {}).get(rule, 0)
+        return n if isinstance(n, int) else 0
+
+    def set(self, sid, rule, n):
+        if self.path is None:
+            return
+        data = self._load()
+        row = data.get(sid or "")
+        row = row if isinstance(row, dict) else {}
+        if n:
+            row[rule] = n
+        else:
+            if rule not in row:
+                return
+            del row[rule]
+        if row:
+            data[sid or ""] = row
+        else:
+            data.pop(sid or "", None)
+        self.dirty = True
+
+    def save(self):
+        if not self.dirty:
+            return
+        try:
+            os.makedirs(os.path.dirname(self.path), mode=0o700,
+                        exist_ok=True)
+            tmp = "%s.%d.tmp" % (self.path, os.getpid())
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(self.data, f)
+            os.replace(tmp, self.path)
+        except OSError:
+            pass
 
 
 @dataclasses.dataclass
@@ -49,7 +121,8 @@ class Decision:
 class Verdict:
     """What the dispatcher does with the rules' decisions for one hook call.
 
-    BLOCK is (rule_id, line) for an enforced forbid that fired, else None.
+    BLOCK is (rule_id, line) for an enforced forbid or oblige that fired,
+    else None. An oblige gives up after GIVE_UP refusals in a row.
     CONTEXTS is text from enforced nudge and context rules that fired."""
     block: object = None
     contexts: list = dataclasses.field(default_factory=list)
@@ -340,6 +413,10 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
     verdict = Verdict(decisions=[d for _r, _e, d in evaluated])
     lines, call, at = [], uuid.uuid4().hex[:12], BOUNDARY.get(event)
     stamp = watch.now()
+    refusals = _Refusals(repo_key)
+    # Auto compaction is never held, and a missing trigger counts as auto
+    # (spec, "Calls made while planning step 1", F4).
+    auto = at == "compact" and payload.get("trigger") != "manual"
     for rec, entry, d in evaluated:
         rep = entry.get("replaces") or rec.get("replaces")
         lines.append({"kind": "rule", "time": stamp, "call": call,
@@ -348,6 +425,14 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
                       "why": d.why, "replaces": rep,
                       "old": (outcomes.get(rep) or "not-run") if rep
                       else None})
+        oblige = rec.get("duty") == "oblige" and rec.get("level") == "block"
+        if oblige and auto:
+            # Log the missed duty and let the compaction run.
+            if d.fired is True:
+                lines[-1]["auto_skipped"] = True
+            continue
+        if oblige and d.mode == "enforce" and d.fired is not True:
+            refusals.set(sid, d.rule, 0)
         if d.mode != "enforce" or d.fired is not True:
             continue
         try:
@@ -357,11 +442,22 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
             # records down with it.
             lines[-1]["render_failed"] = True
             continue
-        if rec.get("level") == "block" and rec.get("duty") == "forbid":
+        if oblige:
+            n = refusals.get(sid, d.rule)
+            if n >= GIVE_UP:
+                # Let this try through and start the count over (F5).
+                lines[-1]["gave_up"] = True
+                refusals.set(sid, d.rule, 0)
+                continue
+            refusals.set(sid, d.rule, n + 1)
+            if verdict.block is None:
+                verdict.block = (d.rule, msg)
+        elif rec.get("level") == "block" and rec.get("duty") == "forbid":
             if verdict.block is None:
                 verdict.block = (d.rule, msg)
         elif rec.get("level") in ("nudge", "context"):
             verdict.contexts.append(msg)
+    refusals.save()
     for c in compares:
         lines.append(dict(c, time=stamp, call=call, session_id=sid))
     if base:

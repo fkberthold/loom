@@ -315,6 +315,16 @@ def run_tool_event(event, payload, st):
                                     target_sha=exceptions.target_sha(full)))
         if outcome == "deny":
             deny_line, deny_name = line, rid
+    if event == "PreCompact":
+        # Plain checks only listen here. Only an enforced oblige rule can
+        # hold a compaction, and the engine never holds an auto one.
+        deny_line = deny_name = None
+        if verdict.block:
+            rid, line = verdict.block
+            _safe_log(st.repo_key, dict(base, kind="check", check=rid,
+                                        outcome="deny", ms=0,
+                                        target="PreCompact"))
+            deny_line, deny_name = line, rid
     if deny_name is None:
         contexts.extend(verdict.contexts)
     if deny_name is not None:
@@ -322,6 +332,11 @@ def run_tool_event(event, payload, st):
     else:
         call = "error" if had_error else ("context" if contexts else "pass")
     _safe_log(st.repo_key, dict(base, kind="call", outcome=call))
+    if event == "PreCompact":
+        if deny_name is None:
+            return 0, "", ""
+        return 2, "", with_footer(deny_line, deny_name, deny_line, payload,
+                                  st.root)
     if event in registry.LISTEN_EVENTS:
         # A deny on Stop would keep the turn going, so nothing gets out.
         return 0, "", ""

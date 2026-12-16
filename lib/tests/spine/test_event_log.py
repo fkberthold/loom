@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(PLUGIN, "spine"))
 import registry  # noqa: E402
 
 ALL = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit",
-       "SessionStart", "Stop", "SubagentStop")
+       "SessionStart", "Stop", "SubagentStop", "PreCompact")
 
 
 class Base(unittest.TestCase):
@@ -62,7 +62,8 @@ class Base(unittest.TestCase):
         if not os.path.isdir(self.logs):
             return out
         for name in sorted(os.listdir(self.logs)):
-            if name.endswith(suffix):
+            # The rules engine's watch log sits beside the event log.
+            if name.endswith(suffix) and not name.endswith(".watch.jsonl"):
                 with open(os.path.join(self.logs, name)) as f:
                     out.extend(json.loads(line) for line in f)
         return out

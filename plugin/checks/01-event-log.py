@@ -1,6 +1,6 @@
 #!/usr/bin/env -S python3 -I -S
 # check: event-log
-# event: PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit SessionStart Stop SubagentStop
+# event: PreToolUse PostToolUse PostToolUseFailure UserPromptSubmit SessionStart Stop SubagentStop PreCompact
 # tools: .*
 # fail: open
 # reason: A spike that logs every hook event in order, to learn whether process facts can come from one log (loom-41om).
@@ -20,7 +20,8 @@ more than LOCK_WAIT_S. When it can't be had, the event is dropped and one line
 is appended to <repo>.dropped, so drops are counted and a stuck holder can't
 hang a hook.
 
-A prompt's text is never logged (owner decision, 2026-12-14). A
+A prompt's text is never logged (owner decision, 2026-12-14). Nor is the
+text typed after /compact, so a PreCompact line names only its trigger. A
 UserPromptSubmit line has the prompt's length and record_reply, which is
 "accept" or "reject" when the prompt is exactly the owner's reply to a pending
 record change, else null. Bash commands and file paths are logged whole.
@@ -91,6 +92,9 @@ def target(payload, event):
         t = payload.get("source")
     elif event == "SubagentStop":
         t = payload.get("agent_type")
+    elif event == "PreCompact":
+        # Only the trigger. custom_instructions is text the owner typed.
+        t = payload.get("trigger")
     else:
         ti = payload.get("tool_input")
         ti = ti if isinstance(ti, dict) else {}

@@ -1,0 +1,26 @@
+{
+  "area": "compaction",
+  "title": "Compaction rules",
+  "rules": [
+    {
+      "id": "handoff-before-compact",
+      "statement": "A session writes a handoff note before it compacts.",
+      "duty": "oblige",
+      "level": "block",
+      "mode": "watch",
+      "boundary": [{"at": "compact", "tool": null, "match": null}],
+      "condition": {"not": {"since": [
+        {"fact": "edited", "args": [{"glob": "handoffs/*.md"}]},
+        {"fact": "compacted"}
+      ]}},
+      "route": "Write what's merged, pushed, claimed and in flight to a handoffs/ note, then compact again.",
+      "pointer": "docs/reference/compaction-rules.md",
+      "why": "On 2026-12-14 a session compacted with a stale handoff note and lost track of its state.",
+      "portable": false,
+      "requirements": ["loom-REQ-67"],
+      "messages": {
+        "main": "Write a handoff note before compacting. {route} Rules: {pointer}."
+      }
+    }
+  ]
+}
