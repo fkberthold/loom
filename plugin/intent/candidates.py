@@ -34,13 +34,13 @@ def names_shown(ids: list, terms: list, cap: int = 10) -> str:
 
 
 def message(ids: list, terms: list, session_id: Optional[str] = None, cap: int = 10) -> str:
+    # Imported here. rulefacts loads this file by path with plugin/intent
+    # off sys.path, so a module-level import would fail there.
+    import rulebook
     lines = []
     if session_id:
-        lines.append(f"Anchors captured in this session name it in `where` as `session {session_id}`.")
+        lines.append(rulebook.text("capture-session-id", Session=session_id))
     names = names_shown(ids, terms, cap)
     if names:
-        lines.append("Requirement candidates wait for the owner's yes/no: "
-                     + names
-                     + ". Bring them to the owner at the end of the current task, "
-                       "with each one's exact text.")
+        lines.append(rulebook.text("candidates-come-back", Names=names))
     return "\n".join(lines)

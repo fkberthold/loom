@@ -12,11 +12,12 @@ isn't counted."""
 import os
 import sys
 
-# Every check fails open. A missing or broken plugin/guards exits 0 here,
-# before any code that could raise.
+# Every check fails open. A missing or broken plugin/guards or rulebook
+# exits 0 here, before any code that could raise.
 try:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
     from guards import common
+    from intent import rulebook
 except BaseException:
     sys.exit(0)
 
@@ -35,11 +36,7 @@ def body():
     most = max(counts) if counts else 0
     if most <= CAP:
         return
-    common.deny(
-        "This question carries %d authored options and the cap is %d. A third "
-        "means it needs research or holds more than one problem, so research "
-        "more or split it, then ask again with %d at most. Rules: "
-        "the `loom:conventions` skill, The ask contract." % (most, CAP, CAP))
+    common.deny(rulebook.text("ask-two-options", Most=most, Cap=CAP))
 
 
 if __name__ == "__main__":

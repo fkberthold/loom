@@ -1,0 +1,193 @@
+{
+  "area": "intent",
+  "title": "Intent rules",
+  "rules": [
+    {
+      "id": "delta-answered-before-plan",
+      "statement": "A design's Requirements delta gets the owner's yes or no before any plan is written from it.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null,
+          "replaces": "intent-delta-first"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "now": {
+              "fact": "skill_called",
+              "args": [
+                "superpowers:writing-plans"
+              ]
+            }
+          },
+          {
+            "now": {
+              "fact": "delta_unanswered",
+              "args": [
+                "Spec",
+                "Missing"
+              ]
+            }
+          }
+        ]
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Bring each item to the owner in chat, apply the answers to the record with Edit, then retry.",
+      "pointer": ".claude/rules/loom-process.md, The Requirements delta",
+      "why": "A design's Requirements delta gets the owner's yes/no before any plan is written from it.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-60"
+      ],
+      "messages": {
+        "main": "Take the yes/no on {Spec}'s Requirements delta before writing the plan. {route} Rules: {pointer}. Not in the record yet: {Missing}."
+      }
+    },
+    {
+      "id": "delta-needs-readable-record",
+      "statement": "Loom refuses to start a plan while it can't read the requirements record.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "Skill",
+          "match": null,
+          "replaces": "intent-delta-first"
+        }
+      ],
+      "condition": {
+        "all": [
+          {
+            "now": {
+              "fact": "skill_called",
+              "args": [
+                "superpowers:writing-plans"
+              ]
+            }
+          },
+          {
+            "now": {
+              "fact": "record_unreadable",
+              "args": [
+                "Error"
+              ]
+            }
+          }
+        ]
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Fix .claude/requirements.yaml so it loads, then retry.",
+      "pointer": "docs/reference/intent-record.md in the loom repo",
+      "why": "A record Loom can't read hides whether the delta was answered, so the plan waits until it reads.",
+      "portable": true,
+      "requirements": [
+        "loom-REQ-60"
+      ],
+      "messages": {
+        "main": "The requirements record can't be read: {Error}. {route} Its fields are in {pointer}."
+      }
+    },
+    {
+      "id": "ask-two-options",
+      "statement": "A question put to the owner carries at most two authored options.",
+      "duty": "forbid",
+      "boundary": [
+        {
+          "at": "tool",
+          "tool": "AskUserQuestion",
+          "match": null,
+          "replaces": "askuserquestion-option-cap"
+        }
+      ],
+      "condition": {
+        "now": {
+          "fact": "options_over_cap",
+          "args": [
+            "Most",
+            "Cap"
+          ]
+        }
+      },
+      "level": "block",
+      "mode": "watch",
+      "route": "Research more or split the question, then ask again with two options at most.",
+      "pointer": "the `loom:conventions` skill, The ask contract",
+      "why": "A question with three or more authored options hides a research gap or a second problem (decision-routing D3 and D7).",
+      "portable": true,
+      "requirements": [],
+      "messages": {
+        "main": "This question carries {Most} authored options and the cap is {Cap}. A third means it needs research or holds more than one problem, so research more or split it, then ask again with {Cap} at most. Rules: {pointer}."
+      }
+    },
+    {
+      "id": "capture-session-id",
+      "statement": "At session start in an Adopted repo, Loom tells Claude the session id that anchors name.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null,
+          "replaces": "intent-candidates"
+        }
+      ],
+      "condition": {
+        "now": {
+          "fact": "capture_session",
+          "args": [
+            "Session"
+          ]
+        }
+      },
+      "action": "plugin/intent/candidates.py:message",
+      "level": "context",
+      "mode": "watch",
+      "route": "",
+      "pointer": ".claude/rules/loom-process.md, Capture on the spot",
+      "why": "An anchor captured in a session names that session, and Claude can't see its own session id without being told.",
+      "portable": true,
+      "requirements": [],
+      "messages": {
+        "main": "Anchors captured in this session name it in `where` as `session {Session}`."
+      }
+    },
+    {
+      "id": "candidates-come-back",
+      "statement": "Requirement candidates the owner hasn't answered come back at the next session start.",
+      "duty": "perform",
+      "boundary": [
+        {
+          "at": "session-start",
+          "tool": null,
+          "match": null,
+          "replaces": "intent-candidates"
+        }
+      ],
+      "condition": {
+        "now": {
+          "fact": "candidates_waiting",
+          "args": [
+            "Names"
+          ]
+        }
+      },
+      "action": "plugin/intent/candidates.py:message",
+      "level": "context",
+      "mode": "watch",
+      "route": "Bring them to the owner at the end of the current task, with each one's exact text.",
+      "pointer": ".claude/rules/loom-process.md, Capture on the spot",
+      "why": "Candidates the owner hasn't answered come back when the next session starts.",
+      "portable": true,
+      "requirements": [],
+      "messages": {
+        "main": "Requirement candidates wait for the owner's yes/no: {Names}. {route}"
+      }
+    }
+  ]
+}

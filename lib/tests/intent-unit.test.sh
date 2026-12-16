@@ -11,6 +11,10 @@ LOOM_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 before="$(live_witness_snapshot "$LOOM_ROOT")"
 RUN_DIR="$(mktemp -d)"
 trap 'rm -rf "$RUN_DIR"' EXIT
+# Checks 15, 16 and 20 load the rule records, which keep a cache under HOME.
+# A temp HOME keeps the run off the live ~/.loom.
+export HOME="$RUN_DIR/home"
+mkdir -p "$HOME"
 cd "$RUN_DIR" || exit 1
 python3 -I -m unittest discover -s "$LOOM_ROOT/lib/tests/intent" -t "$LOOM_ROOT/lib/tests/intent" -v
 rc=$?

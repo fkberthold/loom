@@ -44,6 +44,10 @@ fi
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
+# The check loads the rule records, which keep a cache under HOME. Point HOME
+# at the temp dir so the run never writes the live ~/.loom.
+export HOME="$TMP/home"
+mkdir -p "$HOME"
 
 ERR="$TMP/stderr"
 
@@ -223,6 +227,9 @@ mkdir -p "$T/home" "$T/plugin/checks" "$T/repo/.git" "$T/repo/.claude"
 echo '{"state":"adopted"}' > "$T/repo/.claude/workflow.json"
 cp "$LOOM_ROOT/plugin/checks/16-askuserquestion-option-cap.py" "$T/plugin/checks/"
 cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+# The check takes its text from the intent records, so it needs the rulebook
+# and the rules core beside it. Without them it fails open.
+for d in intent rules rulesys; do cp -r "$LOOM_ROOT/plugin/$d" "$T/plugin/$d"; done
 payload=$(python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
