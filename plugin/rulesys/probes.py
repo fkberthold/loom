@@ -32,7 +32,10 @@ def _hub_status(cache):
     """hub.status() read once per hook call and shared by every hub probe.
 
     The read runs in its own thread, so a second probe waits on the same
-    read and never starts another."""
+    read and never starts another. Every probe waits only until one shared
+    deadline, so a hung read costs one HUB_LIMIT_S per hook call, not one
+    per probe."""
+    import time
     from memory import gate, hub
     slot = cache.get(_HUB_KEY)
     if slot is None:
@@ -41,10 +44,10 @@ def _hub_status(cache):
         def read():
             box["st"] = hub.status(proc=gate.proc_dir())
         t = threading.Thread(target=read, daemon=True)
-        slot = cache[_HUB_KEY] = (t, box)
+        slot = cache[_HUB_KEY] = (t, box, time.monotonic() + HUB_LIMIT_S)
         t.start()
-    t, box = slot
-    t.join()
+    t, box, deadline = slot
+    t.join(max(0.0, deadline - time.monotonic()))
     if "st" not in box:
         raise RuntimeError("hub status read failed")
     return box["st"]

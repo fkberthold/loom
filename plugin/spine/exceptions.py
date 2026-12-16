@@ -170,7 +170,21 @@ def _known(check):
         cs, _errs = registry.load(_checks_dir(), ev)
         if any(c.name == check for c in cs):
             return True
-    return False
+    return _is_rule(check)
+
+
+def _is_rule(name):
+    """True when NAME is a rule record's id. A rule blocks under its own
+    id, so `loom exception <rule-id>` must work too. A broken rules folder
+    reads as no rules."""
+    try:
+        plugin = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if plugin not in sys.path:
+            sys.path.append(plugin)
+        from rulesys import ruleset
+        return name in ruleset.load_all()
+    except Exception:
+        return False
 
 
 def main(argv):

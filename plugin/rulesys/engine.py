@@ -12,13 +12,15 @@ import fnmatch
 import os
 import re
 import sys
+import time
+import uuid
 
 _PLUGIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..")
 for _p in (_PLUGIN, os.path.join(_PLUGIN, "spine")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from . import cond, facts, probes, ruleset  # noqa: E402
+from . import cond, facts, probes, ruleset, watch  # noqa: E402
 
 BOUNDARY = {"PreToolUse": "tool", "PreCompact": "compact",
             "SessionStart": "session-start", "Stop": "stop",
@@ -41,6 +43,17 @@ class Decision:
     fired: object  # True, False or None
     bindings: list
     why: str
+
+
+@dataclasses.dataclass
+class Verdict:
+    """What the dispatcher does with the rules' decisions for one hook call.
+
+    BLOCK is (rule_id, line) for an enforced forbid that fired, else None.
+    CONTEXTS is text from enforced nudge and context rules that fired."""
+    block: object = None
+    contexts: list = dataclasses.field(default_factory=list)
+    decisions: list = dataclasses.field(default_factory=list)
 
 
 def match_boundary(rec, event, payload, root):
@@ -235,3 +248,116 @@ def evaluate(rec, ctx, fb, cache, fn_root=None):
     if unknown:
         return Decision(rid, mode, None, unknown, why)
     return Decision(rid, mode, False, [], why)
+
+
+# How an old check's outcome reads in a comparison. A check that errored or
+# didn't run made no decision, so it gets no compare line.
+OLD_DECISION = {"deny": "deny", "exception": "deny", "allow": "pass",
+                "context": "pass"}
+
+
+def _transcript(payload):
+    try:
+        import owner
+        return owner.main_transcript(payload.get("transcript_path"),
+                                     payload.get("session_id")) or None
+    except Exception:
+        return None
+
+
+def _compare(evaluated, outcomes):
+    """One compare line per old check that a forbid record replaces."""
+    checks = {}
+    for rec, entry, d in evaluated:
+        rep = entry.get("replaces") or rec.get("replaces")
+        if rep and rec.get("duty") == "forbid":
+            checks.setdefault(rep, []).append(d)
+    out = []
+    for check, ds in checks.items():
+        old = OLD_DECISION.get(outcomes.get(check))
+        if old is None:
+            continue
+        if any(d.fired is True for d in ds):
+            new = "deny"
+        elif all(d.fired is False for d in ds):
+            new = "pass"
+        else:
+            new = "unknown"
+        out.append({"kind": "compare", "check": check, "old": old, "new": new,
+                    "rules": [d.rule for d in ds],
+                    "rules_fired": [d.rule for d in ds if d.fired is True],
+                    "agree": None if new == "unknown" else new == old})
+    return out
+
+
+def _evaluate_all(matched, ctx, events, payload, root, deadline):
+    fb = facts.FactBase(events, payload, root, transcript=_transcript(payload),
+                        deadline=deadline)
+    cache = {}
+    return [(rec, entry, evaluate(rec, ctx, fb, cache))
+            for rec, entry in matched]
+
+
+def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
+    """Evaluate every record whose boundary this hook call meets.
+
+    OUTCOMES maps an old check's name to its outcome in this call. Watch
+    records only log. An enforced forbid that fires sets the block, and an
+    unknown result never blocks. Over BUDGET_S, the verdict is empty and
+    nothing is logged, so a slow path can't skew the watch counts."""
+    start = time.monotonic()
+    deadline = start + budget_s
+    payload = payload if isinstance(payload, dict) else {}
+    matched = []
+    for rec in ruleset.load_all().values():
+        entry = match_boundary(rec, event, payload, root)
+        if entry is not None:
+            matched.append((rec, entry))
+    if not matched:
+        return Verdict()
+    sid = payload.get("session_id")
+    cwd = root or payload.get("cwd")
+    base = facts.event_log_base(cwd) if isinstance(cwd, str) and cwd else None
+    events = facts.read_events(base, sid) if base and sid else []
+    ctx = Ctx(event, payload, root, repo_key, start)
+    evaluated = _evaluate_all(matched, ctx, events, payload, root, deadline)
+    compares = _compare(evaluated, outcomes)
+    if base and sid and any(c["agree"] is False for c in compares):
+        # A save sent beside a close can reach the log a moment late, so
+        # read once more before recording a disagreement (F7).
+        events = facts.reread(base, sid, delay=0.25)
+        evaluated = _evaluate_all(matched, ctx, events, payload, root,
+                                  deadline)
+        compares = _compare(evaluated, outcomes)
+    if time.monotonic() > deadline:
+        return Verdict()
+    verdict = Verdict(decisions=[d for _r, _e, d in evaluated])
+    lines, call, at = [], uuid.uuid4().hex[:12], BOUNDARY.get(event)
+    stamp = watch.now()
+    for rec, entry, d in evaluated:
+        rep = entry.get("replaces") or rec.get("replaces")
+        lines.append({"kind": "rule", "time": stamp, "call": call,
+                      "session_id": sid, "rule": d.rule, "mode": d.mode,
+                      "at": at, "fired": d.fired, "bindings": d.bindings,
+                      "why": d.why, "replaces": rep,
+                      "old": (outcomes.get(rep) or "not-run") if rep
+                      else None})
+        if d.mode != "enforce" or d.fired is not True:
+            continue
+        try:
+            msg = ruleset.render(rec, **render_args(d.bindings[0]))
+        except (KeyError, IndexError, ValueError):
+            # A message the bindings can't fill must not take the other
+            # records down with it.
+            lines[-1]["render_failed"] = True
+            continue
+        if rec.get("level") == "block" and rec.get("duty") == "forbid":
+            if verdict.block is None:
+                verdict.block = (d.rule, msg)
+        elif rec.get("level") in ("nudge", "context"):
+            verdict.contexts.append(msg)
+    for c in compares:
+        lines.append(dict(c, time=stamp, call=call, session_id=sid))
+    if base:
+        watch.write_many(base, lines)
+    return verdict

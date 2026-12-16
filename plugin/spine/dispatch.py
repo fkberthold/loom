@@ -225,6 +225,30 @@ def _log_header_errors(st, errors):
         pass
 
 
+class _NoVerdict:
+    """The empty verdict, used when the rules engine fails or can't load."""
+    block = None
+    contexts = ()
+    decisions = ()
+
+
+def _rules(event, payload, st, outcomes):
+    """Run the rule records for this call. Fails open to an empty verdict.
+
+    The plugin root goes on sys.path last, so plugin/spine/rules.py keeps
+    the name rules."""
+    try:
+        plugin = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if plugin not in sys.path:
+            sys.path.append(plugin)
+        from rulesys import engine
+        return engine.run(event, payload, st.root, st.repo_key, outcomes)
+    # SystemExit too, so a rule's fn hatch can't end the dispatcher.
+    except (Exception, SystemExit) as e:
+        _err(st.repo_key, "_rules", "%s: %s" % (type(e).__name__, e))
+        return _NoVerdict()
+
+
 def run_tool_event(event, payload, st):
     checks, errors = registry.load(checks_dir(), event)
     _log_header_errors(st, errors)
@@ -239,6 +263,7 @@ def run_tool_event(event, payload, st):
     base = _base(payload, event)
     contexts, deny_line, deny_name, had_error = [], None, None, False
     crashed = False
+    outcomes = {}
     env = check_env(st, payload) if any(not c.listen for c in todo) else None
     for c in todo:
         if c.listen:
@@ -256,6 +281,7 @@ def run_tool_event(event, payload, st):
         if outcome == "deny" and event == "PreToolUse" and _granted(
                 st, payload, c.name):
             outcome = "exception"
+        outcomes[c.name] = outcome
         rec = dict(base, kind="check", check=c.name, outcome=outcome,
                    ms=_now_ms() - t0)
         if outcome in ("deny", "exception"):
@@ -278,6 +304,19 @@ def run_tool_event(event, payload, st):
             break
         elif outcome == "context":
             contexts.append(text)
+    verdict = _rules(event, payload, st, outcomes)
+    if deny_name is None and event == "PreToolUse" and verdict.block:
+        rid, line = verdict.block
+        outcome = "exception" if _granted(st, payload, rid) else "deny"
+        full = registry.target(payload)
+        _safe_log(st.repo_key, dict(base, kind="check", check=rid,
+                                    outcome=outcome, ms=0,
+                                    target=full[:TARGET_CAP],
+                                    target_sha=exceptions.target_sha(full)))
+        if outcome == "deny":
+            deny_line, deny_name = line, rid
+    if deny_name is None:
+        contexts.extend(verdict.contexts)
     if deny_name is not None:
         call = "deny"
     else:
@@ -341,7 +380,7 @@ def run_session_start(payload, st):
                 key=lambda c: (c.priority, c.name))
     base = _base(payload, "SessionStart")
     env = check_env(st, payload) if any(not c.listen for c in ss) else None
-    texts = []
+    texts, outcomes = [], {}
     for c in ss:
         if c.listen:
             run_listen(c, payload, st.repo_key)
@@ -361,6 +400,10 @@ def run_session_start(payload, st):
             _err(st.repo_key, c.name, text)
         elif outcome == "context":
             texts.append((c.name, text))
+        outcomes[c.name] = outcome
+    verdict = _rules("SessionStart", payload, st, outcomes)
+    if verdict.contexts:
+        texts.append(("rules", "\n\n".join(verdict.contexts)))
     sdir = os.path.join(log.state_dir(st.repo_key), "session-start")
     saved = {}
     if texts:

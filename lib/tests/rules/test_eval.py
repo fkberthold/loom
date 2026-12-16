@@ -305,6 +305,17 @@ class Probes(Base):
                                   True), False)
         self.assertEqual(self.hub_status.call_count, 1)
 
+    def test_hung_hub_read_costs_one_limit(self):
+        # Three hub probes share one read. When it hangs, the first probe
+        # waits out the limit and the rest return unknown at once.
+        self.hub_status.side_effect = lambda *a, **k: time.sleep(5)
+        cache = {}
+        t = time.monotonic()
+        for name in ("hub_up", "hub_down", "proxy_fallback_only"):
+            self.assertIsNone(probes.call(name, [], self.ctx(), cache, True))
+        self.assertLess(time.monotonic() - t, probes.HUB_LIMIT_S + 0.5)
+        self.assertEqual(self.hub_status.call_count, 1)
+
     def test_hub_status_reads_proc_dir(self):
         with mock.patch.dict(os.environ, {"LOOM_MEMORY_PROC": "/fake/proc"}):
             probes.call("hub_up", [], self.ctx(), {}, True)
