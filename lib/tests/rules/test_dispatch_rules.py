@@ -196,6 +196,19 @@ class DispatchRules(Base):
         start = seen["starts"]["old"]
         self.assertTrue(before <= start <= time.monotonic(), start)
 
+    def test_engine_gets_repo_state(self):
+        # Side facts such as capture_session read the repo's Loom state.
+        sys.path.insert(0, os.path.join(REPO, "plugin"))
+        from rulesys import engine
+        seen = {}
+
+        def spy(*a, **kw):
+            seen.update(kw)
+            return engine.Verdict()
+        with mock.patch.object(engine, "run", side_effect=spy):
+            self.run_dispatch("PreToolUse", self.payload("bd close loom-1"))
+        self.assertEqual(seen["state"], "adopted")
+
     def test_watch_rule_never_denies(self):
         self.rules([record(mode="watch")])
         rc, err = self.run_dispatch("PreToolUse", self.payload("bd close loom-1"))

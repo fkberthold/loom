@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 
 _PLUGIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..")
@@ -40,7 +41,17 @@ EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 # arguments, "any" doesn't.
 TERMINATORS = {"claimed": ("closed", "same"), "edited": ("compacted", "any")}
 
+# Side facts: name to the provider that reads it for the current call. Each
+# provider is fn(payload, root, state, memo) and returns a list of string
+# tuples. Their names equal cond.NOW_ONLY.
+SIDE_FACTS = {name: "plugin/intent/rulefacts.py:%s" % name for name in (
+    "delta_unanswered", "record_unreadable", "options_over_cap",
+    "capture_session", "candidates_waiting")}
+# The longest a side fact may take. A slower provider reads as unknown.
+SIDE_LIMIT_S = 1.5
+
 _logger_mod = None
+_side_mods = {}
 
 
 def _logger():
@@ -53,6 +64,30 @@ def _logger():
         spec.loader.exec_module(mod)
         _logger_mod = mod
     return _logger_mod
+
+
+def side_provider(name):
+    """The provider function for side fact NAME.
+
+    Loads the file SIDE_FACTS names by path under the plugin root, once per
+    process. Never imports by package name, so a plugin-only copy works."""
+    from . import cond, ruleset
+    rel, _sep, fn = SIDE_FACTS[name].partition(":")
+    full = cond.plugin_file(ruleset.PLUGIN, rel)
+    mod = _side_mods.get(full)
+    if mod is None:
+        spec = importlib.util.spec_from_file_location(
+            "loom_rulesys_side_%d" % len(_side_mods), full)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _side_mods[full] = mod
+    return getattr(mod, fn)
+
+
+def _rows_ok(rows):
+    return isinstance(rows, list) and all(
+        isinstance(r, tuple) and all(isinstance(a, str) for a in r)
+        for r in rows)
 
 
 def event_log_base(cwd):
@@ -267,17 +302,60 @@ class FactBase:
     whose own log line is already in EVENTS and is left out of the past. ROOT
     makes edited paths relative. TRANSCRIPT is read only when a pattern names
     declined_text. DEADLINE is a time.monotonic() value for that read, and
-    reading past it raises save.Expired."""
+    reading past it raises save.Expired, and it also bounds each side fact.
+    STATE is the repo's Loom state, which some side facts read."""
 
-    def __init__(self, events, payload, root, transcript=None, deadline=None):
+    def __init__(self, events, payload, root, transcript=None, deadline=None,
+                 state=None):
         self.events = events
         self.payload = payload if isinstance(payload, dict) else {}
         self.root = root
         self.transcript = transcript
         self.deadline = deadline
+        self.state = state
         self.read_transcript = False
         self._past = None
         self._declines = None
+        self._side = {}
+        self._memo = {}
+        self._hung = False
+
+    def side(self, name):
+        """The rows side fact NAME gives for this call, or None for unknown.
+
+        The provider runs once per fact base, in a daemon thread. It gets
+        SIDE_LIMIT_S, or less when the deadline is nearer (F5). An overrun,
+        a raise or a result that isn't a list of string tuples is unknown.
+        After one overrun every later side fact is unknown too, since the
+        hung thread may still hold the shared memo."""
+        if name in self._side:
+            return self._side[name]
+        out = None
+        limit = SIDE_LIMIT_S
+        if self.deadline is not None:
+            limit = min(limit, self.deadline - time.monotonic())
+        if not self._hung and limit > 0:
+            box = {}
+
+            def run():
+                try:
+                    box["r"] = side_provider(name)(
+                        self.payload, self.root, self.state, self._memo)
+                except Exception:  # a side fact fails open as unknown
+                    pass
+            t = threading.Thread(target=run, daemon=True)
+            t.start()
+            t.join(limit)
+            if t.is_alive():
+                self._hung = True
+            elif _rows_ok(box.get("r")):
+                out = box["r"]
+        self._side[name] = out
+        return out
+
+    def unknown(self, name):
+        """True when side fact NAME couldn't be read for this call."""
+        return self.side(name) is None
 
     def start(self):
         """(time, seq) of the session's first logged event, or None."""
@@ -290,7 +368,10 @@ class FactBase:
         """Bindings from the current payload."""
         p = self.payload
         event = p.get("hook_event_name")
-        if pattern["fact"] == "session_started":
+        if pattern["fact"] in SIDE_FACTS:
+            names = [(pattern["fact"], r)
+                     for r in self.side(pattern["fact"]) or []]
+        elif pattern["fact"] == "session_started":
             names = [("session_started", ())] if event == "SessionStart" else []
         elif pattern["fact"] == "declined_text":
             names = []

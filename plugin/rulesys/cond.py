@@ -22,7 +22,19 @@ FACTS = {
     "skill_called": 1,
     "edited": 1,
     "compacted": 0,
+    # Side facts. A provider in plugin/intent/rulefacts.py reads each one
+    # for the current call only, so they have no past.
+    "delta_unanswered": 2,
+    "record_unreadable": 1,
+    "options_over_cap": 2,
+    "capture_session": 1,
+    "candidates_waiting": 1,
 }
+
+# Facts known only for the current call. They go under now and nowhere else.
+NOW_ONLY = frozenset(("delta_unanswered", "record_unreadable",
+                      "options_over_cap", "capture_session",
+                      "candidates_waiting"))
 
 # Per fact: (call phrase, negated call phrase, event noun, past phrase).
 # "{0}" is the argument. An event noun takes "a" or "an" in front.
@@ -47,6 +59,25 @@ PHRASES = {
                "edit of {0}", "{0} was edited"),
     "compacted": ("the session compacts", "the session isn't compacting",
                   "compaction", "the session compacted"),
+    "delta_unanswered": (
+        "the design's Requirements delta has items the record hasn't answered",
+        "every item in the design's Requirements delta is answered",
+        "unanswered delta", "the delta was unanswered"),
+    "record_unreadable": ("the requirements record can't be read",
+                          "the requirements record reads",
+                          "unreadable record", "the record was unreadable"),
+    "options_over_cap": (
+        "a question carries more authored options than the cap",
+        "no question carries more authored options than the cap",
+        "over-cap question", "a question went over the cap"),
+    "capture_session": (
+        "the session starts in an Adopted repo with a readable record",
+        "the session isn't capturing intent",
+        "capture session start", "capture started"),
+    "candidates_waiting": (
+        "the record holds candidates waiting for the owner's yes or no",
+        "no candidates are waiting", "waiting candidates",
+        "candidates were waiting"),
 }
 
 OPS = ("all", "any", "not", "now", "exists", "since", "before", "holds",
@@ -133,7 +164,7 @@ def problems(tree, probes, plugin_root):
                 if under_now and not negated:
                     bound.add(x)
 
-    def pattern(p, under_now, negated):
+    def pattern(p, under_now, negated, now=False):
         if not isinstance(p, dict) or "fact" not in p \
                 or set(p) - {"fact", "args"}:
             no("a pattern is {\"fact\": NAME, \"args\": [...]}")
@@ -142,6 +173,9 @@ def problems(tree, probes, plugin_root):
         if not isinstance(name, str) or name not in FACTS:
             no("unknown fact: %s" % (name,))
             return
+        if name in NOW_ONLY and not now:
+            no("fact %s is known only for the current call, so it goes "
+               "under now" % name)
         args(p, "fact %s" % name, FACTS[name], under_now, negated)
 
     def walk(n, negated):
@@ -164,7 +198,7 @@ def problems(tree, probes, plugin_root):
         elif op == "not":
             walk(val, not negated)
         elif op == "now":
-            pattern(val, True, negated)
+            pattern(val, True, negated, now=True)
         elif op in ("exists", "holds"):
             pattern(val, False, negated)
         elif op in ("since", "before"):
@@ -223,6 +257,24 @@ def fns_used(tree):
     probes, fns = [], []
     _walk_patterns(tree, probes, fns)
     return fns
+
+
+def side_facts_used(tree):
+    """The side facts a tree names, in order, without repeats."""
+    out = []
+
+    def walk(n):
+        if isinstance(n, dict):
+            f = n.get("fact")
+            if isinstance(f, str) and f in NOW_ONLY and f not in out:
+                out.append(f)
+            for v in n.values():
+                walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+    walk(tree)
+    return out
 
 
 def _arg(a):

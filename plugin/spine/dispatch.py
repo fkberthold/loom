@@ -243,7 +243,7 @@ def _rules(event, payload, st, outcomes, starts=None):
             sys.path.append(plugin)
         from rulesys import engine
         return engine.run(event, payload, st.root, st.repo_key, outcomes,
-                          starts=starts)
+                          starts=starts, state=st.name)
     # SystemExit too, so a rule's fn hatch can't end the dispatcher.
     except (Exception, SystemExit) as e:
         _err(st.repo_key, "_rules", "%s: %s" % (type(e).__name__, e))
