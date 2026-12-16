@@ -399,6 +399,8 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None):
     sid = payload.get("session_id")
     cwd = root or payload.get("cwd")
     base = facts.event_log_base(cwd) if isinstance(cwd, str) and cwd else None
+    if os.environ.get("LOOM_EVENT_LOG", "1").strip() == "0":
+        base = None  # the owner turned the log off, so no watch lines either
     events = facts.read_events(base, sid) if base and sid else []
     ctx = Ctx(event, payload, root, repo_key, start, dict(starts or {}))
     cache = {}

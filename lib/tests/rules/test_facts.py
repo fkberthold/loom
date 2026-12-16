@@ -166,6 +166,33 @@ class Log(Base):
 
 
 class Facts(Base):
+    def test_non_bd_bash_is_not_tokenized(self):
+        # Every logged Bash command used to be shell-parsed on each close.
+        from unittest import mock
+        for i in range(50):
+            self.bash("git status && ls -la /tmp", "t%d" % i)
+        self.bash("bd close loom-1", "tb")
+        with mock.patch.object(facts, "bash_facts",
+                               wraps=facts.bash_facts) as spy:
+            found = self.occ(self.fb(), pat("closed", "B"))
+        self.assertEqual(1, len(found))
+        self.assertEqual(1, spy.call_count)
+
+    def test_large_session_past_facts_stay_fast(self):
+        import time as _t
+        lines = []
+        for i in range(6000):
+            rec = self.logger.record(
+                {"hook_event_name": "PreToolUse", "session_id": SID,
+                 "cwd": self.root, "tool_name": "Bash",
+                 "tool_input": {"command": "cd /x && grep -rn 'a b' . | head -5"},
+                 "tool_use_id": "u%d" % i}, stamp(i % 60, i))
+            self.logger.append(rec, self.base)
+        fb = self.fb()
+        t0 = _t.monotonic()
+        self.occ(fb, pat("closed", "B"))
+        self.assertLess(_t.monotonic() - t0, 0.5)
+
     def test_worker_claim_is_not_a_claim(self):
         self.bash("bd update loom-1 --claim", "t1", agent="agent-9")
         self.assertEqual([], self.occ(self.fb(), pat("claimed", "B")))

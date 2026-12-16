@@ -169,6 +169,16 @@ class DispatchRules(Base):
         self.assertEqual((cmp[0]["check"], cmp[0]["old"], cmp[0]["agree"]),
                          ("old", "deny", True))
 
+    def test_event_log_off_writes_no_watch_lines(self):
+        self.rules([record(mode="watch", replaces="old")])
+        self.check("old", "echo 'old says no' >&2; exit 2")
+        with mock.patch.dict(os.environ, {"LOOM_EVENT_LOG": "0"}):
+            self.run_dispatch("PreToolUse", self.payload("bd close loom-1"))
+        sys.path.insert(0, os.path.join(REPO, "plugin"))
+        from rulesys import facts, watch
+        base = facts.event_log_base(self.repo)
+        self.assertFalse(os.path.exists(watch.path(base)))
+
     def test_engine_gets_each_check_start(self):
         # recall_budget_short times from the old check's own start, so the
         # dispatcher hands each check's start to the engine.

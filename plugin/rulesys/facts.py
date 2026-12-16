@@ -135,6 +135,9 @@ def _fallback_commands(command):
             for part in re.split(r"[;&|()\n`]", command)]
 
 
+BD_WORD = re.compile(r"\bbd\b")
+
+
 def bash_facts(command):
     """The facts one Bash command states: claimed, closed, declined_close.
 
@@ -217,6 +220,10 @@ def _event_facts(ev, root):
     if not isinstance(target, str):
         return out
     if tool == "Bash":
+        # Only a bd command states a fact, and tokenizing every logged
+        # command made each close and compaction slow in a long session.
+        if not BD_WORD.search(target):
+            return out
         for name, args in bash_facts(target):
             if name == "claimed" and ev.get("agent_id"):
                 continue

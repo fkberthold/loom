@@ -432,9 +432,9 @@ if [ "$RC" != "0" ] && echo "$OUT" | grep -q "MISSING: PostToolUse"; then
 else
   fail "a hooks.json without PostToolUse fails, naming the event" "(rc=$RC out=$OUT)"
 fi
-printf '#!/usr/bin/env python3\n# check: zz\n# event: PreToolUse PreCompact\n' >"$fix/checks/99-zz.py"
+printf '#!/usr/bin/env python3\n# check: zz\n# event: PreToolUse Notification\n' >"$fix/checks/99-zz.py"
 check_plugin_hooks "$PLUGIN_HOOKS" "$fix/checks"
-if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on PreCompact"; then
+if [ "$RC" != "0" ] && echo "$OUT" | grep -q "DARK: 99-zz.py listens on Notification"; then
   pass "a check on an unregistered event fails, naming the check"
 else
   fail "a check on an unregistered event fails, naming the check" "(rc=$RC out=$OUT)"
