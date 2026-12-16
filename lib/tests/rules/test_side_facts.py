@@ -6,6 +6,8 @@ plugin/intent/rulefacts.py and runs at most once per fact base, in a daemon
 thread with a time limit.
 """
 import ast
+import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -20,7 +22,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 PLUGIN = os.path.join(REPO, "plugin")
 sys.path.insert(0, PLUGIN)
 
-from rulesys import cond, engine, facts  # noqa: E402
+from rulesys import cond, engine, facts, watch  # noqa: E402
 
 ASK = {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion",
        "session_id": "sess-s",
@@ -282,6 +284,98 @@ class TableTest(unittest.TestCase):
         self.assertEqual(os.path.realpath(a.__code__.co_filename),
                          os.path.realpath(os.path.join(
                              PLUGIN, "intent", "rulefacts.py")))
+
+
+class RereadTest(unittest.TestCase):
+    """The F7 reread pass shares the first pass's side facts, memo and hang
+    flag, so a hung provider costs one limit per hook call."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = os.path.join(self.tmp.name, "repo")
+        os.makedirs(os.path.join(self.root, ".git"))
+        rules_dir = os.path.join(self.tmp.name, "rules")
+        os.makedirs(rules_dir)
+        patcher = mock.patch.dict(os.environ, {
+            "LOOM_EVENT_LOG_DIR": os.path.join(self.tmp.name, "events"),
+            "LOOM_RULES_DIR": rules_dir})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        spec = importlib.util.spec_from_file_location(
+            "test_side_event_log",
+            os.path.join(PLUGIN, "checks", "01-event-log.py"))
+        self.logger = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.logger)
+        self.base = facts.event_log_base(self.root)
+        rec = {"id": "r-side", "statement": "A fixture rule.",
+               "duty": "forbid", "level": "block", "mode": "watch",
+               "boundary": [{"at": "tool", "tool": "Bash",
+                             "match": r"command \bbd\s+close\b",
+                             "replaces": "memory-close"}],
+               "route": "ROUTE-TEXT for {id}.", "pointer": "POINTER-TEXT",
+               "why": "A fixture.", "portable": True,
+               "requirements": ["loom-REQ-66"],
+               "condition": {"any": [{"now": OVER_CAP},
+                                     {"now": {"fact": "closed",
+                                              "args": ["B"]}}]},
+               "messages": {"main": "You can't close {id}. {route} "
+                                    "See {pointer}."}}
+        with open(os.path.join(rules_dir, "fixture.json"), "w") as f:
+            json.dump({"area": "fixture", "title": "Fixture",
+                       "rules": [rec]}, f)
+
+    def test_hung_side_provider_runs_once_across_reread(self):
+        cmd = "bd close loom-1"
+        payload = {"hook_event_name": "PreToolUse", "session_id": "sess-s",
+                   "tool_name": "Bash", "tool_input": {"command": cmd},
+                   "tool_use_id": "cur", "cwd": self.root}
+        self.logger.append(self.logger.record(
+            payload, "2026-12-16T10:00:01.000000Z"), self.base)
+        calls, memos = [], []
+
+        def hang(payload, root, state, memo):
+            calls.append(1)
+            memos.append(memo)
+            time.sleep(5)
+        rereads = []
+        real = facts.reread
+
+        def spy(*a, **kw):
+            rereads.append(1)
+            return real(*a, **kw)
+        with mock.patch.object(facts, "side_provider", return_value=hang), \
+                mock.patch.object(facts, "SIDE_LIMIT_S", 1.0), \
+                mock.patch.object(facts, "reread", side_effect=spy):
+            t0 = time.monotonic()
+            v = engine.run("PreToolUse", payload, self.root, "k",
+                           {"memory-close": "allow"})
+            took = time.monotonic() - t0
+        self.assertEqual(rereads, [1])
+        self.assertEqual(len(calls), 1)
+        self.assertLess(took, 2.0)
+        self.assertEqual([d.fired for d in v.decisions], [True])
+        with open(watch.path(self.base)) as f:
+            lines = [json.loads(x) for x in f if x.strip()]
+        compares = [x for x in lines if x.get("kind") == "compare"]
+        self.assertEqual([c["agree"] for c in compares], [False])
+
+    def test_fact_bases_sharing_a_cache_share_side_state(self):
+        calls = []
+
+        def fake(payload, root, state, memo):
+            calls.append(memo)
+            return [("3", "2")]
+        shared = {}
+        with mock.patch.object(facts, "side_provider", return_value=fake):
+            a = facts.FactBase([], ASK, "/r", shared=shared)
+            b = facts.FactBase([], ASK, "/r", shared=shared)
+            a.side("options_over_cap")
+            self.assertEqual(b.now(OVER_CAP, {}),
+                             [{"Most": "3", "Cap": "2"}])
+            a.side("record_unreadable")
+        self.assertEqual(len(calls), 2)
+        self.assertIs(calls[0], calls[1])
 
 
 class PluginOnlyCopyTest(unittest.TestCase):

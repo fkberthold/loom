@@ -303,10 +303,13 @@ class FactBase:
     makes edited paths relative. TRANSCRIPT is read only when a pattern names
     declined_text. DEADLINE is a time.monotonic() value for that read, and
     reading past it raises save.Expired, and it also bounds each side fact.
-    STATE is the repo's Loom state, which some side facts read."""
+    STATE is the repo's Loom state, which some side facts read. SHARED holds
+    the side facts' results, memo and hang flag. Fact bases built for one
+    hook call pass the same dict, so the F7 reread never runs a provider
+    twice or starts a load beside a hung one."""
 
     def __init__(self, events, payload, root, transcript=None, deadline=None,
-                 state=None):
+                 state=None, shared=None):
         self.events = events
         self.payload = payload if isinstance(payload, dict) else {}
         self.root = root
@@ -316,9 +319,10 @@ class FactBase:
         self.read_transcript = False
         self._past = None
         self._declines = None
-        self._side = {}
-        self._memo = {}
-        self._hung = False
+        shared = {} if shared is None else shared
+        self._side = shared.setdefault("rows", {})
+        self._memo = shared.setdefault("memo", {})
+        self._shared = shared
 
     def side(self, name):
         """The rows side fact NAME gives for this call, or None for unknown.
@@ -334,7 +338,7 @@ class FactBase:
         limit = SIDE_LIMIT_S
         if self.deadline is not None:
             limit = min(limit, self.deadline - time.monotonic())
-        if not self._hung and limit > 0:
+        if not self._shared.get("hung") and limit > 0:
             box = {}
 
             def run():
@@ -347,7 +351,7 @@ class FactBase:
             t.start()
             t.join(limit)
             if t.is_alive():
-                self._hung = True
+                self._shared["hung"] = True
             elif _rows_ok(box.get("r")):
                 out = box["r"]
         self._side[name] = out

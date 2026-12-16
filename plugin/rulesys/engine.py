@@ -370,11 +370,16 @@ def _compare(evaluated, outcomes):
     return out
 
 
+# The cache slot that carries side facts across both passes of a hook call.
+SIDE_KEY = ("side_facts",)
+
+
 def _evaluate_all(matched, ctx, events, payload, root, deadline, cache):
     """Evaluate each matched record. CACHE is shared by both passes of one
-    hook call, so the F7 reread never repeats a probe."""
+    hook call, so the F7 reread never repeats a probe or a side fact."""
     fb = facts.FactBase(events, payload, root, transcript=_transcript(payload),
-                        deadline=deadline, state=ctx.state)
+                        deadline=deadline, state=ctx.state,
+                        shared=cache.setdefault(SIDE_KEY, {}))
     return [(rec, entry, evaluate(rec, ctx, fb, cache))
             for rec, entry in matched]
 
