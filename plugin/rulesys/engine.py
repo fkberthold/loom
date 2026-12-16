@@ -402,7 +402,12 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None,
         return Verdict()
     matched = []
     for rec in ruleset.load_all().values():
-        entry = match_boundary(rec, event, payload, root)
+        try:
+            entry = match_boundary(rec, event, payload, root)
+        except (ValueError, OSError):
+            # A path realpath can't take, such as one with a NUL. That is a
+            # non-match for this record only.
+            entry = None
         if entry is not None:
             matched.append((rec, entry))
     if not matched:

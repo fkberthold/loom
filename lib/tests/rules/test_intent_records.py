@@ -350,6 +350,19 @@ class EmitTest(unittest.TestCase):
                  for k in rec["messages"] if r not in NEW_RULES}
         self.assertEqual(every - used, set(), "records no check emits")
 
+    def test_scan_flags_a_known_literal(self):
+        # The scan is a gate, so prove it isn't passing for lack of looking.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "leaky.py")
+            with open(path, "w") as f:
+                f.write("import sys\nsys.stderr.write('A known leaked "
+                        "message.')\n")
+            found = emitscan.Scan(ROOT, {"leaky": path}, MODULES,
+                                  OPAQUE).run()
+        self.assertEqual(len(found.leaks), 1, found.leaks)
+        self.assertIn("A known leaked message.", found.leaks[0])
+
     def test_deny_is_an_emitter(self):
         # A literal handed to deny() or X.deny() is a leak, so the move of
         # check 16's text is pinned by the scan.

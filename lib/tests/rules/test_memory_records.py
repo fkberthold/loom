@@ -186,6 +186,19 @@ class RecordsTest(unittest.TestCase):
     def setUp(self):
         self.records = rulebook.RECORDS
 
+    def test_scan_flags_a_known_literal(self):
+        # The scan is a gate, so prove it isn't passing for lack of looking.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "leaky.py")
+            with open(path, "w") as f:
+                f.write("import sys\nsys.stderr.write('A known leaked "
+                        "message.')\n")
+            found = emitscan.Scan(ROOT, {"leaky": path}, MODULES,
+                                  OPAQUE).run()
+        self.assertEqual(len(found.leaks), 1, found.leaks)
+        self.assertIn("A known leaked message.", found.leaks[0])
+
     def test_records_load(self):
         known = ruleset.known_requirements(REQUIREMENTS)
         self.assertEqual(ruleset.problems(_rules(), known), [])

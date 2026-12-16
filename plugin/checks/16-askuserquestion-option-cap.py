@@ -15,10 +15,27 @@ import sys
 # Every check fails open. A missing or broken plugin/guards or rulebook
 # exits 0 here, before any code that could raise.
 try:
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+    _PLUGIN = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..")
+    sys.path.insert(0, _PLUGIN)
     from guards import common
-    from intent import rulebook
 except BaseException:
+    sys.exit(0)
+
+try:
+    from intent import rulebook
+except BaseException as _e:
+    # The cap check vanishes without its text, so leave one error row.
+    try:
+        sys.path.insert(0, os.path.join(_PLUGIN, "spine"))
+        import log
+        _key = os.environ.get("LOOM_REPO_KEY")
+        if _key:
+            log.append(_key, {"kind": "error",
+                              "check": "askuserquestion-option-cap",
+                              "error": "rulebook failed to load: %s: %s"
+                              % (type(_e).__name__, _e)})
+    except BaseException:
+        pass
     sys.exit(0)
 
 CAP = 2
