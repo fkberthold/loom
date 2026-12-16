@@ -288,11 +288,7 @@ The `intent-delta-first` check runs before the `superpowers:writing-plans` skill
 
 The design doc is the one named in the skill's args, as a path under `docs/superpowers/specs/`. With no path, it's the newest spec in that folder that has a delta section. No spec, no section or no IDs means the check passes.
 
-When IDs are waiting, the check refuses with one line. It lists at most 10 IDs, then `and <k> more`.
-
-```
-Take the yes/no on <spec path>'s Requirements delta before writing the plan. Not in the record yet: <ids>.
-```
+When IDs are waiting, the check refuses. It lists at most 10 IDs, then `and <k> more`. The refusal text is the `delta-answered-before-plan` rule's message, shown on [the generated intent rules page](intent-rules.md#delta-answered-before-plan).
 
 The check never runs for another skill. A record it can't read refuses with the reader's line.
 

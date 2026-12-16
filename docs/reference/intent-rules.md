@@ -155,4 +155,11 @@ A Requirements delta item skips the standard format. <Gap>. Give each item a tit
 
 ## Probes and escape hatches
 
-This area uses no probes and no fn checks.
+A side fact is read from outside the event log, for the current call only.
+
+- `delta_unanswered`: `plugin/intent/rulefacts.py:delta_unanswered`
+- `record_unreadable`: `plugin/intent/rulefacts.py:record_unreadable`
+- `options_over_cap`: `plugin/intent/rulefacts.py:options_over_cap`
+- `capture_session`: `plugin/intent/rulefacts.py:capture_session`
+- `candidates_waiting`: `plugin/intent/rulefacts.py:candidates_waiting`
+- `delta_format_gap`: `plugin/intent/rulefacts.py:delta_format_gap`
