@@ -253,3 +253,23 @@ def declined_since(transcript_path: str, since: Optional[str],
             if _declines(t):
                 return True
     return False
+
+
+def decline_times(transcript_path: str,
+                  deadline: Optional[float] = None) -> List[str]:
+    """The raw timestamps of assistant entries that type the decline.
+
+    It reads what declined_since reads: main-thread assistant text, outside
+    code fences. An entry counts once, however many blocks decline. A
+    deadline is a time.monotonic() value. Reading past it raises Expired."""
+    times = []
+    for _dt, raw, e in _entries(transcript_path, assistant_only=True,
+                                deadline=deadline):
+        if e.get("type") != "assistant" or e.get("isSidechain") is not False:
+            continue
+        for b in _blocks(e):
+            t = b.get("text")
+            if b.get("type") == "text" and isinstance(t, str) and _declines(t):
+                times.append(raw)
+                break
+    return times

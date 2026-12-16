@@ -374,5 +374,26 @@ class Declined(Base):
         self.assertFalse(save.declined_since(self.main, T1))
 
 
+class DeclineTimes(Base):
+    def test_decline_times_from_transcript(self):
+        self.write(self.main, PREAMBLE + [
+            asst(T0, [text("hi")]),
+            asst(T1, [text("Memory: nothing to save, x")]),
+            asst(T2, [text("```\nMemory: nothing to save, y\n```")]),
+            asst(T3, [text("Memory: nothing to save, z")], side=True),
+            asst(T3, [text("a"), text("Memory: nothing to save, w"),
+                      text("Memory: nothing to save, v")]),
+        ])
+        self.assertEqual([T1, T3], save.decline_times(self.main))
+
+    def test_decline_times_unreadable_is_empty(self):
+        self.assertEqual([], save.decline_times(self.main))
+
+    def test_decline_times_honors_deadline(self):
+        self.write(self.main, [asst(T0, [text("hi")])])
+        with self.assertRaises(save.Expired):
+            save.decline_times(self.main, deadline=time.monotonic() - 1)
+
+
 if __name__ == "__main__":
     unittest.main()
