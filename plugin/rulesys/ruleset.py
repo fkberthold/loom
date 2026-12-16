@@ -13,7 +13,7 @@ import os
 import re
 import string
 
-from . import cond
+from . import cond, probes as _probes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
@@ -37,6 +37,8 @@ BACKTICKS = re.compile(r"`[^`]*`")
 # The two names every template may use besides its own placeholders.
 RECORD_NAMES = ("route", "pointer")
 MAX_WORDS = 25
+# The default for a probes argument: the real probe table (F2).
+REAL_PROBES = object()
 
 
 class RuleError(ValueError):
@@ -130,7 +132,7 @@ def _boundary(no, b):
         no("boundary replaces must be a non-empty string")
 
 
-def _problems(rec, seen, requirements, probes=None):
+def _problems(rec, seen, requirements, probes):
     if not isinstance(rec, dict):
         return ["a record is not an object"]
     rid = rec.get("id")
@@ -254,10 +256,13 @@ def _problems(rec, seen, requirements, probes=None):
     return bad
 
 
-def problems(records, requirements=None, probes=None):
+def problems(records, requirements=None, probes=REAL_PROBES):
     """Every problem in a list of records, as strings. Empty means valid.
 
-    PROBES maps probe name to arity. None skips the probe checks."""
+    PROBES maps probe name to arity. By default it's the real probe table.
+    None skips the probe checks."""
+    if probes is REAL_PROBES:
+        probes = _probes.arities()
     bad, seen = [], set()
     for rec in records:
         bad += _problems(rec, seen, requirements, probes)
@@ -274,7 +279,7 @@ def _read_json(path):
         raise RuleError("%s: can't read the file: %s" % (path, e))
 
 
-def load_area(path, requirements=None, probes=None):
+def load_area(path, requirements=None, probes=REAL_PROBES):
     """The area's records as an id-ordered dict. RuleError lists every problem."""
     data = _read_json(path)
     if not isinstance(data, dict) or not isinstance(data.get("rules"), list) \
