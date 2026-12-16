@@ -146,6 +146,8 @@ An `oblige` rule that refuses a stop needs a way out so a session can't loop for
 2. **Remaining enforced checks**, one area at a time, each starting in watch.
 3. **Prose-only rules** as `guide` records, area by area, replacing hand-written copies with generated sections. Dead or duplicate rules are listed for Frank's yes or no.
 4. **Handoff state view** and the compaction duties.
+Frank named one rule for the intent area's early records: items brought to him for a yes or no follow the standard requirement format, and pass the EARS check before he sees them. In his words: "We have a standard req format (on the list of things that should come up and be enforced by the new system)". The record is a `forbid` on presenting a delta whose items fail `plugin/intent/ears.py`, with a route that runs the checker.
+
 5. **The record guard** (loom-mqfw) last, if at all. It is the one rule set that chains, it's live and safety-critical, and it works. Whether it moves is decided after step 3.
 
 Each step is its own bead or epic, and the suite stays green between steps.
@@ -169,13 +171,15 @@ The spike decision was to delete the log when the spike ended. This design makes
 
 ## Requirements delta
 
-Four new items from the discussion in session d8663304-50ad-4645-851a-5f6b79919365. Each anchor quotes Frank's typed words and names that session in `where`. The yes or no happens in chat before any plan is written.
+Five new items from the discussion in session d8663304-50ad-4645-851a-5f6b79919365. Each anchor quotes Frank's typed words and names that session in `where`. Each text passes the strict EARS check in `plugin/intent/ears.py`. The yes or no happens in chat before any plan is written.
 
-1. loom-REQ-65@1 (EARS, agreed): "The LOOM WORKFLOW shall keep each of its rules in one record, and shall generate every other statement of that rule from the record."
+1. loom-REQ-65@1 (EARS, agreed): "The LOOM WORKFLOW shall generate every statement of a rule from that rule's single record."
    - Anchor: "I agree, option 1 is the way to go." That was Frank's reply to Claude's option 1: every rule becomes a record, including the ones nothing enforces. Typed 2026-12-14.
-2. loom-REQ-66@1 (EARS, owner): "When an action crosses a boundary where Claude Code allows a hook to act, the LOOM WORKFLOW's rules shall be able to block the action or force a required action."
+2. loom-REQ-66@1 (EARS, owner): "When an action reaches a hook boundary that a rule forbids, the LOOM WORKFLOW shall block the action."
    - Anchor: "These should actually have the power to block and force actions at the various boundaries." Typed 2026-12-14.
-3. loom-REQ-67@1 (EARS, agreed): "When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces."
+3. loom-REQ-67@1 (EARS, owner): "When a SESSION reaches a hook boundary with a required action still undone, the LOOM WORKFLOW shall hold the boundary until the action is done."
+   - Anchor: the same words as loom-REQ-66, split so each item has one behavior.
+4. loom-REQ-68@1 (EARS, agreed): "When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces."
    - Anchor: "Agreed. Let's start with watch first." That was Frank's reply to Claude's watch-first rollout. Typed 2026-12-15.
-4. loom-REQ-68@1 (EARS, owner): "While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside."
+5. loom-REQ-69@1 (EARS, owner): "While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside."
    - Anchor: "if I put somethign aside for 6 months, we don't want to lose all the information." Typed 2026-12-15.
