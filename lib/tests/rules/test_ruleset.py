@@ -18,7 +18,7 @@ def good(**kw):
         "duty": "oblige",
         "boundary": [{"at": "tool", "tool": "Bash",
                       "match": "command \\bbd\\s+close\\b"}],
-        "condition": {"fact": "now"},
+        "condition": {"now": {"fact": "session_started"}},
         "level": "nudge",
         "mode": "watch",
         "route": "Save it with mempalace_add_drawer.",
@@ -163,6 +163,35 @@ class RulesetTest(unittest.TestCase):
                 ruleset.load_area(path)
             self.assertIn("r1: why is empty", str(cm.exception))
             self.assertIn("r2: level must be one of", str(cm.exception))
+            self.assertNotIn("; ", str(cm.exception))
+            self.assertIn("\n", str(cm.exception))
+
+    def test_malformed_area_file_raises_rule_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "bad.json")
+            with open(bad, "w") as f:
+                f.write("{not json")
+            with self.assertRaises(ruleset.RuleError) as cm:
+                ruleset.load_area(bad)
+            self.assertIn(bad, str(cm.exception))
+            with self.assertRaises(ruleset.RuleError):
+                ruleset.load_all(d)
+            with self.assertRaises(ruleset.RuleError):
+                ruleset.load_area(os.path.join(d, "missing.json"))
+            with open(bad, "wb") as f:
+                f.write(b"\xff\xfe")
+            with self.assertRaises(ruleset.RuleError):
+                ruleset.load_area(bad)
+
+    def test_condition_problems_surface_with_the_record(self):
+        out = ruleset.problems([good(condition={"now": {"fact": "closd"}})])
+        self.assertIn("r1: condition: unknown fact: closd", out)
+
+    def test_probes_are_passed_to_the_condition_check(self):
+        rec = good(condition={"probe": "hub_up"})
+        self.assertEqual(ruleset.problems([rec]), [])
+        self.assertIn("r1: condition: unknown probe: hub_up",
+                      ruleset.problems([rec], probes={}))
 
     def test_load_area_is_id_ordered_dict(self):
         with tempfile.TemporaryDirectory() as d:

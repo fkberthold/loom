@@ -13,6 +13,8 @@ import os
 import re
 import string
 
+from . import cond
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
 REPO = os.path.dirname(PLUGIN)
@@ -128,7 +130,7 @@ def _boundary(no, b):
         no("boundary replaces must be a non-empty string")
 
 
-def _problems(rec, seen, requirements):
+def _problems(rec, seen, requirements, probes=None):
     if not isinstance(rec, dict):
         return ["a record is not an object"]
     rid = rec.get("id")
@@ -176,6 +178,10 @@ def _problems(rec, seen, requirements):
     if duty != "guide" and duty in DUTIES:
         if rec.get("condition") in (None, "", [], {}):
             no("a %s rule needs a condition" % duty)
+
+    if rec.get("condition") not in (None, "", [], {}):
+        for p in cond.problems(rec["condition"], probes, REPO):
+            no("condition: %s" % p)
 
     for f in ("route", "pointer", "why"):
         if not isinstance(rec[f], str):
@@ -248,28 +254,37 @@ def _problems(rec, seen, requirements):
     return bad
 
 
-def problems(records, requirements=None):
-    """Every problem in a list of records, as strings. Empty means valid."""
+def problems(records, requirements=None, probes=None):
+    """Every problem in a list of records, as strings. Empty means valid.
+
+    PROBES maps probe name to arity. None skips the probe checks."""
     bad, seen = [], set()
     for rec in records:
-        bad += _problems(rec, seen, requirements)
+        bad += _problems(rec, seen, requirements, probes)
         if isinstance(rec, dict) and isinstance(rec.get("id"), str):
             seen.add(rec["id"])
     return bad
 
 
-def load_area(path, requirements=None):
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError) as e:
+        raise RuleError("%s: can't read the file: %s" % (path, e))
+
+
+def load_area(path, requirements=None, probes=None):
     """The area's records as an id-ordered dict. RuleError lists every problem."""
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+    data = _read_json(path)
     if not isinstance(data, dict) or not isinstance(data.get("rules"), list) \
             or not isinstance(data.get("area"), str) \
             or not isinstance(data.get("title"), str):
         raise RuleError('%s: expected {"area": ..., "title": ..., '
                         '"rules": [...]}' % path)
-    bad = problems(data["rules"], requirements)
+    bad = problems(data["rules"], requirements, probes)
     if bad:
-        raise RuleError("%s: %s" % (path, "; ".join(bad)))
+        raise RuleError("%s:\n%s" % (path, "\n".join(bad)))
     return {r["id"]: r for r in data["rules"]}
 
 
@@ -280,8 +295,8 @@ def load_all(rules_dir=None):
     folder = rules_dir or default_dir()
     out, owner = {}, {}
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
-        with open(path, encoding="utf-8") as f:
-            area = json.load(f).get("area")
+        data = _read_json(path)
+        area = data.get("area") if isinstance(data, dict) else None
         for rid, rec in load_area(path).items():
             if rid in out:
                 raise RuleError("%s: id %s is also in %s"
