@@ -196,3 +196,14 @@ Five new items from the discussion in session d8663304-50ad-4645-851a-5f6b799193
    - Anchor: "if I put somethign aside for 6 months, we don't want to lose all the information." Typed 2026-12-15.
 6. loom-REQ-70@1 (EARS, owner): "If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act."
    - Anchor: "is in some fashion a break and we need to have a bead against it to either remove it, or make itdo something." Frank's caveat on loom-REQ-65, typed 2026-12-16. Captured on the spot and answered right away.
+
+## Calls made while planning step 1 (2026-12-16)
+
+The plan (`docs/superpowers/plans/2026-12-16-rules-core-step1.md`) found these against the real code. Each is my call.
+
+- **Auto compaction is never blocked.** Per the hooks docs, a PreCompact block reaches the user only on a manual `/compact`. On auto compaction nothing reaches the agent, and a block during a context-limit recovery fails the request. So `handoff-before-compact` blocks a manual `/compact` only. On auto compaction it performs instead: it writes the generated state view into the summary and logs the missed duty. The duty also fires at Stop once the context-budget check reports the session is near its limit, so the agent writes the note before auto compaction comes.
+- **Side-effect probes go through Frank's yes.** Records whose probes do work (recall, hub restart, bug beads) read as unknown in watch, so they can't reach 20 matching firings. They leave watch on Frank's yes after he reviews their watch log, like rules with no old check.
+- **Agreement is compared per check**, since one check (32) holds two records.
+- **New record fields:** `replaces` (the check a record replaces), `action` (what a `perform` record does) and `bead` (REQ-70).
+- **Retention keeps open beads only for now.** Nothing links an event to an active exploration yet.
+- **The code lives in `plugin/rulesys/`**, since `plugin/rules/` already holds prose sections.
