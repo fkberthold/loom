@@ -146,7 +146,16 @@ An `oblige` rule that refuses a stop needs a way out so a session can't loop for
 2. **Remaining enforced checks**, one area at a time, each starting in watch.
 3. **Prose-only rules** as `guide` records, area by area, replacing hand-written copies with generated sections. Dead or duplicate rules are listed for Frank's yes or no.
 4. **Handoff state view** and the compaction duties.
-Frank named one rule for the intent area's early records: items brought to him for a yes or no follow the standard requirement format, and pass the EARS check before he sees them. In his words: "We have a standard req format (on the list of things that should come up and be enforced by the new system)". The record is a `forbid` on presenting a delta whose items fail `plugin/intent/ears.py`, with a route that runs the checker.
+Frank named one rule for the intent area's early records: "We have a standard req format (on the list of things that should come up and be enforced by the new system)". He clarified: "When a rule is presented, we have a standard format, my wording, source etc." The format was agreed on 2026-11-27 (`~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md`, items 15 and the locked list) but never reached the repo's rules. Each item brought for a yes or no carries:
+
+- its ID and source tag (`owner`, `agreed` or `proposed`)
+- the EARS text word for word as it will land, passing `plugin/intent/ears.py`
+- the owner's own words with their date, beside the EARS text
+- its verify line
+- a plain consequence and a recommendation, in 1 to 3 sentences
+- no bare references: anything it cites is inlined
+
+Each item gets its own answer. A blanket yes to a list binds nothing. This becomes a `forbid` record on presenting a delta that skips the format, with a route that names the missing parts.
 
 5. **The record guard** (loom-mqfw) last, if at all. It is the one rule set that chains, it's live and safety-critical, and it works. Whether it moves is decided after step 3.
 
