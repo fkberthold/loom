@@ -976,7 +976,7 @@ requirements:
 
   - id: loom-REQ-70
     type: ears
-    status: proposed
+    status: active
     source: owner
     rev: 1
     text: "If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act."
@@ -984,3 +984,4 @@ requirements:
     verify: none
     history:
       - {rev: 1, date: 2026-12-16, change: propose, reason: "captured on the spot from Frank's caveat on loom-REQ-65"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "yes/no right away, since it changed the rules-system design", reply: {text: "yes", date: 2026-12-16}}

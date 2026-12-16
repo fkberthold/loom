@@ -194,3 +194,5 @@ Five new items from the discussion in session d8663304-50ad-4645-851a-5f6b799193
    - Anchor: "Agreed. Let's start with watch first." That was Frank's reply to Claude's watch-first rollout. Typed 2026-12-15.
 5. loom-REQ-69@1 (EARS, owner): "While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside."
    - Anchor: "if I put somethign aside for 6 months, we don't want to lose all the information." Typed 2026-12-15.
+6. loom-REQ-70@1 (EARS, owner): "If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act."
+   - Anchor: "is in some fashion a break and we need to have a bead against it to either remove it, or make itdo something." Frank's caveat on loom-REQ-65, typed 2026-12-16. Captured on the spot and answered right away.

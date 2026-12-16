@@ -46,3 +46,4 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-67@1 (ears, owner): When a SESSION reaches a hook boundary with a required action still undone, the LOOM WORKFLOW shall hold the boundary until the action is done.
 - loom-REQ-68@1 (ears, agreed): When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces.
 - loom-REQ-69@1 (ears, owner): While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside.
+- loom-REQ-70@1 (ears, owner): If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act.
