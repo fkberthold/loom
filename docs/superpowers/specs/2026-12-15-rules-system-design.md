@@ -148,14 +148,21 @@ An `oblige` rule that refuses a stop needs a way out so a session can't loop for
 2. **Remaining enforced checks**, one area at a time, each starting in watch.
 3. **Prose-only rules** as `guide` records, area by area, replacing hand-written copies with generated sections. Dead or duplicate rules are listed for Frank's yes or no.
 4. **Handoff state view** and the compaction duties.
-Frank named one rule for the intent area's early records: "We have a standard req format (on the list of things that should come up and be enforced by the new system)". He clarified: "When a rule is presented, we have a standard format, my wording, source etc." The format was agreed on 2026-11-27 (`~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md`, items 15 and the locked list) but never reached the repo's rules. Each item brought for a yes or no carries:
+Frank named one rule for the intent area's early records: "We have a standard req format (on the list of things that should come up and be enforced by the new system)". He clarified: "When a rule is presented, we have a standard format, my wording, source etc." The format was agreed on 2026-11-27 (`~/loom-research/2026-11-27-intent-layer/01-brainstorm-state.md`, decisions 13, 15, 17 and the locked list) but never reached the repo's rules. Corrected 2026-12-16: an earlier version of this list paraphrased the format and dropped parts of it. The settled format for one item (decisions 13 and 17):
 
-- its ID and source tag (`owner`, `agreed` or `proposed`)
-- the EARS text word for word as it will land, passing `plugin/intent/ears.py`
-- the owner's own words with their date, beside the EARS text
-- its verify line
-- a plain consequence and a recommendation, in 1 to 3 sentences
-- no bare references: anything it cites is inlined
+```
+N. <title>
+   - Problem: ...
+   - Proposal: "Your words" (owner's words with their date), then the exact text
+     word for word as it will land (ID, source tag, EARS passing plugin/intent/ears.py),
+     then "Flags" (anything the owner should weigh)
+   - Effect: ...
+   - My pick: ... (with the reason)
+   - Your call: accept, change, or reject.
+   - References: every bead, requirement or item it mentions, listed or summarized
+```
+
+Items are "a little less telegraphic", bullets welcome, still self-contained and short. Each record also carries its verify line (decision 15). Rejected proposals stay in the record as retired, reason `rejected` (decision 17).
 
 Each item gets its own answer. A blanket yes to a list binds nothing. This becomes a `forbid` record on presenting a delta that skips the format, with a route that names the missing parts.
 
