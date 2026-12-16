@@ -109,6 +109,8 @@ class Ctx:
     # Check name to the time.monotonic() its run began. A probe that times
     # an old check's budget reads its start here (recall_budget_short).
     check_starts: dict = dataclasses.field(default_factory=dict)
+    # The repo's Loom state, such as adopted or guest. Side facts read it.
+    state: str = ""
 
 
 @dataclasses.dataclass
@@ -281,6 +283,8 @@ class _Eval:
     def fact(self, op, val, b):
         fb = self.fb
         if op == "now":
+            if val["fact"] in cond.NOW_ONLY and fb.unknown(val["fact"]):
+                return None
             return bool(fb.now(val, b))
         if op == "exists":
             return bool(fb.occurrences(val, b))
@@ -366,20 +370,27 @@ def _compare(evaluated, outcomes):
     return out
 
 
+# The cache slot that carries side facts across both passes of a hook call.
+SIDE_KEY = ("side_facts",)
+
+
 def _evaluate_all(matched, ctx, events, payload, root, deadline, cache):
     """Evaluate each matched record. CACHE is shared by both passes of one
-    hook call, so the F7 reread never repeats a probe."""
+    hook call, so the F7 reread never repeats a probe or a side fact."""
     fb = facts.FactBase(events, payload, root, transcript=_transcript(payload),
-                        deadline=deadline)
+                        deadline=deadline, state=ctx.state,
+                        shared=cache.setdefault(SIDE_KEY, {}))
     return [(rec, entry, evaluate(rec, ctx, fb, cache))
             for rec, entry in matched]
 
 
-def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None):
+def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None,
+        state=None):
     """Evaluate every record whose boundary this hook call meets.
 
     OUTCOMES maps an old check's name to its outcome in this call. STARTS
-    maps it to the time.monotonic() its run began. Watch
+    maps it to the time.monotonic() its run began. STATE is the repo's Loom
+    state, handed to the side facts. Watch
     records only log. An enforced forbid that fires sets the block, and an
     unknown result never blocks. Over BUDGET_S, the verdict is empty and
     nothing is logged, so a slow path can't skew the watch counts."""
@@ -391,7 +402,12 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None):
         return Verdict()
     matched = []
     for rec in ruleset.load_all().values():
-        entry = match_boundary(rec, event, payload, root)
+        try:
+            entry = match_boundary(rec, event, payload, root)
+        except (ValueError, OSError):
+            # A path realpath can't take, such as one with a NUL. That is a
+            # non-match for this record only.
+            entry = None
         if entry is not None:
             matched.append((rec, entry))
     if not matched:
@@ -402,7 +418,8 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None):
     if os.environ.get("LOOM_EVENT_LOG", "1").strip() == "0":
         base = None  # the owner turned the log off, so no watch lines either
     events = facts.read_events(base, sid) if base and sid else []
-    ctx = Ctx(event, payload, root, repo_key, start, dict(starts or {}))
+    ctx = Ctx(event, payload, root, repo_key, start, dict(starts or {}),
+              state or "")
     cache = {}
     evaluated = _evaluate_all(matched, ctx, events, payload, root, deadline,
                               cache)

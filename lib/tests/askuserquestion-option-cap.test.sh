@@ -44,6 +44,10 @@ fi
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
+# The check loads the rule records, which keep a cache under HOME. Point HOME
+# at the temp dir so the run never writes the live ~/.loom.
+export HOME="$TMP/home"
+mkdir -p "$HOME"
 
 ERR="$TMP/stderr"
 
@@ -223,6 +227,9 @@ mkdir -p "$T/home" "$T/plugin/checks" "$T/repo/.git" "$T/repo/.claude"
 echo '{"state":"adopted"}' > "$T/repo/.claude/workflow.json"
 cp "$LOOM_ROOT/plugin/checks/16-askuserquestion-option-cap.py" "$T/plugin/checks/"
 cp -r "$LOOM_ROOT/plugin/guards" "$T/plugin/guards"
+# The check takes its text from the intent records, so it needs the rulebook
+# and the rules core beside it. Without them it fails open.
+for d in intent rules rulesys; do cp -r "$LOOM_ROOT/plugin/$d" "$T/plugin/$d"; done
 payload=$(python3 -c '
 import json, sys
 d = json.loads(sys.argv[1])
@@ -234,6 +241,27 @@ if [ "$rc" -eq 2 ] && echo "$out" | grep -q "Loom check askuserquestion-option-c
   pass "dispatch.py denies a three-option AskUserQuestion"
 else
   fail "dispatch.py did not deny. rc=$rc" "$out"
+fi
+
+# ---------------------------------------------------------------------
+echo "==> 9. A rulebook that can't load fails open and says so in the log"
+# ---------------------------------------------------------------------
+
+B="$TMP/broken"
+mkdir -p "$B/home" "$B/plugin/checks"
+cp "$LOOM_ROOT/plugin/checks/16-askuserquestion-option-cap.py" "$B/plugin/checks/"
+cp -r "$LOOM_ROOT/plugin/guards" "$B/plugin/guards"
+cp -r "$LOOM_ROOT/plugin/spine" "$B/plugin/spine"
+# No intent/, rules/ or rulesys/ beside the check, so the rulebook can't load.
+printf '%s' "$(ask 3)" | HOME="$B/home" LOOM_REPO_KEY=brokenkey \
+  python3 -I "$B/plugin/checks/16-askuserquestion-option-cap.py" 2>/dev/null >/dev/null
+rc=$?
+logf="$B/home/.loom/logs/brokenkey/hooks.jsonl"
+if [ "$rc" -eq 0 ] && grep -q '"check": "askuserquestion-option-cap"' "$logf" 2>/dev/null \
+   && grep -q '"kind": "error"' "$logf" 2>/dev/null; then
+  pass "an unloadable rulebook exits 0 and logs one error row"
+else
+  fail "no fail-open error row. rc=$rc" "$(cat "$logf" 2>&1)"
 fi
 
 # ---------------------------------------------------------------------

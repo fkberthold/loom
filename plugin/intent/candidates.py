@@ -24,15 +24,23 @@ def _join(names: list, more: int) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def names_shown(ids: list, terms: list, cap: int = 10) -> str:
+    """The joined names the message shows, or "" when none wait."""
+    names = list(ids) + [f"the term {t}" for t in terms]
+    if not names:
+        return ""
+    shown = names[:cap]
+    return _join(shown, len(names) - len(shown))
+
+
 def message(ids: list, terms: list, session_id: Optional[str] = None, cap: int = 10) -> str:
+    # Imported here. rulefacts loads this file by path with plugin/intent
+    # off sys.path, so a module-level import would fail there.
+    import rulebook
     lines = []
     if session_id:
-        lines.append(f"Anchors captured in this session name it in `where` as `session {session_id}`.")
-    names = list(ids) + [f"the term {t}" for t in terms]
+        lines.append(rulebook.text("capture-session-id", Session=session_id))
+    names = names_shown(ids, terms, cap)
     if names:
-        shown = names[:cap]
-        lines.append("Requirement candidates wait for the owner's yes/no: "
-                     + _join(shown, len(names) - len(shown))
-                     + ". Bring them to the owner at the end of the current task, "
-                       "with each one's exact text.")
+        lines.append(rulebook.text("candidates-come-back", Names=names))
     return "\n".join(lines)

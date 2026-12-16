@@ -8,7 +8,8 @@
 """Refuse superpowers:writing-plans while the design's delta is unanswered.
 
 Every other Skill call exits 0 before this file imports anything past json,
-os and sys. The logic lives in plugin/intent/delta.py."""
+os and sys. The logic lives in plugin/intent/delta.py, and the wording in
+plugin/rules/intent.json."""
 import json
 import os
 import sys
@@ -21,7 +22,6 @@ tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
 if not isinstance(tool_input, dict) or tool_input.get("skill") != "superpowers:writing-plans":
     sys.exit(0)
 
-MAX_IDS = 10
 root = os.environ.get("LOOM_REPO_ROOT") or ""
 rec_path = os.path.join(root, ".claude", "requirements.yaml")
 if not root or not os.path.isfile(rec_path):
@@ -32,14 +32,13 @@ sys.path.insert(0, os.path.join(HERE, "..", "intent"))
 
 import delta  # noqa: E402
 import record  # noqa: E402
+import rulebook  # noqa: E402
 
 try:
     rec = record.load_path(rec_path)
 except record.RecordError as e:
-    sys.stderr.write(
-        "The requirements record can't be read: %s. Fix .claude/requirements.yaml "
-        "so it loads, then retry. Its fields are in docs/reference/intent-record.md "
-        "in the loom repo.\n" % (str(e).splitlines() or ["unknown error"])[0][:150])
+    sys.stderr.write(rulebook.text("delta-needs-readable-record",
+                                   Error=delta.error_line(e)) + "\n")
     sys.exit(2)
 if not isinstance(rec, dict):
     sys.exit(0)
@@ -54,13 +53,7 @@ missing = delta.unanswered(rec, ids)
 if not missing:
     sys.exit(0)
 
-shown = ", ".join(missing[:MAX_IDS])
-if len(missing) > MAX_IDS:
-    shown += " and %d more" % (len(missing) - MAX_IDS)
-sys.stderr.write(
-    "Take the yes/no on %s's Requirements delta before writing the plan. "
-    "Bring each item to the owner in chat, apply the answers to the record "
-    "with Edit, then retry. Rules: .claude/rules/loom-process.md, The "
-    "Requirements delta. Not in the record yet: %s.\n"
-    % (os.path.relpath(spec, root), shown))
+sys.stderr.write(rulebook.text("delta-answered-before-plan",
+                               Spec=os.path.relpath(spec, root),
+                               Missing=delta.summary(missing)) + "\n")
 sys.exit(2)

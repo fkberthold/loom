@@ -21,7 +21,7 @@ _PLUGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _PLUGIN not in sys.path:
     sys.path.insert(0, _PLUGIN)
 
-from rulesys import cond, probes, ruleset  # noqa: E402
+from rulesys import cond, facts, probes, ruleset  # noqa: E402
 
 REPO = os.path.dirname(_PLUGIN)
 RULES_REL = "plugin/rules"
@@ -92,7 +92,7 @@ def render(area, rules_dir=None):
     for r in records.values():
         out.append("| [`%s`](#%s) | %s | %s | %s | %s |" % (
             r["id"], r["id"], r["duty"], r["level"], r["mode"], _route(r)))
-    used_probes, used_fns = [], []
+    used_probes, used_fns, used_sides = [], [], []
     for r in records.values():
         out += ["", "## %s" % r["id"], "", r["statement"], "",
                 "Why: %s" % r["why"], "",
@@ -110,6 +110,9 @@ def render(area, rules_dir=None):
             for ref in cond.fns_used(r["condition"]):
                 if ref not in used_fns:
                     used_fns.append(ref)
+            for name in cond.side_facts_used(r["condition"]):
+                if name not in used_sides:
+                    used_sides.append(name)
         out.append("- Route: %s" % _route(r))
         out.append("- Read more: %s" % r["pointer"])
         if r.get("action"):
@@ -126,7 +129,7 @@ def render(area, rules_dir=None):
                 label += " (a fragment, always followed by another line)"
             out += ["", label + ":", ""] + _fence(ruleset.shown(r, key))
     out += ["", "## Probes and escape hatches", ""]
-    if not used_probes and not used_fns:
+    if not used_probes and not used_fns and not used_sides:
         out.append("This area uses no probes and no fn checks.")
     if used_probes:
         out += ["A probe asks about live state the event log can't hold."
@@ -141,6 +144,12 @@ def render(area, rules_dir=None):
         out += ["An fn check runs a function from `plugin/rules/fns.py`"
                 " that the grammar can't say.", ""]
         out += ["- `%s`" % ref for ref in used_fns]
+    if used_sides:
+        if used_probes or used_fns:
+            out.append("")
+        out += ["A side fact is read from outside the event log, for the"
+                " current call only.", ""]
+        out += ["- `%s`: `%s`" % (n, facts.SIDE_FACTS[n]) for n in used_sides]
     return "\n".join(out) + "\n"
 
 

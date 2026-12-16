@@ -287,6 +287,20 @@ class Enforce(Base):
         flags = {x["rule"]: x.get("render_failed") for x in self.rule_lines()}
         self.assertEqual(flags, {"r-bad": True, "r-good": None})
 
+    def test_nul_path_drops_only_the_record_with_a_path_boundary(self):
+        # realpath raises ValueError on a NUL. That is a non-match for the
+        # record with the path boundary, and the others still evaluate.
+        pathy = record("r-path", CLOSE_SAVE)
+        pathy["boundary"] = [{"at": "tool", "tool": "Bash",
+                              "match": "path docs/*.md"}]
+        good = record("r-good", CLOSE_SAVE)
+        self.rules([pathy, good])
+        payload = self.close_payload("loom-1")
+        payload["tool_input"]["file_path"] = "a\x00b"
+        v = self.run_engine(payload, {"memory-close": "deny"})
+        self.assertEqual([d.fired for d in v.decisions], [True])
+        self.assertEqual([x["rule"] for x in self.rule_lines()], ["r-good"])
+
     def test_rule_that_passes_does_not_block(self):
         self.rules([record("r-block", CLOSE_SAVE, mode="enforce")])
         v = self.run_engine(self.close_payload("loom-1", save=True), {})

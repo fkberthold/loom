@@ -31,7 +31,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "plugin"))
 sys.path.insert(0, os.path.join(ROOT, "lib", "tests", "memory"))
+sys.path.insert(0, HERE)
 
+import emitscan  # noqa: E402
 import fakehub  # noqa: E402
 from memory import gate, hub, recall, recovery, rulebook  # noqa: E402
 from rulesys import cond, engine, facts, probes, ruleset  # noqa: E402
@@ -57,7 +59,6 @@ MODULES = {
 # entries under the record's header, and test_recall_header_is_the_record
 # pins that header.
 OPAQUE = {"recall.recall"}
-LETTER = re.compile(r"[A-Za-z]")
 # The function that does each perform record's work today (F9).
 ACTIONS = {
     "memory-recall": "plugin/memory/recall.py:recall",
@@ -177,163 +178,26 @@ def _load_check(rel):
     return mod
 
 
-# --- the emit scan -------------------------------------------------------
-
-def is_rulebook_text(call):
-    f = call.func
-    return (isinstance(f, ast.Attribute) and f.attr == "text"
-            and isinstance(f.value, ast.Name) and f.value.id == "rulebook")
-
-
-def _assigns(stmts):
-    """name -> value nodes assigned in STMTS, outside nested functions.
-
-    x.append(v) counts as an assignment to x, so a list of lines is followed."""
-    out = {}
-
-    def visit(n):
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef,
-                          ast.ClassDef, ast.Lambda)):
-            return
-        if isinstance(n, ast.Assign):
-            for t in n.targets:
-                if isinstance(t, ast.Name):
-                    out.setdefault(t.id, []).append(n.value)
-        elif isinstance(n, (ast.AugAssign, ast.AnnAssign)) and n.value:
-            if isinstance(n.target, ast.Name):
-                out.setdefault(n.target.id, []).append(n.value)
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) \
-                and n.func.attr == "append" \
-                and isinstance(n.func.value, ast.Name):
-            out.setdefault(n.func.value.id, []).extend(n.args)
-        for c in ast.iter_child_nodes(n):
-            visit(c)
-
-    for s in stmts:
-        visit(s)
-    return out
-
-
-class Module:
-    def __init__(self, rel):
-        self.rel = rel
-        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
-            self.tree = ast.parse(f.read())
-        self.funcs = {n.name: n for n in self.tree.body
-                      if isinstance(n, ast.FunctionDef)}
-        self.top = _assigns([s for s in self.tree.body if not isinstance(
-            s, (ast.FunctionDef, ast.ClassDef))])
-
-
-class Scan:
-    """Find literal text that reaches an emitter without a rule record."""
-
-    def __init__(self):
-        self.mods = {k: Module(v) for k, v in MODULES.items()}
-        self.leaks = []
-        self.calls = []
-
-    def emitted(self, node, mod, scope, seen):
-        if isinstance(node, ast.Call):
-            if is_rulebook_text(node):
-                for k in node.keywords:
-                    self.emitted(k.value, mod, scope, seen)
-                return
-            f = node.func
-            target = None
-            if isinstance(f, ast.Name) and f.id in mod.funcs:
-                target = (mod, f.id)
-            elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) \
-                    and f.value.id in self.mods:
-                qual = "%s.%s" % (f.value.id, f.attr)
-                if qual in OPAQUE:
-                    return
-                m = self.mods[f.value.id]
-                if f.attr in m.funcs:
-                    target = (m, f.attr)
-            if target:
-                m, name = target
-                if (m.rel, name) in seen:
-                    return
-                seen = seen | {(m.rel, name)}
-                fn = m.funcs[name]
-                fscope = _assigns(fn.body)
-                for r in ast.walk(fn):
-                    if isinstance(r, ast.Return) and r.value is not None:
-                        self.emitted(r.value, m, fscope, seen)
-                return
-            if isinstance(f, ast.Attribute):
-                # A str method such as "x".join(...) or .format(...).
-                self.emitted(f.value, mod, scope, seen)
-                for a in node.args:
-                    self.emitted(a, mod, scope, seen)
-            return
-        if isinstance(node, ast.Constant):
-            if isinstance(node.value, str) and LETTER.search(node.value):
-                self.leaks.append("%s:%d: %r" % (mod.rel, node.lineno,
-                                                 node.value[:60]))
-            return
-        if isinstance(node, ast.Name):
-            key = (mod.rel, "name", node.id, id(scope))
-            if key in seen:
-                return
-            seen = seen | {key}
-            for v in scope.get(node.id, []) + (
-                    mod.top.get(node.id, []) if scope is not mod.top else []):
-                self.emitted(v, mod, scope if node.id in scope else mod.top,
-                             seen)
-            return
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
-                and node.value.id in self.mods:
-            m = self.mods[node.value.id]
-            for v in m.top.get(node.attr, []):
-                self.emitted(v, m, m.top, seen)
-            return
-        for c in ast.iter_child_nodes(node):
-            self.emitted(c, mod, scope, seen)
-
-    @staticmethod
-    def emitter_args(call):
-        f = call.func
-        if isinstance(f, ast.Name) and f.id in ("print", "say"):
-            return call.args
-        if isinstance(f, ast.Attribute) and f.attr == "write" \
-                and isinstance(f.value, ast.Attribute) \
-                and f.value.attr == "stderr":
-            return call.args
-        return None
-
-    def scan_file(self, mod):
-        scopes = [(mod.top, [s for s in mod.tree.body if not isinstance(
-            s, (ast.FunctionDef, ast.ClassDef))])]
-        for fn in ast.walk(mod.tree):
-            if isinstance(fn, ast.FunctionDef):
-                scopes.append((_assigns(fn.body), fn.body))
-        for scope, stmts in scopes:
-            for s in stmts:
-                for n in ast.walk(s):
-                    if not isinstance(n, ast.Call):
-                        continue
-                    args = self.emitter_args(n)
-                    if args is None:
-                        continue
-                    for a in args:
-                        self.emitted(a, mod, scope, frozenset())
-        for n in ast.walk(mod.tree):
-            if isinstance(n, ast.Call) and is_rulebook_text(n):
-                self.calls.append((mod.rel, n))
-
-    def run(self):
-        for rel in CHECKS.values():
-            self.scan_file(Module(rel))
-        for m in self.mods.values():
-            self.scan_file(m)
-        return self
+def scan():
+    return emitscan.Scan(ROOT, CHECKS, MODULES, OPAQUE)
 
 
 class RecordsTest(unittest.TestCase):
     def setUp(self):
         self.records = rulebook.RECORDS
+
+    def test_scan_flags_a_known_literal(self):
+        # The scan is a gate, so prove it isn't passing for lack of looking.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "leaky.py")
+            with open(path, "w") as f:
+                f.write("import sys\nsys.stderr.write('A known leaked "
+                        "message.')\n")
+            found = emitscan.Scan(ROOT, {"leaky": path}, MODULES,
+                                  OPAQUE).run()
+        self.assertEqual(len(found.leaks), 1, found.leaks)
+        self.assertIn("A known leaked message.", found.leaks[0])
 
     def test_records_load(self):
         known = ruleset.known_requirements(REQUIREMENTS)
@@ -491,13 +355,13 @@ class ByteIdenticalTest(unittest.TestCase):
 
 class EmitTest(unittest.TestCase):
     def test_no_check_emits_text_outside_a_record(self):
-        scan = Scan().run()
-        self.assertEqual(scan.leaks, [], "message text that isn't in "
+        found = scan().run()
+        self.assertEqual(found.leaks, [], "message text that isn't in "
                          "plugin/rules/memory.json")
 
     def test_every_rulebook_call_names_a_real_message(self):
         used = set()
-        for rel, call in Scan().run().calls:
+        for rel, call in scan().run().calls:
             args = [a.value for a in call.args]
             where = "%s:%d" % (rel, call.lineno)
             self.assertTrue(args and args[0] in rulebook.RECORDS, where)

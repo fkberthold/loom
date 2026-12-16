@@ -65,6 +65,14 @@ class GenerateTest(unittest.TestCase):
         for ref in fns:
             self.assertIn(ref, page)
 
+    def test_intent_page_lists_side_facts(self):
+        page = generate.render("intent")
+        self.assertIn("- `delta_unanswered`: "
+                      "`plugin/intent/rulefacts.py:delta_unanswered`", page)
+
+    def test_memory_page_unchanged_by_side_fact_section(self):
+        self.assertNotIn("side fact", generate.render("memory"))
+
     def test_compaction_page_has_no_probe_claims(self):
         page = generate.render("compaction")
         self.assertIn("## Probes and escape hatches", page)
@@ -78,13 +86,13 @@ class GenerateTest(unittest.TestCase):
                          "/x/docs/reference/memory-rules.md")
 
     def test_generated_prose_has_no_em_dash_or_semicolon(self):
-        for area in ("memory", "compaction"):
+        for area in ("memory", "compaction", "intent"):
             page = strip_code(generate.render(area))
             self.assertNotIn("—", page)
             self.assertNotIn(";", page)
 
     def test_sentences_are_25_words_or_fewer_in_page_prose(self):
-        for area in ("memory", "compaction"):
+        for area in ("memory", "compaction", "intent"):
             page = strip_code(generate.render(area))
             for line in page.splitlines():
                 if line.startswith(("|", "<!--", "- ", "#")) or not line:
@@ -93,7 +101,7 @@ class GenerateTest(unittest.TestCase):
                     self.assertLessEqual(len(sent.split()), 25, sent)
 
     def test_live_pages_are_current(self):
-        for area in ("memory", "compaction"):
+        for area in ("memory", "compaction", "intent"):
             with open(generate.doc_path(area), encoding="utf-8") as f:
                 self.assertEqual(f.read(), generate.render(area), area)
 
@@ -158,7 +166,7 @@ class PluginOnlyTest(unittest.TestCase):
         shutil.copytree(PLUGIN, copy,
                         ignore=shutil.ignore_patterns("__pycache__"))
         script = os.path.join(copy, "rulesys", "generate.py")
-        for area in ("memory", "compaction"):
+        for area in ("memory", "compaction", "intent"):
             r = subprocess.run([sys.executable, "-I", script, area],
                                capture_output=True, text=True, cwd=tmp)
             self.assertEqual(r.returncode, 0, r.stderr)
