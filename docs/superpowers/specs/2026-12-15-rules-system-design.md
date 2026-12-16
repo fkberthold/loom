@@ -85,6 +85,8 @@ One record per rule, in JSON under `plugin/rules/`, one file per area (memory, d
 | `requirements` | REQ ids the rule serves. |
 | `messages` | Templates for the generated text, filled from the record and the matched facts. |
 
+Frank's caveat on loom-REQ-65: "A rule that isn't in any way enforced, either directly by actually locking/forcing action(behavior around compact), or indirectly by generating needed text (memories, or rules like how we express suggested requirements) is in some fashion a break and we need to have a bead against it to either remove it, or make itdo something." So every record must do one of two things. It enforces (`forbid`, `oblige` or `perform`), or it generates text something needs: a block message, memory, or rules an agent reads to do the work, like the requirement presentation format. A suite gate lists any record that does neither, and fails unless the record names an open bead in a `bead` field. The bead's job is to remove the rule or make it act (loom-REQ-70).
+
 Prose-only rules become `duty: guide` records. They generate the docs and rules-file text that today is written by hand, and they get a `pointer`. A rule found to be dead or a duplicate during migration is listed for Frank's yes or no before it is cut. My call: copies of a rule that disagree (the inventory found 16) go on the same per-area list, with the builder's proposed winner and the reason. Frank answers one list per area, so step 3 waits on him once per area, not once per rule.
 
 ### Conditions as data

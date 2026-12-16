@@ -41,3 +41,8 @@ Retired and rejected items are in `.claude/requirements.yaml`, to read when aske
 - loom-REQ-61@1 (ears, owner): If a tool that Loom's test suite needs is missing, then the LOOM WORKFLOW shall install it or refuse to proceed until it is installed.
 - loom-REQ-62@1 (ears, owner): When a SESSION starts or compacts, the LOOM WORKFLOW shall deliver the tracker's whole primer to the SESSION, whatever its size.
 - loom-REQ-64@1 (ears, owner): When a LOOM WORKFLOW check blocks an action, the LOOM WORKFLOW shall tell the agent how to do what it was trying to do or where to read the rules, and how to file a bead if it believes the block is wrong.
+- loom-REQ-65@1 (ears, agreed): The LOOM WORKFLOW shall generate every statement of a rule from that rule's single record.
+- loom-REQ-66@1 (ears, owner): When an action reaches a hook boundary that a rule forbids, the LOOM WORKFLOW shall block the action.
+- loom-REQ-67@1 (ears, owner): When a SESSION reaches a hook boundary with a required action still undone, the LOOM WORKFLOW shall hold the boundary until the action is done.
+- loom-REQ-68@1 (ears, agreed): When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces.
+- loom-REQ-69@1 (ears, owner): While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside.

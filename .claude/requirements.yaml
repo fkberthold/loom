@@ -913,3 +913,74 @@ requirements:
     history:
       - {rev: 1, date: 2026-12-10, change: propose, reason: "captured on the spot from Frank's rule on refusal messages"}
       - {rev: 1, date: 2026-12-14, change: activate, reason: "yes/no once loom-1n9g was built", reply: {text: "yes on both.", date: 2026-12-14}}
+
+  - id: loom-REQ-65
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "The LOOM WORKFLOW shall generate every statement of a rule from that rule's single record."
+    anchor: {quote: "I agree, option 1 is the way to go.", date: 2026-12-14, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's option 1 in the rules-system brainstorm: every rule becomes a record, including the ones nothing enforces"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "rules-system design, Requirements delta"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "rules-system delta, with Frank's caveat captured as loom-REQ-70", reply: {text: "With a caveat.", date: 2026-12-16}}
+
+  - id: loom-REQ-66
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When an action reaches a hook boundary that a rule forbids, the LOOM WORKFLOW shall block the action."
+    anchor: {quote: "These should actually have the power to block and force actions at the various boundaries.", date: 2026-12-14, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, rules-system brainstorm"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "rules-system design, Requirements delta"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "rules-system delta", reply: {text: "yes", date: 2026-12-16}}
+
+  - id: loom-REQ-67
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "When a SESSION reaches a hook boundary with a required action still undone, the LOOM WORKFLOW shall hold the boundary until the action is done."
+    anchor: {quote: "These should actually have the power to block and force actions at the various boundaries.", date: 2026-12-14, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, rules-system brainstorm, the force half of the sentence"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "rules-system design, Requirements delta"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "rules-system delta", reply: {text: "yes", date: 2026-12-16}}
+
+  - id: loom-REQ-68
+    type: ears
+    status: active
+    source: agreed
+    rev: 1
+    text: "When a rule moves into the rules system, the LOOM WORKFLOW shall log what the rule would decide without blocking, until its decisions match the check it replaces."
+    anchor: {quote: "Agreed. Let's start with watch first.", date: 2026-12-15, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, agreeing to Claude's watch-first rollout"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "rules-system design, Requirements delta"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "rules-system delta", reply: {text: "yes", date: 2026-12-16}}
+
+  - id: loom-REQ-69
+    type: ears
+    status: active
+    source: owner
+    rev: 1
+    text: "While work is set aside, the LOOM WORKFLOW shall keep that work's recorded history, however long it is set aside."
+    anchor: {quote: "if I put somethign aside for 6 months, we don't want to lose all the information.", date: 2026-12-15, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, on the event log's lifetime"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "rules-system design, Requirements delta"}
+      - {rev: 1, date: 2026-12-16, change: activate, reason: "rules-system delta", reply: {text: "yes", date: 2026-12-16}}
+
+  - id: loom-REQ-70
+    type: ears
+    status: proposed
+    source: owner
+    rev: 1
+    text: "If a rule neither enforces an action nor generates needed text, then the LOOM WORKFLOW shall keep an open bead against the rule until the rule is removed or made to act."
+    anchor: {quote: "is in some fashion a break and we need to have a bead against it to either remove it, or make itdo something.", date: 2026-12-16, where: "chat, session d8663304-50ad-4645-851a-5f6b79919365, the caveat on loom-REQ-65"}
+    verify: none
+    history:
+      - {rev: 1, date: 2026-12-16, change: propose, reason: "captured on the spot from Frank's caveat on loom-REQ-65"}
