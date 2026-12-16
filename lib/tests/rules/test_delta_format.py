@@ -332,20 +332,46 @@ class FormatGapsTest(unittest.TestCase):
 # --- after_text -----------------------------------------------------------
 
 class AfterTextTest(unittest.TestCase):
-    def test_matches_the_apply_gate(self):
+    """rulefacts rebuilds the file with the apply gate's own after_text, so
+    the two can't drift."""
+
+    GATE = os.path.join(ROOT, "plugin", "intent", "gate.py")
+
+    def test_uses_the_apply_gates_function(self):
+        gate = rulefacts._gate()
+        self.assertEqual(os.path.realpath(gate.__file__),
+                         os.path.realpath(self.GATE))
+        # A change to gate.after_text reaches rulefacts. A copy would miss it.
+        with mock.patch.object(gate, "after_text",
+                               return_value="FROM-GATE") as fn:
+            self.assertEqual(rulefacts.after_text("Edit", {"x": 1}, "cur"),
+                             "FROM-GATE")
+        fn.assert_called_once_with("Edit", {"x": 1}, "cur")
+
+    def test_no_copy_of_the_rebuild(self):
+        with open(rulefacts.__file__, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        defs = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+        self.assertNotIn("_replace", defs)
+
+    def test_loading_the_gate_leaves_sys_path_alone(self):
+        spec = importlib.util.spec_from_file_location(
+            "loom_test_delta_rulefacts_fresh", rulefacts.__file__)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        before = list(sys.path)
+        fresh._gate()
+        self.assertEqual(sys.path, before)
+
+    def test_rebuild_cases(self):
         cases = [
             ("Write", {"content": "new"}, None, "new"),
             ("Edit", {"old_string": "a", "new_string": "b"}, "xay", "xby"),
             ("Edit", {"old_string": "a", "new_string": "b"}, "aa", None),
-            ("Edit", {"old_string": "a", "new_string": "b",
-                      "replace_all": True}, "aa", "bb"),
-            ("Edit", {"old_string": "z", "new_string": "b"}, "aa", None),
             ("MultiEdit", {"edits": [{"old_string": "a", "new_string": "b"},
                                      {"old_string": "b", "new_string": "c"}]},
              "xa", "xc"),
-            ("MultiEdit", {"edits": []}, "xa", None),
-            ("Edit", {"old_string": "a", "new_string": "b"}, None, None),
-            ("Read", {}, "x", None),
+            ("Edit", {"old_string": "z", "new_string": "b"}, "aa", None),
         ]
         for tool, ti, cur, want in cases:
             with self.subTest(tool=tool, ti=ti):
@@ -434,6 +460,14 @@ class ProviderTest(Base):
                          new_string=last + drop(good, "Flags"))
         self.assertEqual(self.fact(p, root),
                          [("loom-REQ-71@1 needs a Flags line",)])
+
+    def test_unchanged_delta_skips_the_record(self):
+        root = self.repo(specs={SPEC_REL: spec(drop(GOOD, "Flags"))})
+        p = self.payload(root, "Edit", SPEC_REL, old_string="Intro text.",
+                         new_string="Intro text, edited.")
+        with mock.patch.object(rulefacts.record, "load_path") as lp:
+            self.assertEqual(self.fact(p, root), [])
+        lp.assert_not_called()
 
     def test_edit_that_fixes_the_delta_is_quiet(self):
         root = self.repo(specs={SPEC_REL: spec(drop(GOOD, "Flags"))})

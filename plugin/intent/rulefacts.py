@@ -16,6 +16,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 
 WRITING_PLANS = "superpowers:writing-plans"
 ASK_CAP = 2
@@ -143,47 +144,28 @@ def candidates_waiting(payload, root, state, memo) -> list:
 
 # ------------------------------------------------- delta presentation format
 
-# A copy of plugin/intent/gate.py's _replace and after_text (lines 105 to
-# 147). Importing gate would put plugin/intent and plugin/spine on the
-# dispatcher's path (gate.py:17-18). Keep the two in step.
-def _replace(text, edit):
-    if not isinstance(edit, dict):
-        return None
-    old, new = edit.get("old_string"), edit.get("new_string")
-    if not isinstance(old, str) or not old or not isinstance(new, str):
-        return None
-    n = text.count(old)
-    if n == 0:
-        return None
-    if edit.get("replace_all") is True:
-        return text.replace(old, new)
-    if n > 1:
-        return None
-    return text.replace(old, new, 1)
+_gate_mod = []
+
+
+def _gate():
+    """plugin/intent/gate.py, loaded by path on first use.
+
+    gate.py puts plugin/intent and plugin/spine at the front of sys.path when
+    it loads. Inside the dispatcher that would let intent's modules shadow
+    other names, so the path is put back as it was. The owner and shellwords
+    modules it imports come from plugin/spine, the dispatcher's own folder."""
+    if not _gate_mod:
+        saved = list(sys.path)
+        try:
+            _gate_mod.append(_load("gate"))
+        finally:
+            sys.path[:] = saved
+    return _gate_mod[0]
 
 
 def after_text(tool_name, tool_input, current):
-    """The file text after the call, or None when it can't be rebuilt."""
-    if not isinstance(tool_input, dict):
-        return None
-    if tool_name == "Write":
-        content = tool_input.get("content")
-        return content if isinstance(content, str) else None
-    if current is None:
-        return None
-    if tool_name == "Edit":
-        return _replace(current, tool_input)
-    if tool_name == "MultiEdit":
-        edits = tool_input.get("edits")
-        if not isinstance(edits, list) or not edits:
-            return None
-        text = current
-        for e in edits:
-            text = _replace(text, e)
-            if text is None:
-                return None
-        return text
-    return None
+    """The file text after the call, or None. The apply gate's own rebuild."""
+    return _gate().after_text(tool_name, tool_input, current)
 
 
 ITEM = re.compile(r"^(\d+)\.(?:[ \t]+(.*))?$")
@@ -421,9 +403,6 @@ def delta_format_gap(payload, root, state, memo) -> list:
     path = _spec_target(payload, root)
     if path is None:
         return []
-    kind, rec = load_record(root, memo)
-    if kind != "ok":
-        return []
     current = None
     if os.path.isfile(path):
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -434,6 +413,9 @@ def delta_format_gap(payload, root, state, memo) -> list:
     new = delta.section(after)
     old = delta.section(current or "")
     if not new.strip() or new == old:
+        return []
+    kind, rec = load_record(root, memo)
+    if kind != "ok":
         return []
     # Only the items this call changed. An older item it left alone isn't
     # this write's gap.
