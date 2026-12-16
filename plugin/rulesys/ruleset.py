@@ -362,9 +362,14 @@ def load_area(path, requirements=None, probes=REAL_PROBES):
         data = _cached(path)
         if data is not None:
             return {r["id"]: r for r in data["rules"]}
+    # Stamp the area before reading it and the rest before validating, so
+    # an edit made meanwhile reads as moved next time.
+    first = _stamp(path) if default else None
     data = _read_json(path)
-    # Stamp before validating, so an edit made meanwhile reads as moved.
-    stamps = [[d, _stamp(d)] for d in _deps(path, data)] if default else None
+    stamps = None
+    if default:
+        stamps = [[d, _stamp(d)] for d in _deps(path, data)]
+        stamps[0][1] = first
     if not isinstance(data, dict) or not isinstance(data.get("rules"), list) \
             or not isinstance(data.get("area"), str) \
             or not isinstance(data.get("title"), str):
