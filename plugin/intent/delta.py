@@ -8,9 +8,10 @@ from typing import Optional
 
 HEADING = "## Requirements delta"
 SPEC_DIR = os.path.join("docs", "superpowers", "specs")
+MAX_IDS = 10
 
 
-def _section(spec_text: str) -> str:
+def section(spec_text: str) -> str:
     lines = spec_text.splitlines()
     out = []
     inside = False
@@ -25,11 +26,24 @@ def _section(spec_text: str) -> str:
     return "\n".join(out)
 
 
+def summary(missing: list, cap: int = MAX_IDS) -> str:
+    """The first `cap` ids joined by commas, plus " and <k> more" when cut."""
+    shown = ", ".join(missing[:cap])
+    if len(missing) > cap:
+        shown += " and %d more" % (len(missing) - cap)
+    return shown
+
+
+def error_line(e: Exception) -> str:
+    """The first line of an error, cut to 150 characters."""
+    return (str(e).splitlines() or ["unknown error"])[0][:150]
+
+
 def delta_ids(spec_text: str, project: str) -> list:
     """IDs named in the Requirements delta section, in order, without repeats."""
     pat = re.compile(r"\b(" + re.escape(project) + r"-REQ-\d+)@\d+")
     seen = []
-    for m in pat.finditer(_section(spec_text)):
+    for m in pat.finditer(section(spec_text)):
         if m.group(1) not in seen:
             seen.append(m.group(1))
     return seen

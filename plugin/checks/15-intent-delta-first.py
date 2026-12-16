@@ -21,7 +21,6 @@ tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
 if not isinstance(tool_input, dict) or tool_input.get("skill") != "superpowers:writing-plans":
     sys.exit(0)
 
-MAX_IDS = 10
 root = os.environ.get("LOOM_REPO_ROOT") or ""
 rec_path = os.path.join(root, ".claude", "requirements.yaml")
 if not root or not os.path.isfile(rec_path):
@@ -39,7 +38,7 @@ except record.RecordError as e:
     sys.stderr.write(
         "The requirements record can't be read: %s. Fix .claude/requirements.yaml "
         "so it loads, then retry. Its fields are in docs/reference/intent-record.md "
-        "in the loom repo.\n" % (str(e).splitlines() or ["unknown error"])[0][:150])
+        "in the loom repo.\n" % delta.error_line(e))
     sys.exit(2)
 if not isinstance(rec, dict):
     sys.exit(0)
@@ -54,9 +53,7 @@ missing = delta.unanswered(rec, ids)
 if not missing:
     sys.exit(0)
 
-shown = ", ".join(missing[:MAX_IDS])
-if len(missing) > MAX_IDS:
-    shown += " and %d more" % (len(missing) - MAX_IDS)
+shown = delta.summary(missing)
 sys.stderr.write(
     "Take the yes/no on %s's Requirements delta before writing the plan. "
     "Bring each item to the owner in chat, apply the answers to the record "
