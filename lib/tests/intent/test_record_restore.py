@@ -616,5 +616,51 @@ class ReadWhilePendingTest(Base):
         self.assertIsNotNone(self.blocked())
 
 
+class NewWorktreeTest(Base):
+    """loom-7d78. A worktree added from main holds the committed record. The
+    first Bash call that cds into it ran its PreToolUse with cwd in the main
+    checkout, which has a baseline, and its PostToolUse with cwd in the new
+    worktree, which has none. That call's PreToolUse saw a baseline for a
+    different record, so it proves nothing was deleted here."""
+
+    def add_worktree(self):
+        wt = os.path.join(self.repo, ".worktrees", "w10")
+        self.git("worktree", "add", "-q", "-b", "frank/w10", wt, "main")
+        return wt
+
+    def cd_call(self, wt):
+        p = self.payload("Bash", command="cd %s && git status" % wt)
+        pre = self.event("PreToolUse", p)
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        return self.event("PostToolUse", dict(p, cwd=wt))
+
+    def wt_blocked(self, wt):
+        r = self.event("PreToolUse", dict(self.payload("Bash", command="ls"), cwd=wt))
+        return None if r.returncode == 0 else r.stderr.decode()
+
+    def test_first_call_that_cds_into_a_fresh_worktree_adopts(self):
+        wt = self.add_worktree()
+        post = self.cd_call(wt)
+        self.assertEqual(post.stdout, b"", post.stdout)
+        self.assertIsNone(self.wt_blocked(wt))
+        self.assertIsNone(self.blocked())
+
+    def test_fresh_worktree_whose_record_differs_from_head_still_flags(self):
+        wt = self.add_worktree()
+        with open(os.path.join(wt, REC), "w") as f:
+            f.write(OTHER)
+        post = self.cd_call(wt)
+        self.assertIn(BLOCK, self.reason(post))
+        self.assertIsNotNone(self.wt_blocked(wt))
+
+    def test_call_that_deletes_its_own_baseline_still_flags(self):
+        wt = self.add_worktree()
+        self.assertIsNone(self.wt_blocked(wt))
+        p = dict(self.payload("Bash", command="rm"), cwd=wt)
+        self.assertEqual(self.event("PreToolUse", p).returncode, 0)
+        self.run_bash("d=~/.lo; rm -rf ${d}om/state/*/baseline .git/loom")
+        self.assertIn(BLOCK, self.reason(self.event("PostToolUse", p)))
+
+
 if __name__ == "__main__":
     unittest.main()
