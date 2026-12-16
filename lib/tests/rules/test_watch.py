@@ -202,6 +202,13 @@ class WatchMode(Base):
         self.assertEqual(v.decisions, [])
         self.assertEqual(self.lines(), [])
 
+    def test_event_with_no_boundary_loads_no_records(self):
+        with mock.patch("rulesys.ruleset.load_all") as la:
+            v = engine.run("PostToolUse", self.close_payload("loom-1"),
+                           self.root, "k", {})
+        la.assert_not_called()
+        self.assertEqual(v.decisions, [])
+
     def test_no_rules_folder_is_empty_verdict(self):
         os.remove(os.path.join(self.rules_dir, "fixture.json"))
         v = self.run_engine(self.close_payload("loom-1"), {})
@@ -226,6 +233,23 @@ class Reread(Base):
         self.assertEqual(calls, [0.25])
         self.assertEqual(self.rule_lines()[0]["fired"], False)
         self.assertEqual(self.compare_lines()[0]["agree"], True)
+
+    def test_hung_hub_read_once_across_reread(self):
+        # The reread pass shares the first pass's probe cache, so a hung hub
+        # costs one limit and the call stays inside its budget.
+        from memory import hub
+        self.rules([record("r-hub", {"any": [
+            {"probe": "hub_down"}, {"now": pat("closed", "B")}]})])
+        with mock.patch.object(hub, "status",
+                               side_effect=lambda *a, **k: time.sleep(5)) as st:
+            t = time.monotonic()
+            v = self.run_engine(self.close_payload("loom-1"),
+                                {"memory-close": "allow"})
+            took = time.monotonic() - t
+        self.assertEqual(st.call_count, 1)
+        self.assertLess(took, 2.0)
+        self.assertEqual([d.fired for d in v.decisions], [True])
+        self.assertEqual(self.compare_lines()[0]["agree"], False)
 
     def test_no_reread_when_they_agree(self):
         with mock.patch.object(facts, "reread") as rr:

@@ -290,10 +290,11 @@ def _compare(evaluated, outcomes):
     return out
 
 
-def _evaluate_all(matched, ctx, events, payload, root, deadline):
+def _evaluate_all(matched, ctx, events, payload, root, deadline, cache):
+    """Evaluate each matched record. CACHE is shared by both passes of one
+    hook call, so the F7 reread never repeats a probe."""
     fb = facts.FactBase(events, payload, root, transcript=_transcript(payload),
                         deadline=deadline)
-    cache = {}
     return [(rec, entry, evaluate(rec, ctx, fb, cache))
             for rec, entry in matched]
 
@@ -308,6 +309,9 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
     start = time.monotonic()
     deadline = start + budget_s
     payload = payload if isinstance(payload, dict) else {}
+    if event not in BOUNDARY:
+        # No record can match, so skip loading them.
+        return Verdict()
     matched = []
     for rec in ruleset.load_all().values():
         entry = match_boundary(rec, event, payload, root)
@@ -320,14 +324,16 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
     base = facts.event_log_base(cwd) if isinstance(cwd, str) and cwd else None
     events = facts.read_events(base, sid) if base and sid else []
     ctx = Ctx(event, payload, root, repo_key, start)
-    evaluated = _evaluate_all(matched, ctx, events, payload, root, deadline)
+    cache = {}
+    evaluated = _evaluate_all(matched, ctx, events, payload, root, deadline,
+                              cache)
     compares = _compare(evaluated, outcomes)
     if base and sid and any(c["agree"] is False for c in compares):
         # A save sent beside a close can reach the log a moment late, so
         # read once more before recording a disagreement (F7).
         events = facts.reread(base, sid, delay=0.25)
         evaluated = _evaluate_all(matched, ctx, events, payload, root,
-                                  deadline)
+                                  deadline, cache)
         compares = _compare(evaluated, outcomes)
     if time.monotonic() > deadline:
         return Verdict()
