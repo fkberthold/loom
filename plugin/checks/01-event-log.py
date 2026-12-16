@@ -27,8 +27,9 @@ UserPromptSubmit line has the prompt's length and record_reply, which is
 record change, else null. Bash commands and file paths are logged whole.
 
 LOOM_EVENT_LOG=0 turns it off. LOOM_EVENT_LOG_MAX_BYTES sets the size at which
-the log rotates to <repo>.jsonl.1 (default 20 MB). It rotates only when no
-.1 exists. Otherwise it keeps appending until check 03 folds .1 back in. LOOM_EVENT_LOG_DIR moves
+the log rotates (default 20 MB). It rotates to <repo>.jsonl.N, one more than
+the highest archive there, so it never overwrites one. Check 03 prunes the
+archives at session start. LOOM_EVENT_LOG_DIR moves
 the log folder, for tests. Every file it makes is mode 0600."""
 import os
 import re
@@ -192,6 +193,15 @@ def _count_drop(base):
         os.close(fd)
 
 
+def next_archive(base):
+    """One more than the highest N of any <base>.jsonl.N, or 1."""
+    d, name = os.path.split(base)
+    pre = name + ".jsonl."
+    nums = [int(n[len(pre):]) for n in os.listdir(d)
+            if n.startswith(pre) and n[len(pre):].isdigit()]
+    return max(nums, default=0) + 1
+
+
 def append(rec, base):
     """Take the next seq under flock and append REC to BASE.jsonl."""
     import json
@@ -206,12 +216,11 @@ def append(rec, base):
         rec = dict(rec, seq=seq)
         line = (json.dumps(rec, separators=(",", ":")) + "\n").encode()
         path = base + ".jsonl"
-        # Rotate only onto an empty .1, so no event is ever overwritten.
-        # Retention folds .1 back in at session start (loom-REQ-69).
+        # Rotate to the next free archive number, so no archive is ever
+        # overwritten and no file grows past the cap (loom-REQ-69).
         try:
-            if (os.path.getsize(path) + len(line) > max_bytes()
-                    and not os.path.lexists(path + ".1")):
-                os.replace(path, path + ".1")
+            if os.path.getsize(path) + len(line) > max_bytes():
+                os.replace(path, "%s.%d" % (path, next_archive(base)))
         except OSError:
             pass
         out = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)

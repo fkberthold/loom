@@ -146,22 +146,28 @@ class PruneTest(Base):
         self.assertIn("{not json", self.read_log())
         self.assertNotIn(day(0), self.dates_left())
 
-    def test_folds_dot_1_back_in_and_removes_it(self):
+    def test_prunes_an_archive_in_place(self):
         self.write([ev(day(n), "s-%d" % n, seq=n) for n in range(0, 20)],
                    ".jsonl.1")
         self.write([ev(day(n), "s-%d" % n, seq=n) for n in range(20, 40)])
         retention.prune(self.base, open_ids=set())
+        self.assertEqual([x["seq"] for x in self.read_log(".jsonl.1")],
+                         list(range(10, 20)))
+        self.assertEqual([x["seq"] for x in self.read_log()],
+                         list(range(20, 40)))
+
+    def test_an_emptied_archive_is_removed(self):
+        self.write([ev(day(0), "s-0")], ".jsonl.1")
+        self.write([ev(day(n), "s-%d" % n) for n in range(1, 41)])
+        retention.prune(self.base, open_ids=set())
         self.assertIsNone(self.raw(".jsonl.1"))
-        left = self.read_log()
-        self.assertEqual([x["seq"] for x in left], list(range(10, 40)))
 
     def test_keeps_open_work_held_in_dot_1(self):
         self.write([ev(day(0), "s-claim", "bd update loom-7 --claim")],
                    ".jsonl.1")
         self.write([ev(day(n), "s-%d" % n) for n in range(1, 41)])
         retention.prune(self.base, open_ids={"loom-7"})
-        self.assertIn(day(0), self.dates_left())
-        self.assertIsNone(self.raw(".jsonl.1"))
+        self.assertEqual(len(self.read_log(".jsonl.1")), 1)
 
     def test_skips_when_lock_held(self):
         self.write(days([day(n) for n in range(40)]))
@@ -224,6 +230,54 @@ class PruneTest(Base):
         self.assertTrue(r.skipped)
         self.assertEqual(self.raw(".jsonl.1"), before)
         self.assertFalse([n for n in os.listdir(self.events) if ".tmp" in n])
+
+
+    def archive(self, n, lines):
+        self.write(lines, ".jsonl.%d" % n)
+
+    def test_one_archive_per_run_oldest_first(self):
+        # Three old archives. Each run indexes at most one, then prunes at
+        # most one, so a run stays bounded however much piled up.
+        for n in (1, 2, 3):
+            self.archive(n, [ev(day(n), "s-a%d" % n)])
+        self.write([ev(day(n), "s-%d" % n) for n in range(10, 50)])
+        whys = [retention.prune(self.base, set()).why for _ in range(3)]
+        self.assertEqual(whys, ["indexing", "indexing", ""])
+        self.assertIsNone(self.raw(".jsonl.1"))
+        self.assertIsNotNone(self.raw(".jsonl.2"))
+        self.assertIsNotNone(self.raw(".jsonl.3"))
+        retention.prune(self.base, set())
+        self.assertIsNone(self.raw(".jsonl.2"))
+        self.assertIsNotNone(self.raw(".jsonl.3"))
+        retention.prune(self.base, set())
+        self.assertIsNone(self.raw(".jsonl.3"))
+
+    def test_session_split_across_archives_keeps_both_halves(self):
+        # The session's early line is in .1 and its claim of open work in .2.
+        self.archive(1, [ev(day(0), "s-claim", "git status")])
+        self.archive(2, [ev(day(1), "s-claim", "bd update loom-7 --claim")])
+        self.write([ev(day(n), "s-%d" % n) for n in range(10, 50)])
+        for _ in range(4):
+            retention.prune(self.base, {"loom-7"})
+        self.assertEqual(len(self.read_log(".jsonl.1")), 1)
+        self.assertEqual(len(self.read_log(".jsonl.2")), 1)
+
+    def test_live_session_keeps_its_archived_lines(self):
+        self.archive(1, [ev(day(0), "s-claim", "git status")])
+        self.write([ev(day(1), "s-claim", "bd update loom-7.2 --claim")]
+                   + [ev(day(n), "s-%d" % n) for n in range(10, 50)])
+        for _ in range(2):
+            retention.prune(self.base, {"loom-7"})
+        self.assertEqual(len(self.read_log(".jsonl.1")), 1)
+
+    def test_a_stale_index_is_rebuilt(self):
+        self.archive(1, [ev(day(0), "s-0")])
+        self.write([ev(day(n), "s-%d" % n) for n in range(10, 50)])
+        with open(self.base + ".index.json", "w") as f:
+            json.dump({"files": {os.path.basename(self.base) + ".jsonl.1": {
+                "key": [0, 0, 0, 0], "days": [], "groups": {}}}}, f)
+        retention.prune(self.base, set())
+        self.assertIsNone(self.raw(".jsonl.1"))
 
 
 class WatchTest(Base):
@@ -293,6 +347,10 @@ class CheckTest(Base):
         except FileNotFoundError:
             return []
 
+    def setUp(self):
+        super().setUp()
+        os.makedirs(os.path.join(self.root, ".beads"))
+
     def seed(self):
         self.write([ev(day(0), "s-claim", "bd update loom-7 --claim"),
                     ev(day(0), "s-shut", "bd close loom-9")]
@@ -341,8 +399,55 @@ class CheckTest(Base):
         self.assertNotIn("s-shut", sids)
         with open(args) as f:
             self.assertEqual(f.read().split(),
-                             ["list", "--status", "open,in_progress,blocked,deferred",
-                              "--json", "--limit", "0"])
+                             ["list", "--all", "--include-gates", "--json",
+                              "--limit", "0"])
+
+    def test_check_keeps_every_status_but_closed(self):
+        # bd 1.3 has pinned and hooked, and a project can add its own.
+        self.write([ev(day(0), "s-pin", "bd show loom-7"),
+                    ev(day(0), "s-own", "bd show loom-8"),
+                    ev(day(0), "s-shut", "bd show loom-9")]
+                   + [ev(day(n), "s-%d" % n) for n in range(1, 41)])
+        r = self.run_check(
+            "echo '[{\"id\": \"loom-7\", \"status\": \"pinned\"},"
+            " {\"id\": \"loom-8\", \"status\": \"in-review\"},"
+            " {\"id\": \"loom-9\", \"status\": \"closed\"}]'")
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        sids = {x["session_id"] for x in self.read_log()}
+        self.assertIn("s-pin", sids)
+        self.assertIn("s-own", sids)
+        self.assertNotIn("s-shut", sids)
+
+    def test_no_bd_workspace_prunes_by_active_days(self):
+        shutil.rmtree(os.path.join(self.root, ".beads"))
+        self.seed()
+        r = self.run_check("exit 1")
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+        self.assertEqual(self.dates_left(), [day(n) for n in range(11, 41)])
+
+    def test_broken_bd_rotates_past_the_cap_with_no_loss(self):
+        # bd is set up but broken for good. Nothing is pruned, and the log
+        # still rotates to numbered archives under its cap.
+        logger = os.path.join(PLUGIN, "checks", "01-event-log.py")
+        env = {"HOME": self.home, "LOOM_EVENT_LOG_DIR": self.events,
+               "LOOM_EVENT_LOG_MAX_BYTES": "1000",
+               "PATH": os.environ.get("PATH", "")}
+        for i in range(30):
+            p = {"hook_event_name": "PreToolUse", "session_id": "s-%d" % i,
+                 "cwd": self.root, "tool_name": "Bash",
+                 "tool_input": {"command": "echo " + "x" * 100}}
+            subprocess.run([sys.executable, "-I", logger],
+                           input=json.dumps(p).encode(), env=env, timeout=30)
+            if i % 5 == 0:
+                self.run_check("exit 1")
+        files = facts.log_files(self.base)
+        self.assertGreater(len(files), 3)
+        seqs = []
+        for p in files:
+            self.assertLessEqual(os.path.getsize(p), 1000, p)
+            with open(p) as f:
+                seqs.extend(json.loads(x)["seq"] for x in f)
+        self.assertEqual(seqs, list(range(1, 31)))
 
     def test_check_works_from_a_plugin_only_copy(self):
         # Claude Code installs only plugin/, with no repo around it.

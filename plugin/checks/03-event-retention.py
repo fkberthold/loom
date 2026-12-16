@@ -7,10 +7,13 @@
 # priority: 95
 """Prune the event log and the watch log at session start.
 
-It asks bd for every open, in-progress, blocked and deferred bead, then runs
-rulesys.retention.prune on the repo's logs. Events about those beads stay
-however old they are. When bd fails, times out or prints something other
-than a list, nothing is pruned that run, and a note goes to the spine log.
+It asks bd for every bead and treats each one whose status isn't closed as
+open work. Then it runs rulesys.retention.prune on the repo's logs. Events
+about open work stay however old they are. A repo with no .beads folder has
+no open work to protect, so it prunes by active days alone. When bd fails,
+times out or prints something other than a list, nothing is pruned that run,
+and a note goes to the spine log. The event log still rotates to numbered
+archives, so nothing is lost and no file grows past its cap.
 
 It prints nothing and exits 0 on every path. The repo is LOOM_REPO_ROOT, or
 the payload's cwd when the dispatcher didn't set one. It never touches the
@@ -21,8 +24,9 @@ import subprocess
 import sys
 
 BD_TIMEOUT_S = 3
-BD_ARGS = ["bd", "list", "--status", "open,in_progress,blocked,deferred",
-           "--json", "--limit", "0"]
+# Every bead, closed or not. A filter by status would miss pinned, hooked and
+# custom statuses, and the work they hold would lose its history.
+BD_ARGS = ["bd", "list", "--all", "--include-gates", "--json", "--limit", "0"]
 
 # Every check fails open. A missing or broken plugin/ exits 0 here.
 try:
@@ -63,7 +67,16 @@ def open_ids(root):
     if not isinstance(rows, list):
         return None
     return {x["id"] for x in rows
-            if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"]}
+            if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"]
+            and x.get("status") != "closed"}
+
+
+def has_beads(root, common_dir):
+    """True when the checkout or its main checkout holds a .beads folder."""
+    dirs = [root]
+    if common_dir:
+        dirs.append(os.path.dirname(common_dir))
+    return any(os.path.isdir(os.path.join(d, ".beads")) for d in dirs)
 
 
 def body():
@@ -73,13 +86,16 @@ def body():
     base = facts.event_log_base(root)
     if base is None:
         return
-    ids = open_ids(root)
-    if ids is None:
-        note("bd unreadable, so nothing was pruned this run")
-        return
+    if has_beads(root, facts._logger().common_dir(root)):
+        ids = open_ids(root)
+        if ids is None:
+            note("bd unreadable, so nothing was pruned this run")
+            return
+    else:
+        ids = set()
     r = retention.prune(base, ids)
     if r.skipped:
-        note("the log was busy, so nothing was pruned this run")
+        note("nothing was pruned this run (%s)" % r.why)
     elif r.dropped:
         note("pruned %d lines and kept %d" % (r.dropped, r.kept))
 

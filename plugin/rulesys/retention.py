@@ -8,16 +8,25 @@ when any of these hold:
 - it doesn't parse, or carries no usable date
 - its session also holds a line that names an open bead
 
-An event line names a bead through its target. A watch line names one
-through its bindings. A session that names an open bead in either log keeps
-its lines in both.
+A line names a bead through its target or its bindings, as a whole word. A
+session that names an open bead in any file keeps its lines in every file.
 
-The files are read without the lock, so a long read never makes a hook drop
-an event. The swap then runs under the <base>.seq lock that the event log and
-the watch log take for every write (F13). Under the lock, prune checks that
-each file only grew since the read, and carries any new tail over whole. When
-a file changed some other way, such as a rotation, the run is skipped. A
-crash after the swap but before .1 is removed leaves lines twice, never lost.
+The event log is the live <base>.jsonl plus archives <base>.jsonl.N, where a
+higher N is newer. A run reads the live file, the watch log and at most two
+archives, so it takes bounded time however much history piled up:
+
+- Each archive's days and sessions sit in a cached index, <base>.index.json.
+  A run builds at most one missing index. Until every archive has one, it
+  prunes nothing, since it can't yet tell which sessions hold open work.
+- A run prunes at most one archive, the oldest with anything to drop, in
+  place. An archive left empty is removed.
+
+Files are read without the lock, so a long read never makes a hook drop an
+event. The kept lines go to a temp file first. Then, under the <base>.seq
+lock that the event log and the watch log take for every write (F13), prune
+checks that each file it touches is as read, or only grew, carries any new
+tail over and swaps the files in. When a file changed some other way, the run
+is skipped.
 
 Standard library only.
 """
@@ -28,13 +37,17 @@ import os
 import re
 import time
 
-from . import watch
+from . import facts, watch
 
 KEEP_DAYS = 30
 LOCK_POLL_S = 0.005
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+# A word with at least one hyphen and an optional .N child suffix. A bead id
+# like loom-myg3 or loom-myg3.9 is one. A word glued to it by - or _ is not.
+_TOKEN = re.compile(r"(?<![\w-])[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+(?:\.[0-9]+)*")
 
-PruneResult = collections.namedtuple("PruneResult", "kept dropped skipped")
+PruneResult = collections.namedtuple("PruneResult", "kept dropped skipped why",
+                                     defaults=("",))
 
 
 def _date(x):
@@ -61,13 +74,18 @@ def _lock(fd, wait):
             time.sleep(LOCK_POLL_S)
 
 
+def _key(st):
+    return [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns]
+
+
 class _File:
     """One file as read: its whole lines and what it looked like then."""
 
     def __init__(self, path):
         self.path = path
         self.raw = []
-        self.stat = None
+        self.lines = None
+        self.key = None
         self.size = 0
         try:
             with open(path, "rb") as f:
@@ -75,22 +93,34 @@ class _File:
                 data = f.read()
         except FileNotFoundError:
             return
-        self.stat = (st.st_dev, st.st_ino)
+        self.key = _key(st)
         # A line a writer hasn't finished is left for the tail.
         self.size = data.rfind(b"\n") + 1
         self.raw = data[:self.size].splitlines(keepends=True)
 
-    def unchanged(self):
-        """True when the file is gone as before, or only grew since the read."""
+    def parsed(self):
+        if self.lines is None:
+            self.lines = [(r, _parse(r)) for r in self.raw]
+        return self.lines
+
+    def same(self):
+        """True when the file is exactly as read, or gone as before."""
+        try:
+            return _key(os.stat(self.path)) == self.key
+        except FileNotFoundError:
+            return self.key is None
+
+    def grew(self):
+        """True when the file is as read, or only grew since."""
         try:
             st = os.stat(self.path)
         except FileNotFoundError:
-            return self.stat is None
-        return (self.stat == (st.st_dev, st.st_ino)
+            return self.key is None
+        return (self.key is not None and self.key[:2] == [st.st_dev, st.st_ino]
                 and st.st_size >= self.size)
 
     def tail(self):
-        if self.stat is None:
+        if self.key is None:
             return b""
         with open(self.path, "rb") as f:
             f.seek(self.size)
@@ -105,43 +135,100 @@ def _parse(raw):
     return x if isinstance(x, dict) else None
 
 
-def _names(ids):
-    if not ids:
-        return None
-    alt = "|".join(re.escape(i) for i in sorted(ids, key=len, reverse=True))
-    return re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % alt)
+def _group(x):
+    sid = x.get("session_id")
+    return sid if isinstance(sid, str) else ""
 
 
-def _event_names(x, rx):
+def _tokens(x):
+    out = set()
     t = x.get("target")
-    return isinstance(t, str) and bool(rx.search(t))
-
-
-def _watch_names(x, rx):
+    if isinstance(t, str):
+        out.update(_TOKEN.findall(t))
     b = x.get("bindings")
-    return bool(b) and bool(rx.search(json.dumps(b)))
+    if b:
+        out.update(_TOKEN.findall(json.dumps(b)))
+    return out
 
 
-def _keep(raw, x, days, open_sessions, names):
+def names_open(tokens, open_ids):
+    """True when a token is an open id, or a child id like <open>.N of one."""
+    for t in tokens:
+        while True:
+            if t in open_ids:
+                return True
+            i = t.rfind(".")
+            if i < 0 or not t[i + 1:].isdigit():
+                break
+            t = t[:i]
+    return False
+
+
+def index(lines):
+    """Days and per-session days and tokens of the dated lines in LINES."""
+    days, groups = set(), {}
+    for _, x in lines:
+        d = _date(x)
+        if d is None:
+            continue
+        days.add(d)
+        g = groups.setdefault(_group(x), {"days": set(), "tokens": set()})
+        g["days"].add(d)
+        g["tokens"] |= _tokens(x)
+    return {"days": sorted(days),
+            "groups": {k: {"days": sorted(v["days"]),
+                           "tokens": sorted(v["tokens"])}
+                       for k, v in groups.items()}}
+
+
+def _open_groups(idx, open_ids):
+    return {k for k, g in idx["groups"].items()
+            if names_open(g["tokens"], open_ids)}
+
+
+def _droppable(idx, days, open_groups):
+    return any(k not in open_groups and any(d not in days for d in g["days"])
+               for k, g in idx["groups"].items())
+
+
+def _keep(x, days, open_groups):
     if x is None:
         return True
     d = _date(x)
-    if d is None or d in days:
-        return True
-    if names(x):
-        return True
-    sid = x.get("session_id")
-    return isinstance(sid, str) and sid in open_sessions
+    return d is None or d in days or _group(x) in open_groups
 
 
-def _write_temp(path, chunks):
+def _cache_path(base):
+    return base + ".index.json"
+
+
+def _load_cache(base):
+    try:
+        with open(_cache_path(base), encoding="utf-8") as f:
+            c = json.load(f)
+        return c if isinstance(c, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_cache(base, cache):
+    try:
+        tmp = _write_temp(_cache_path(base), [json.dumps(
+            cache, separators=(",", ":")).encode()], sync=False)
+        os.replace(tmp, _cache_path(base))
+    except OSError:
+        pass
+
+
+def _write_temp(path, chunks, sync=True):
     tmp = "%s.%d.tmp" % (path, os.getpid())
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         os.fchmod(fd, 0o600)
         for c in chunks:
             os.write(fd, c)
-        os.fsync(fd)
+        if sync:
+            os.fsync(fd)
     except BaseException:
         os.close(fd)
         os.unlink(tmp)
@@ -150,67 +237,129 @@ def _write_temp(path, chunks):
     return tmp
 
 
+def _append_sync(tmp, data):
+    fd = os.open(tmp, os.O_WRONLY | os.O_APPEND)
+    try:
+        if data:
+            os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def prune(base, open_ids, keep_days=KEEP_DAYS, lock_wait_s=2.0):
     """Drop lines older than the newest KEEP_DAYS active days, except open work.
 
-    Folds <base>.jsonl.1 into <base>.jsonl and prunes the watch log the same
-    way. Counts sum both logs. When the lock stays busy for LOCK_WAIT_S, or a
-    file changed under the read, nothing changes and skipped is True."""
-    rx = _names(set(open_ids or ()))
-    ev_files = [_File(base + ".jsonl.1"), _File(base + ".jsonl")]
-    w_file = _File(watch.path(base))
-    ev = [(r, _parse(r)) for f in ev_files for r in f.raw]
-    wl = [(r, _parse(r)) for r in w_file.raw]
+    Prunes the live event log, the watch log and at most one archive. Counts
+    sum the files it rewrote. When the lock stays busy for LOCK_WAIT_S, a file
+    changed under the read, or an archive still lacks its index, nothing
+    changes and skipped is True."""
+    open_ids = set(open_ids or ())
+    cache = _load_cache(base)
+    old = cache.get("files") if isinstance(cache.get("files"), dict) else {}
+    files, built, missing = {}, False, False
+    arch = facts.archives(base)
+    for path in arch:
+        name = os.path.basename(path)
+        ent = old.get(name)
+        try:
+            k = _key(os.stat(path))
+        except OSError:
+            missing = True
+            continue
+        if isinstance(ent, dict) and ent.get("key") == k:
+            files[name] = ent
+        elif not built:
+            f = _File(path)
+            built = True
+            if f.key is None:
+                missing = True
+                continue
+            files[name] = dict(index(f.parsed()), key=f.key)
+        else:
+            missing = True
+    if files != old or built:
+        _save_cache(base, {"files": files})
+    if missing:
+        return PruneResult(0, 0, True, "indexing")
 
-    open_sessions = set()
-    if rx is not None:
-        for lines, test in ((ev, _event_names), (wl, _watch_names)):
-            for _, x in lines:
-                if x is not None and test(x, rx):
-                    sid = x.get("session_id")
-                    if isinstance(sid, str):
-                        open_sessions.add(sid)
+    live = _File(base + ".jsonl")
+    wf = _File(watch.path(base))
+    live_idx = index(live.parsed())
+    w_idx = index(wf.parsed())
 
-    def split(lines, test):
-        days = set(active_days([x for _, x in lines])[:keep_days])
-        names = (lambda x: test(x, rx)) if rx is not None else (lambda x: False)
-        kept = [r for r, x in lines if _keep(r, x, days, open_sessions, names)]
-        return kept, len(lines) - len(kept)
+    open_groups = set()
+    for idx in list(files.values()) + [live_idx, w_idx]:
+        open_groups |= _open_groups(idx, open_ids)
+    ev_days = set()
+    for idx in list(files.values()) + [live_idx]:
+        ev_days.update(idx["days"])
+    ev_keep = set(sorted(ev_days, reverse=True)[:keep_days])
+    w_keep = set(w_idx["days"][::-1][:keep_days])
 
-    ev_kept, ev_drop = split(ev, _event_names)
-    w_kept, w_drop = split(wl, _watch_names)
-    kept, dropped = len(ev_kept) + len(w_kept), ev_drop + w_drop
-    fold = ev_files[0].stat is not None
-    if not (ev_drop or fold or w_drop):
-        return PruneResult(kept, 0, False)
+    target = next((p for p in arch if _droppable(
+        files[os.path.basename(p)], ev_keep, open_groups)), None)
 
-    jobs = []   # (target path, kept lines, the read whose tail carries over)
-    if ev_drop or fold:
-        jobs.append((base + ".jsonl", ev_kept, ev_files[1]))
-    if w_drop:
-        jobs.append((w_file.path, w_kept, w_file))
+    # (read, kept lines, live) for each file to rewrite.
+    jobs = []
+    kept = dropped = 0
+    for f, idx, keep, is_live in (
+            (_File(target) if target else None, None, ev_keep, False),
+            (live, live_idx, ev_keep, True), (wf, w_idx, w_keep, True)):
+        if f is None or f.key is None:
+            continue
+        if idx is not None and not _droppable(idx, keep, open_groups):
+            continue
+        if idx is None and f.key != files[os.path.basename(f.path)]["key"]:
+            return PruneResult(0, 0, True, "changed")
+        lines = f.parsed()
+        k = [(r, x) for r, x in lines if _keep(x, keep, open_groups)]
+        if len(k) == len(lines):
+            continue
+        kept += len(k)
+        dropped += len(lines) - len(k)
+        jobs.append((f, k, is_live))
+    if not jobs:
+        return PruneResult(len(live.raw) + len(wf.raw), 0, False)
 
+    temps = []
     os.makedirs(os.path.dirname(base) or ".", mode=0o700, exist_ok=True)
     fd = os.open(base + ".seq", os.O_RDWR | os.O_CREAT, 0o600)
-    temps = []
     try:
+        for f, k, is_live in jobs:
+            if k or is_live:
+                temps.append((f, _write_temp(f.path, [r for r, _ in k])))
+            else:
+                temps.append((f, None))
         if not _lock(fd, lock_wait_s):
-            return PruneResult(0, 0, True)
-        reads = (ev_files if fold else []) + [read for _, _, read in jobs]
-        if not all(f.unchanged() for f in reads):
-            return PruneResult(0, 0, True)
-        for path, lines, read in jobs:
-            temps.append((_write_temp(path, lines + [read.tail()]), path))
-        for tmp, path in temps:
-            os.replace(tmp, path)
+            return PruneResult(0, 0, True, "busy")
+        if not all(f.grew() if is_live else f.same() for f, _, is_live in jobs):
+            return PruneResult(0, 0, True, "changed")
+        for (f, tmp), (_, _, is_live) in zip(temps, jobs):
+            if is_live:
+                _append_sync(tmp, f.tail())
+        for f, tmp in temps:
+            if tmp is None:
+                os.unlink(f.path)
+            else:
+                os.replace(tmp, f.path)
+        new_keys = {f.path: (_key(os.stat(f.path)) if tmp else None)
+                    for f, tmp in temps}
         temps = []
-        if fold:
-            os.unlink(ev_files[0].path)
-        return PruneResult(kept, dropped, False)
     finally:
-        for tmp, _ in temps:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
+        for _, tmp in temps:
+            if tmp:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
         os.close(fd)
+    for f, k, is_live in jobs:
+        if not is_live:
+            name = os.path.basename(f.path)
+            if new_keys[f.path]:
+                files[name] = dict(index(k), key=new_keys[f.path])
+            else:
+                files.pop(name, None)
+            _save_cache(base, {"files": files})
+    return PruneResult(kept, dropped, False)

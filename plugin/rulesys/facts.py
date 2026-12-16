@@ -65,10 +65,28 @@ def event_log_base(cwd):
     return os.path.join(lg.log_dir(), key)
 
 
+def archives(base):
+    """The rotated files <base>.jsonl.N, oldest (lowest N) first."""
+    d, name = os.path.split(base)
+    pre = name + ".jsonl."
+    try:
+        names = os.listdir(d or ".")
+    except OSError:
+        return []
+    nums = sorted(int(n[len(pre):]) for n in names
+                  if n.startswith(pre) and n[len(pre):].isdigit())
+    return ["%s.jsonl.%d" % (base, n) for n in nums]
+
+
+def log_files(base):
+    """Every event-log file of BASE, oldest first. The live file is last."""
+    return archives(base) + [base + ".jsonl"]
+
+
 def read_events(base, session_id):
-    """The session's events, rotated file first, in seq order."""
+    """The session's events, rotated files first, in seq order."""
     out = []
-    for path in (base + ".jsonl.1", base + ".jsonl"):
+    for path in log_files(base):
         try:
             f = open(path, encoding="utf-8", errors="replace")
         except OSError:
