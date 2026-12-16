@@ -17,8 +17,10 @@ import string
 from . import cond, probes as _probes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The folder that holds the plugin's own files. A record names a file as
+# plugin/<path>, which resolves under this folder (cond.plugin_file). Never
+# look in its parent: Claude Code installs this folder alone.
 PLUGIN = os.path.dirname(HERE)
-REPO = os.path.dirname(PLUGIN)
 RULES_DIR = os.environ.get("LOOM_RULES_DIR") or os.path.join(PLUGIN, "rules")
 
 DUTIES = ("forbid", "oblige", "perform", "guide")
@@ -79,7 +81,7 @@ def known_requirements(path):
 
 def _has_function(relpath, name):
     """True when the file defines the function. Parsed, never imported."""
-    full = os.path.join(REPO, relpath)
+    full = cond.plugin_file(PLUGIN, relpath)
     try:
         with open(full, encoding="utf-8") as f:
             tree = ast.parse(f.read(), filename=full)
@@ -183,7 +185,7 @@ def _problems(rec, seen, requirements, probes):
             no("a %s rule needs a condition" % duty)
 
     if rec.get("condition") not in (None, "", [], {}):
-        for p in cond.problems(rec["condition"], probes, REPO):
+        for p in cond.problems(rec["condition"], probes, PLUGIN):
             no("condition: %s" % p)
 
     for f in ("route", "pointer", "why"):
@@ -305,17 +307,17 @@ def _deps(path, data):
         m = ACTION.match(rec.get("action") or "") \
             if isinstance(rec.get("action"), str) else None
         if m:
-            out.append(os.path.join(REPO, m.group(1)))
+            out.append(cond.plugin_file(PLUGIN, m.group(1)))
         for ref in cond.fns_used(rec.get("condition")):
             f = cond.FN_PATH.match(ref) if isinstance(ref, str) else None
             if f:
-                out.append(os.path.join(REPO, f.group(1)))
+                out.append(cond.plugin_file(PLUGIN, f.group(1)))
     # The area stays first, so a cache entry names its own area.
     return out[:1] + sorted(set(out[1:]) - set(out[:1]))
 
 
 def _cache_file(path):
-    key = "%s\0%s" % (os.path.realpath(path), REPO)
+    key = "%s\0%s" % (os.path.realpath(path), PLUGIN)
     return os.path.join(cache_dir(),
                         hashlib.sha1(key.encode()).hexdigest()[:16] + ".json")
 

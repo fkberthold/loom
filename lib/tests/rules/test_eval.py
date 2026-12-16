@@ -349,6 +349,22 @@ class Probes(Base):
             self.assertIs(probes.call("recall_budget_short", [], old, {},
                                       True), True)
 
+    def test_recall_budget_short_times_from_the_memory_check(self):
+        # The engine runs after the checks. The budget belongs to the old
+        # memory check, so the probe times from that check's start.
+        with mock.patch.dict(os.environ, {"LOOM_MEMORY_BUDGET_S": "9"}):
+            now = time.monotonic()
+            for name in ("memory-session", "memory-claim",
+                         "memory-brainstorm"):
+                ctx = engine.Ctx("PreToolUse", {}, self.root, "k", now,
+                                 check_starts={name: now - 7, "other": now})
+                self.assertIs(probes.call("recall_budget_short", [], ctx, {},
+                                          True), True, name)
+            ctx = engine.Ctx("PreToolUse", {}, self.root, "k", now,
+                             check_starts={"other": now - 7})
+            self.assertIs(probes.call("recall_budget_short", [], ctx, {},
+                                      True), False)
+
     def test_side_effect_probes_unknown_in_watch(self):
         called = []
         for name in ("hub_restarted", "recall_found", "bug_bead"):
@@ -433,7 +449,7 @@ class FnHatch(Base):
                         {"fn": "plugin/rules/fns.py:%s" % name}]}
         fb = self.fb_with([], command)
         return engine.evaluate(rec_with(tree), self.ctx_for(command), fb, {},
-                               fn_root=self.plugin_root)
+                               plugin_root=os.path.join(self.plugin_root, "plugin"))
 
     def test_fn_hatch_called_with_bindings(self):
         d = self.ev("seen")

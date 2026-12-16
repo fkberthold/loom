@@ -302,7 +302,7 @@ class LoadCacheTest(unittest.TestCase):
             f.write("def run():\n    pass\n")
         area_file(self.rules, "one", [good(
             duty="perform", action="plugin/act.py:run")])
-        with mock.patch.object(ruleset, "REPO", repo):
+        with mock.patch.object(ruleset, "PLUGIN", os.path.join(repo, "plugin")):
             ruleset.load_all(self.rules)
             with open(act, "w") as f:
                 f.write("def other():\n    pass\n")

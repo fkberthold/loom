@@ -69,9 +69,22 @@ def _proxy_fallback_only(ctx, cache):
     return recovery._fat_only(_hub_status(cache))
 
 
+# The checks whose time budget recall_budget_short reads.
+RECALL_CHECKS = ("memory-session", "memory-claim", "memory-brainstorm")
+
+
 def _recall_budget_short(ctx, cache):
+    """True when the old memory check had too little time left to recall.
+
+    The budget is the check's own, so it's timed from that check's start.
+    The engine runs after the checks, so this reads at or after the moment
+    the check decided. With no memory check started, it times from the
+    engine's start."""
     from memory import gate
-    return gate.time_left(ctx.start + gate.budget()) < gate.RECALL_MIN_S
+    starts = [s for n, s in (getattr(ctx, "check_starts", None) or {}).items()
+              if n in RECALL_CHECKS]
+    start = min(starts) if starts else ctx.start
+    return gate.time_left(start + gate.budget()) < gate.RECALL_MIN_S
 
 
 def _step_two(ctx, cache, *args):

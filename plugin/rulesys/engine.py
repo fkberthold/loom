@@ -106,6 +106,9 @@ class Ctx:
     root: str
     repo_key: str
     start: float
+    # Check name to the time.monotonic() its run began. A probe that times
+    # an old check's budget reads its start here (recall_budget_short).
+    check_starts: dict = dataclasses.field(default_factory=dict)
 
 
 @dataclasses.dataclass
@@ -237,10 +240,10 @@ def _before(fb, first, second, b):
 
 
 class _Eval:
-    def __init__(self, rec, ctx, fb, cache, fn_root):
+    def __init__(self, rec, ctx, fb, cache, plugin_root):
         self.ctx, self.fb, self.cache = ctx, fb, cache
         self.watch = rec.get("mode") == "watch"
-        self.fn_root = fn_root
+        self.plugin_root = plugin_root
 
     def node(self, n, b):
         ((op, val),) = [(k, v) for k, v in n.items() if k in cond.OPS]
@@ -288,26 +291,26 @@ class _Eval:
         return _before(fb, val[0], val[1], b)
 
     def fn(self, ref, b):
-        key = ("fn", self.fn_root, ref)
+        key = ("fn", self.plugin_root, ref)
         try:
             if key not in self.cache:
-                self.cache[key] = cond.resolve_fn(ref, self.fn_root)
+                self.cache[key] = cond.resolve_fn(ref, self.plugin_root)
             r = self.cache[key](self.fb, dict(b), self.ctx)
         except Exception:  # the hatch fails open as unknown
             return None
         return r if isinstance(r, bool) else None
 
 
-def evaluate(rec, ctx, fb, cache, fn_root=None):
+def evaluate(rec, ctx, fb, cache, plugin_root=None):
     """Decide REC for one hook call. CACHE lives for the whole hook call, so a
-    probe runs once however many records or bindings ask for it. FN_ROOT is
-    the folder that holds plugin/rules/fns.py, loom's own repo by default."""
+    probe runs once however many records or bindings ask for it. PLUGIN_ROOT is
+    the folder that holds the plugin's files, this plugin by default."""
     tree = rec.get("condition")
     rid, mode = rec.get("id"), rec.get("mode")
     if tree in (None, "", [], {}):
         return Decision(rid, mode, True, [{}], "fires whenever its boundary "
                         "is reached")
-    ev = _Eval(rec, ctx, fb, cache, fn_root or ruleset.REPO)
+    ev = _Eval(rec, ctx, fb, cache, plugin_root or ruleset.PLUGIN)
     yes, unknown = [], []
     for b in _candidates(tree, fb):
         r = ev.node(tree, b)
@@ -372,10 +375,11 @@ def _evaluate_all(matched, ctx, events, payload, root, deadline, cache):
             for rec, entry in matched]
 
 
-def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
+def run(event, payload, root, repo_key, outcomes, budget_s=2.0, starts=None):
     """Evaluate every record whose boundary this hook call meets.
 
-    OUTCOMES maps an old check's name to its outcome in this call. Watch
+    OUTCOMES maps an old check's name to its outcome in this call. STARTS
+    maps it to the time.monotonic() its run began. Watch
     records only log. An enforced forbid that fires sets the block, and an
     unknown result never blocks. Over BUDGET_S, the verdict is empty and
     nothing is logged, so a slow path can't skew the watch counts."""
@@ -396,7 +400,7 @@ def run(event, payload, root, repo_key, outcomes, budget_s=2.0):
     cwd = root or payload.get("cwd")
     base = facts.event_log_base(cwd) if isinstance(cwd, str) and cwd else None
     events = facts.read_events(base, sid) if base and sid else []
-    ctx = Ctx(event, payload, root, repo_key, start)
+    ctx = Ctx(event, payload, root, repo_key, start, dict(starts or {}))
     cache = {}
     evaluated = _evaluate_all(matched, ctx, events, payload, root, deadline,
                               cache)

@@ -647,6 +647,20 @@ class ConditionTest(EvalBase):
             self.assertIs(self.evaluate(rid, START, seed={
                 (probe, ()): False}).fired, False, rid)
 
+    def test_recall_skipped_ignores_other_skills_without_a_hub_read(self):
+        with mock.patch.object(hub, "status") as st:
+            d = self.evaluate("memory-recall-skipped", skill("other:thing"),
+                              mode="watch")
+        self.assertIs(d.fired, False)
+        st.assert_not_called()
+
+    def test_recall_skipped_fires_on_claim_and_brainstorm(self):
+        seed = {("hub_up", ()): True, ("recall_budget_short", ()): True}
+        for p in (bash("bd update loom-1 --claim"),
+                  skill("superpowers:brainstorming")):
+            self.assertIs(self.evaluate("memory-recall-skipped", p,
+                                        seed=seed).fired, True, p)
+
     def test_recall_skipped(self):
         seed = {("hub_up", ()): True, ("recall_budget_short", ()): True}
         self.assertIs(self.evaluate("memory-recall-skipped", START,
@@ -757,6 +771,61 @@ class ReplayTest(EvalBase):
                 os.remove(self.base + suffix)
             except OSError:
                 pass
+
+
+class InstalledLayoutTest(ReplayTest):
+    """Claude Code installs the plugin folder alone, with no repo around it.
+
+    RED: INVARIANT: with plugin/ copied by itself into an empty folder, the
+    memory records load, every rule area validates, and check 32 still
+    denies a close with no save."""
+
+    def setUp(self):
+        super().setUp()
+        self.cache = os.path.join(self.tmp.name, "cache", "loom-plugin")
+        shutil.copytree(os.path.join(ROOT, "plugin"), self.cache,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+
+    def py(self, code):
+        env = {"HOME": self.home, "PATH": os.environ.get("PATH", "")}
+        return subprocess.run([sys.executable, "-I", "-c", code],
+                              capture_output=True, text=True, env=env,
+                              cwd=self.tmp.name, timeout=30)
+
+    def test_copy_has_no_repo_around_it(self):
+        parent = os.path.dirname(self.cache)
+        self.assertEqual(os.listdir(parent), ["loom-plugin"])
+
+    def test_memory_records_load_from_the_copy(self):
+        r = self.py("import sys; sys.path.insert(0, %r)\n"
+                    "from memory import gate, rulebook\n"
+                    "print(rulebook.ruleset.__file__)\n"
+                    "print(len(rulebook.RECORDS))\n"
+                    "print(gate.SKIPPED)" % self.cache)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = r.stdout.splitlines()
+        self.assertTrue(lines[0].startswith(self.cache), lines[0])
+        self.assertEqual(lines[1:], ["10", OLD_SKIPPED])
+
+    def test_every_area_validates_from_the_copy(self):
+        r = self.py("import sys; sys.path.insert(0, %r)\n"
+                    "from rulesys import ruleset\n"
+                    "print(sorted(ruleset.load_all()))" % self.cache)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("memory-close-save", r.stdout)
+        self.assertIn("handoff-before-compact", r.stdout)
+
+    def test_close_save_deny_fires_from_the_copy(self):
+        global CLOSE
+        real = CLOSE
+        CLOSE = os.path.join(self.cache, "checks", "32-memory-close.py")
+        try:
+            self.assertEqual(self.old([("claim", "loom-1")],
+                                      "bd close loom-1"), "deny")
+            self.assertEqual(self.old([("claim", "loom-1"), ("save", None)],
+                                      "bd close loom-1"), "pass")
+        finally:
+            CLOSE = real
 
 
 class ValidatorTest(unittest.TestCase):

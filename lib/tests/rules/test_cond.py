@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(REPO, "plugin"))
 
 from rulesys import cond  # noqa: E402
 
-ROOT = REPO
+ROOT = os.path.join(REPO, "plugin")  # the plugin root, as installed
 
 
 def now(fact, *args):
@@ -54,10 +54,12 @@ class CondTest(unittest.TestCase):
             os.makedirs(os.path.join(d, "plugin", "rules"))
             with open(os.path.join(d, "plugin", "rules", "fns.py"), "w") as f:
                 f.write("def ok(facts):\n    return True\n")
-            self.assertEqual(cond.problems({"fn": "plugin/rules/fns.py:ok"}, {}, d), [])
+            # The plugin root is the plugin folder itself, as installed.
+            plug = os.path.join(d, "plugin")
+            self.assertEqual(cond.problems({"fn": "plugin/rules/fns.py:ok"}, {}, plug), [])
             self.assertIn("fn plugin/rules/fns.py:nope doesn't exist",
-                          cond.problems({"fn": "plugin/rules/fns.py:nope"}, {}, d))
-            self.assertTrue(callable(cond.resolve_fn("plugin/rules/fns.py:ok", d)))
+                          cond.problems({"fn": "plugin/rules/fns.py:nope"}, {}, plug))
+            self.assertTrue(callable(cond.resolve_fn("plugin/rules/fns.py:ok", plug)))
 
     def test_fn_outside_rules_fns_refused(self):
         bad = cond.problems({"fn": "plugin/checks/x.py:main"}, {}, ROOT)

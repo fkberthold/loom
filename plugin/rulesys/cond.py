@@ -79,14 +79,25 @@ def _has_function(path, name):
                and n.name == name for n in tree.body)
 
 
-def resolve_fn(ref, fn_root):
-    """Load the function a fn reference names, by path under fn_root.
+def plugin_file(plugin_root, rel):
+    """The file a record's plugin/... path names, under PLUGIN_ROOT.
+
+    PLUGIN_ROOT is the folder that holds the plugin's own files. A record
+    path starts with plugin/, and that segment is the root itself, never a
+    folder inside a parent. Claude Code installs only that folder."""
+    if rel.startswith("plugin/"):
+        rel = rel[len("plugin/"):]
+    return os.path.join(plugin_root, rel)
+
+
+def resolve_fn(ref, plugin_root):
+    """Load the function a fn reference names, from under PLUGIN_ROOT.
 
     Never imports by package name. Raises ValueError for a bad reference."""
     m = FN_PATH.match(ref) if isinstance(ref, str) else None
     if not m:
         raise ValueError("fn %s must be plugin/rules/fns.py:<name>" % (ref,))
-    full = os.path.join(fn_root, m.group(1))
+    full = plugin_file(plugin_root, m.group(1))
     spec = importlib.util.spec_from_file_location("loom_rule_fns", full)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -98,10 +109,11 @@ def _args_of(node):
     return args if isinstance(args, list) else None
 
 
-def problems(tree, probes, fn_root):
+def problems(tree, probes, plugin_root):
     """Every problem in a condition tree, as strings. Empty means valid.
 
-    PROBES maps probe name to arity. None skips the probe checks."""
+    PROBES maps probe name to arity. None skips the probe checks.
+    PLUGIN_ROOT is the folder that holds the plugin's own files."""
     bad, bound, used = [], set(), []
 
     def no(msg):
@@ -174,7 +186,7 @@ def problems(tree, probes, fn_root):
             m = FN_PATH.match(val) if isinstance(val, str) else None
             if not m:
                 no("fn %s must be plugin/rules/fns.py:<name>" % (val,))
-            elif not _has_function(os.path.join(fn_root, m.group(1)),
+            elif not _has_function(plugin_file(plugin_root, m.group(1)),
                                    m.group(2)):
                 no("fn %s doesn't exist" % val)
 

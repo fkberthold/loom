@@ -6,6 +6,7 @@ import os
 import stat
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -167,6 +168,23 @@ class DispatchRules(Base):
         cmp = [x for x in lines if x["kind"] == "compare"]
         self.assertEqual((cmp[0]["check"], cmp[0]["old"], cmp[0]["agree"]),
                          ("old", "deny", True))
+
+    def test_engine_gets_each_check_start(self):
+        # recall_budget_short times from the old check's own start, so the
+        # dispatcher hands each check's start to the engine.
+        sys.path.insert(0, os.path.join(REPO, "plugin"))
+        from rulesys import engine
+        self.check("old", "exit 0")
+        seen = {}
+
+        def spy(*a, **kw):
+            seen.update(kw)
+            return engine.Verdict()
+        before = time.monotonic()
+        with mock.patch.object(engine, "run", side_effect=spy):
+            self.run_dispatch("PreToolUse", self.payload("bd close loom-1"))
+        start = seen["starts"]["old"]
+        self.assertTrue(before <= start <= time.monotonic(), start)
 
     def test_watch_rule_never_denies(self):
         self.rules([record(mode="watch")])

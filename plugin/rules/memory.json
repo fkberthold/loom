@@ -101,6 +101,32 @@
       "condition": {
         "all": [
           {
+            "any": [
+              {
+                "now": {
+                  "fact": "session_started",
+                  "args": []
+                }
+              },
+              {
+                "now": {
+                  "fact": "claimed",
+                  "args": [
+                    "_"
+                  ]
+                }
+              },
+              {
+                "now": {
+                  "fact": "skill_called",
+                  "args": [
+                    "superpowers:brainstorming"
+                  ]
+                }
+              }
+            ]
+          },
+          {
             "probe": "hub_up"
           },
           {
